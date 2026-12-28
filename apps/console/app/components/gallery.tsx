@@ -138,7 +138,6 @@ function Forms(): ReactNode {
         <Select
           label="Branch"
           placeholder="Choose a branch"
-          defaultValue=""
           options={[
             { value: 'mbarara', label: 'Mbarara' },
             { value: 'kampala', label: 'Kampala' },
@@ -258,6 +257,7 @@ function OnTop(): ReactNode {
   const say = useMessage();
   const [open, setOpen] = useState<'none' | 'close' | 'busy' | 'not-saved'>('none');
   const [chosen, setChosen] = useState('nothing');
+  const [sending, setSending] = useState(false);
   const shut = (): void => {
     setOpen('none');
   };
@@ -303,6 +303,7 @@ function OnTop(): ReactNode {
               label: 'Undo',
               onSelect: () => {
                 setChosen('undo');
+                say('Loan opened again');
               },
             });
           }}
@@ -352,7 +353,19 @@ function OnTop(): ReactNode {
       >
         <Input label="Reason" />
       </Dialog>
-      <NotSaved open={open === 'not-saved'} onRetry={shut} onClose={shut} code="E-2041" />
+      <NotSaved
+        open={open === 'not-saved'}
+        busy={sending}
+        onRetry={() => {
+          // It fails again after a second.
+          setSending(true);
+          setTimeout(() => {
+            setSending(false);
+          }, 1000);
+        }}
+        onClose={shut}
+        code="E-2041"
+      />
     </Part>
   );
 }

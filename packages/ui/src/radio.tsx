@@ -26,11 +26,14 @@ export function Radio({ label, help, card = false, icon, id, ...props }: RadioPr
   const generated = useId();
   const radioId = id ?? generated;
   const helpId = `${radioId}-help`;
+  // Only the label names it: the help is read out after it, once.
+  const labelId = `${radioId}-label`;
   return (
     <label htmlFor={radioId} className={cn('group relative flex items-start gap-3', card ? CARD : ROW)}>
       <input
         id={radioId}
         type="radio"
+        aria-labelledby={labelId}
         aria-describedby={help ? helpId : undefined}
         className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
         {...props}
@@ -46,7 +49,9 @@ export function Radio({ label, help, card = false, icon, id, ...props }: RadioPr
         <span className="size-2.5 rounded-full bg-surface-brand opacity-0 group-has-checked:opacity-100" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={cn(card ? 'ct-label-default' : 'ct-body-default', 'text-text-primary')}>{label}</span>
+        <span id={labelId} className={cn(card ? 'ct-label-default' : 'ct-body-default', 'text-text-primary')}>
+          {label}
+        </span>
         {help ? (
           <span id={helpId} className={cn(card ? 'ct-body-default' : 'ct-caption-default', 'text-text-secondary')}>
             {help}

@@ -223,11 +223,21 @@ export interface SignedOutProps extends Pick<CardPageProps, 'back' | 'footer'> {
   /** The field to sign in with. */
   children: ReactNode;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
+  /** While it is being sent, so that a second tap does nothing. */
+  busy?: boolean | undefined;
 }
 
-export function SignedOut({ after, kept, children, ...page }: SignedOutProps): ReactNode {
+export function SignedOut({ after, kept, children, busy = false, ...page }: SignedOutProps): ReactNode {
   return (
-    <CardPage title="You were signed out" action={<Button type="submit">Continue</Button>} {...page}>
+    <CardPage
+      title="You were signed out"
+      action={
+        <Button type="submit" loading={busy}>
+          Continue
+        </Button>
+      }
+      {...page}
+    >
       <p className="ct-body-default text-text-secondary">For safety, we sign you out after {after} without use.</p>
       {kept ? (
         <Banner tone="success" title="Nothing is lost">

@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from './icon.tsx';
 
@@ -25,15 +25,21 @@ const SHOWN_FOR = 6000;
 
 // Not drawn in Figma: dark, as the chosen chip is, and above the bottom bar on a phone. Only for good news that may be
 // missed: what went wrong is a Banner or a Dialog, which stays. A new message takes the place of the last one. It goes
-// away by itself, except while someone points at it or when it has an action, because that can't be made to hurry.
+// away by itself, except while someone points at it or has the focus in it, or when it has an action, because that can't be made to hurry.
 export function MessageProvider({ children }: { children: ReactNode }): ReactNode {
-  const [message, setMessage] = useState<{ text: string; action: MessageAction | undefined } | null>(null);
+  const [message, setMessage] = useState<{ id: number; text: string; action: MessageAction | undefined } | null>(null);
+  const count = useRef(0);
   const [held, setHeld] = useState(false);
 
   const say = useCallback<Say>((text, action) => {
-    setHeld(false);
-    setMessage({ text, action });
+    count.current += 1;
+    setMessage({ id: count.current, text, action });
   }, []);
+
+  function close(): void {
+    setMessage(null);
+    setHeld(false);
+  }
 
   useEffect(() => {
     if (!message || message.action || held) return;
@@ -60,15 +66,25 @@ export function MessageProvider({ children }: { children: ReactNode }): ReactNod
             onPointerLeave={() => {
               setHeld(false);
             }}
+            onFocus={() => {
+              setHeld(true);
+            }}
+            onBlur={() => {
+              setHeld(false);
+            }}
             className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-md bg-surface-inverse py-1 pr-1 pl-4 text-text-inverse shadow-3"
           >
-            <span className="ct-body-default flex-1 py-3">{message.text}</span>
+            {/* A new element each time, so that the same words twice are read out twice. */}
+            <span key={message.id} className="ct-body-default flex-1 py-3">
+              {message.text}
+            </span>
             {message.action ? (
               <button
                 type="button"
                 onClick={() => {
+                  // First, because the action may have a message of its own.
+                  close();
                   message.action?.onSelect();
-                  setMessage(null);
                 }}
                 className="ct-label-default min-h-11 shrink-0 rounded-full px-3 text-icon-brand"
               >
@@ -78,9 +94,7 @@ export function MessageProvider({ children }: { children: ReactNode }): ReactNod
             <button
               type="button"
               aria-label="Close message"
-              onClick={() => {
-                setMessage(null);
-              }}
+              onClick={close}
               className="flex size-11 shrink-0 items-center justify-center rounded-full"
             >
               <Icon icon={X} size={20} />

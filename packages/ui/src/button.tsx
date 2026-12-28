@@ -13,7 +13,8 @@ export type ButtonSize = 'default' | 'small';
 
 const BASE =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition-colors ' +
-  'disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-disabled disabled:text-text-disabled';
+  'disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-disabled disabled:text-text-disabled ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:border-border-default aria-disabled:bg-surface-disabled aria-disabled:text-text-disabled';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-surface-brand text-text-on-brand hover:bg-surface-brand-hover active:bg-surface-brand-hover',
@@ -35,7 +36,7 @@ export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSi
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Shows a spinner and stops a second tap while the first one is still being saved. */
+  /** Shows a spinner and stops a second tap while the first one is still being saved. The button keeps the focus. */
   loading?: boolean;
   children: ReactNode;
 }
@@ -47,15 +48,22 @@ export function Button({
   disabled = false,
   type = 'button',
   className,
+  onClick,
   children,
   ...props
 }: ButtonProps): ReactNode {
   return (
     <button
       type={type}
-      disabled={disabled || loading}
+      disabled={disabled}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       className={cn(buttonClasses(variant, size), className)}
+      onClick={(event) => {
+        // Also stops the form that this button would send, with a tap or with Enter in a field.
+        if (loading) event.preventDefault();
+        else onClick?.(event);
+      }}
       {...props}
     >
       {loading ? (

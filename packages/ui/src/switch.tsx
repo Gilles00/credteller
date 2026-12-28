@@ -72,7 +72,7 @@ export function Switch({
           />
         </span>
       </button>
-      {name ? <input type="hidden" name={name} value={isOn ? 'true' : 'false'} /> : null}
+      {name ? <input type="hidden" name={name} value={isOn ? 'true' : 'false'} disabled={disabled} /> : null}
     </div>
   );
 }

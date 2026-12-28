@@ -41,7 +41,7 @@ describe('Button', () => {
 
   it('stops a second tap while it is saving, and says so', () => {
     const out = html(<Button loading>Saving</Button>);
-    expect(out).toContain('disabled=""');
+    expect(out).toContain('aria-disabled="true"');
     expect(out).toContain('aria-busy="true"');
     expect(out).toContain('animate-spin');
   });
@@ -107,9 +107,16 @@ describe('Select', () => {
     );
     expect(out).toContain('<select');
     expect(out).toContain('for="branch"');
-    expect(out).toContain('<option value="" disabled="">Choose a branch</option>');
+    expect(out).toContain('<option value="" disabled="" selected="">Choose a branch</option>');
     expect(out).toContain('<option value="mbarara">Mbarara</option>');
     expect(out).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+});
+
+describe('Select with a placeholder', () => {
+  it('chooses nothing by itself', () => {
+    const out = html(<Select label="Branch" placeholder="Choose" options={[{ value: 'm', label: 'Mbarara' }]} />);
+    expect(out).toContain('<option value="" disabled="" selected="">Choose</option>');
   });
 });
 
@@ -204,8 +211,8 @@ describe('Switch', () => {
   });
 
   it('can be disabled while the role may see but not change it', () => {
-    const out = html(<Switch id="sms" label="Send" disabled />);
-    expect(out).toContain('disabled=""');
+    const out = html(<Switch id="sms" label="Send" name="sms" disabled />);
+    expect(out.match(/disabled=""/g) ?? []).toHaveLength(2); // the button, and the field that a form would send
   });
 });
 
@@ -220,6 +227,7 @@ describe('SearchField', () => {
 
   it('offers to clear only when there is something to clear', () => {
     expect(html(<SearchField />)).not.toContain('Clear search');
+    expect(html(<SearchField defaultValue="Kato" disabled />)).not.toContain('Clear search');
     const typed = html(<SearchField defaultValue="Kato" />);
     expect(typed).toContain('aria-label="Clear search"');
     expect(typed).toContain('value="Kato"');

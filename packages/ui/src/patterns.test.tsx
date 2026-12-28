@@ -59,7 +59,8 @@ describe('the nine patterns', () => {
     const out = html(<NotSaved open busy onRetry={nothing} onClose={nothing} code="E-2041" />);
     expect(out).toContain('What you typed is still here.');
     expect(out).toContain('Say E-2041 if you call us.');
-    expect(out.match(/disabled=""/g) ?? []).toHaveLength(2);
+    expect(out).toMatch(/aria-disabled="true"[^>]*>.*Try again/);
+    expect(out).toMatch(/disabled=""[^>]*>Go back to the form/);
   });
 
   it('not for your role: names the page, the role and who to ask', () => {

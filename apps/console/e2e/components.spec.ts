@@ -186,4 +186,90 @@ test('a message goes away by itself, and stays when it has an action', async ({ 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Chosen: undo')).toBeVisible();
   await expect(page.getByText('Loan closed')).toHaveCount(0);
+  await expect(page.getByText('Loan opened again')).toBeVisible();
+});
+
+test('a message waits while the focus is in it, and the same words twice are said twice', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/components');
+  const opener = page.getByRole('button', { name: 'Say something', exact: true });
+  await opener.click();
+  const first = await page.getByText('Repayment saved').elementHandle();
+  await opener.click();
+  expect(await first.evaluate((element) => element.isConnected)).toBe(false);
+  const close = page.getByRole('button', { name: 'Close message' });
+  await close.focus();
+  await page.clock.runFor(60_000);
+  await expect(close).toBeFocused();
+  await opener.focus();
+  await page.clock.runFor(7000);
+  await expect(close).toHaveCount(0);
+});
+
+test('text selected in the pop-up may be let go beside it, and nothing is lost', async ({ page }) => {
+  await page.goto('/components');
+  await page.getByRole('button', { name: 'Open a pop-up' }).click();
+  const reason = page.getByLabel('Reason');
+  await reason.fill('Paid in full');
+  const box = await reason.boundingBox();
+  if (!box) throw new Error('no field');
+  await page.mouse.move(box.x + 40, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(reason).toHaveValue('Paid in full');
+});
+
+test('a button that is sending keeps the focus, and a second press does nothing', async ({ page }) => {
+  await page.goto('/components');
+  const opener = page.getByRole('button', { name: 'Not saved' });
+  await opener.click();
+  const retry = page.getByRole('dialog').getByRole('button', { name: 'Try again' });
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(retry).toHaveAttribute('aria-disabled', 'true');
+  await expect(retry).toBeFocused();
+  await expect(retry).not.toHaveAttribute('aria-disabled');
+  await expect(retry).toBeFocused();
+  await page.getByRole('button', { name: 'Go back to the form' }).click();
+  await expect(opener).toBeFocused();
+});
+
+test('the tabs open with a tap and with the arrow keys', async ({ page }) => {
+  await page.goto('/components');
+  const tab = (name: string) => page.getByRole('tab', { name });
+  await tab('Overdue 3').click();
+  await expect(page.getByRole('tabpanel')).toHaveText('Overdue');
+  for (const [key, name] of [
+    ['ArrowRight', 'All 42'],
+    ['ArrowLeft', 'Overdue 3'],
+    ['Home', 'All 42'],
+    ['ArrowRight', 'Due this week 6'],
+    ['End', 'Overdue 3'],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(tab(name)).toBeFocused();
+    await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+  }
+});
+
+test('the switch turns with a tap on its words and with the space bar', async ({ page }) => {
+  await page.goto('/components');
+  const sms = page.getByRole('switch', { name: 'Send SMS reminders' });
+  await expect(sms).toBeChecked();
+  await page.getByText('Send SMS reminders').click();
+  await expect(sms).not.toBeChecked();
+  await sms.press('Space');
+  await expect(sms).toBeChecked();
+});
+
+test('nothing is chosen for the user, and help isn’t part of a name', async ({ page }) => {
+  await page.goto('/components');
+  await expect(page.getByRole('combobox', { name: 'Branch' })).toHaveValue('');
+  const signed = page.getByRole('checkbox', { name: 'She signed the form', exact: true });
+  await expect(signed).toHaveAccessibleDescription('The paper one, in ink.');
+  // The whole row is the target, not only the box: a tap far to the right of it counts too.
+  const row = await signed.boundingBox();
+  await signed.click({ position: { x: (row?.width ?? 0) - 10, y: 10 } });
+  await expect(signed).toBeChecked();
 });

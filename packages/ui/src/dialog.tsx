@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 export interface DialogProps {
   open: boolean;
@@ -26,6 +26,7 @@ const CENTRED = 'lg:inset-0 lg:m-auto lg:h-fit lg:w-130 lg:rounded-xl lg:p-6 lg:
 export function Dialog({ open, onClose, title, children, primary, secondary, busy = false }: DialogProps): ReactNode {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const pressedBeside = useRef(false);
 
   // Before the browser paints, and undone before the element leaves the page, so that the focus always goes back.
   useLayoutEffect(() => {
@@ -41,12 +42,21 @@ export function Dialog({ open, onClose, title, children, primary, secondary, bus
     if (!busy) onClose();
   }
 
-  function onClick(event: MouseEvent<HTMLDialogElement>): void {
-    // A tap on the dark page behind counts as a tap on the dialog itself, outside its edges.
-    if (event.target !== event.currentTarget) return;
+  // A tap on the dark page behind counts as a tap on the dialog itself, outside its edges.
+  function isBeside(event: MouseEvent<HTMLDialogElement>): boolean {
+    if (event.target !== event.currentTarget) return false;
     const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
     const { clientX: x, clientY: y } = event;
-    if (x < left || x > right || y < top || y > bottom) askToClose();
+    return x < left || x > right || y < top || y > bottom;
+  }
+
+  // Both the press and the release: someone who selects text in a field may let go beside the pop-up.
+  function onPointerDown(event: PointerEvent<HTMLDialogElement>): void {
+    pressedBeside.current = isBeside(event);
+  }
+
+  function onClick(event: MouseEvent<HTMLDialogElement>): void {
+    if (pressedBeside.current && isBeside(event)) askToClose();
   }
 
   return (
@@ -54,6 +64,7 @@ export function Dialog({ open, onClose, title, children, primary, secondary, bus
       ref={dialog}
       aria-labelledby={titleId}
       aria-busy={busy || undefined}
+      onPointerDown={onPointerDown}
       onClick={onClick}
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;

@@ -65,7 +65,7 @@ export function SearchField({
         }}
         {...props}
       />
-      {text === '' ? null : (
+      {text === '' || props.disabled ? null : (
         <button
           type="button"
           aria-label="Clear search"
