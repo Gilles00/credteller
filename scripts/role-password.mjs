@@ -19,11 +19,18 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const password = randomBytes(30).toString('base64url');
   const statement = `alter role credteller_api with password '${scramVerifier(password)}';`;
   const file = '.env.role-password';
-  writeFileSync(file, password, { mode: 0o600 });
+  try {
+    writeFileSync(file, password, { mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      console.error(`${file} is already there. Move it away first: it may hold a password from before.`);
+      process.exit(1);
+    }
+    throw error;
+  }
   console.log(`
-1. The password is in ${file}. Save it in your password manager; it isn't shown again.
-   Read it with: cat ${file}
-   Delete the file when Vercel has it: rm ${file}
+1. The password is in ${file}, which Git ignores. Open it in your editor, not with cat: that would leave it in the terminal.
+   Save it in your password manager; it isn't shown again. Delete the file when Vercel has it: rm ${file}
 
 2. Run this in the SQL editor of the Supabase project you are setting up:
 
