@@ -48,7 +48,7 @@ async function releasesOf(id) {
   const [registry, name] = id.split(' ');
   const url =
     registry === 'npm'
-      ? `https://registry.npmjs.org/${name.replace('/', '%2F')}`
+      ? `https://registry.npmjs.org/${name.replaceAll('/', '%2F')}`
       : `https://pypi.org/pypi/${name}/json`;
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`${id}: the registry answered ${response.status}`);
