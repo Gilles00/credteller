@@ -30,7 +30,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   console.log(`
 1. The password is in ${file}, which Git ignores. Open it in your editor, not with cat: that would leave it in the terminal.
-   Save it in your password manager; it isn't shown again. Delete the file when Vercel has it: rm ${file}
+   Use it only to paste into Vercel's Sensitive field, never in a chat or a log. Delete the file when Vercel has it: rm ${file}
 
 2. Run this in the SQL editor of the Supabase project you are setting up:
 

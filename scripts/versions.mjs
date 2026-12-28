@@ -44,13 +44,17 @@ export function chosen({ manifests, workspace, pyproject }) {
   return found;
 }
 
-async function releasesOf(id) {
+/** The address that lists every release of a package, such as `npm @s/b` or `pypi django`. */
+export function registryUrl(id) {
   const [registry, name] = id.split(' ');
-  const url =
-    registry === 'npm'
-      ? `https://registry.npmjs.org/${name.replaceAll('/', '%2F')}`
-      : `https://pypi.org/pypi/${name}/json`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  return registry === 'npm'
+    ? `https://registry.npmjs.org/${name.replaceAll('/', '%2F')}`
+    : `https://pypi.org/pypi/${name}/json`;
+}
+
+async function releasesOf(id) {
+  const [registry] = id.split(' ');
+  const response = await fetch(registryUrl(id), { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`${id}: the registry answered ${response.status}`);
   const body = await response.json();
   if (registry === 'npm') {
