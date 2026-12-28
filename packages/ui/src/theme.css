@@ -74,3 +74,8 @@
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
 }
+
+/* Figma draws the edge of a checkbox, a radio and a step's number 1.5 px wide. */
+@utility border-mark {
+  border-width: 1.5px;
+}

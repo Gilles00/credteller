@@ -9,6 +9,8 @@ import {
   LOAN_STATUS,
   Progress,
   StatusTag,
+  List,
+  SetupSteps,
   Stepper,
   Tag,
   Tabs,
@@ -114,7 +116,7 @@ describe('Card', () => {
     expect(out).toContain('Recent loans');
     expect(out).toContain('<p>Nothing yet</p>');
     expect(out).toContain('bg-surface-subtle');
-    expect(out).toContain('md:bg-surface-card');
+    expect(out).toContain('lg:bg-surface-card');
   });
 });
 
@@ -131,34 +133,55 @@ describe('DataTable', () => {
   const columns = [
     { key: 'name', header: 'Borrower', cell: (row: Row) => row.name },
     { key: 'amount', header: 'Amount left', cell: (row: Row) => row.amount, numeric: true },
-    { key: 'open', header: 'Loan', cell: (row: Row) => `Loan ${row.id}`, hideOnPhone: true },
+    { key: 'open', header: 'Loan', cell: (row: Row) => `Loan ${row.id}` },
   ];
+  const table = (shown: Row[]): string =>
+    html(
+      <DataTable
+        label="Loans"
+        columns={columns}
+        rows={shown}
+        rowKey={(row) => row.id}
+        phoneRow={(row) => ({ title: row.name, detail: `Loan ${row.id}`, end: 'Current' })}
+        empty="No loans here"
+      />,
+    );
 
-  it('is a real table on a desktop, with column headers and amounts to the right', () => {
-    const out = html(<DataTable columns={columns} rows={rows} rowKey={(row) => row.id} caption="Loans" />);
-    expect(out).toContain('<table');
-    expect(out).toContain('<caption');
+  it('is a real table from 1024 px, with a name and column headers', () => {
+    const out = table(rows);
+    expect(out).toContain('hidden rounded-lg');
+    expect(out).toContain('lg:block');
     expect(out).toContain('>Loans</caption>');
     expect(out.match(/<th [^>]*scope="col"/g) ?? []).toHaveLength(3);
-    expect(out).toContain('Kato Samuel');
     expect(out).toContain('120000');
-    expect(out).toContain('ct-numeric-table text-right');
-    expect(out).toContain('border-border-strong');
+    expect(out).toContain('ct-numeric-table');
   });
 
-  it('is a list of labelled rows on a phone, without the column that has its own action', () => {
-    const out = html(<DataTable columns={columns} rows={rows} rowKey={(row) => row.id} caption="Loans" />);
-    expect(out).toContain('<ul aria-label="Loans"');
-    expect(out.match(/<dt /g) ?? []).toHaveLength(4); // two columns, two rows
-    expect(out).toContain('Borrower');
-    expect(out).toContain('Amount left');
-    const phone = out.slice(out.indexOf('<ul'));
-    expect(phone).not.toContain('Loan 1');
+  it('is a list with the phone’s own rows below that', () => {
+    const phone = table(rows).slice(table(rows).indexOf('<ul'));
+    expect(phone).toContain('aria-label="Loans"');
+    expect(phone).toContain('lg:hidden');
+    expect(phone.match(/<li /g) ?? []).toHaveLength(2);
+    expect(phone).toContain('Loan 1');
+    expect(phone).not.toContain('120000');
   });
 
-  it('says something of its own when there are no rows', () => {
-    const out = html(<DataTable columns={columns} rows={[]} rowKey={(row) => row.id} empty="No loans yet" />);
-    expect(out).toContain('No loans yet');
+  it('shows only the empty message when there are no rows', () => {
+    expect(table([])).toBe('No loans here');
+  });
+});
+
+describe('List', () => {
+  it('makes a row with an address one link, with an arrow at the end', () => {
+    const out = html(<List items={[{ key: 'a', title: 'Top up your SMS', href: '/sms' }]} />);
+    expect(out).toMatch(/<a href="\/sms"[^>]*>.*Top up your SMS.*<svg/);
+  });
+
+  it('shows a tag in place of the arrow, and no link without an address', () => {
+    const out = html(<List items={[{ key: 'a', title: 'Kato Samuel', end: <Tag>Private</Tag> }]} />);
+    expect(out).toContain('Private');
+    expect(out).not.toContain('<svg');
+    expect(out).not.toContain('<a ');
   });
 });
 
@@ -180,39 +203,40 @@ describe('Progress', () => {
 });
 
 describe('Stepper', () => {
-  it('lists the steps in order and marks the one the user is on', () => {
+  it('lists the steps in order, marks the one the user is on, and says which are done', () => {
     const out = html(
       <Stepper
-        label="Setting up your business"
+        label="New loan"
         steps={[
-          { label: 'Your name', state: 'done' },
-          { label: 'Your branches', state: 'current', description: 'Add at least one' },
-          { label: 'Network only', state: 'upcoming' },
+          { label: 'Borrower', state: 'done' },
+          { label: 'Loan details', state: 'current' },
+          { label: 'Schedule', state: 'upcoming' },
         ]}
       />,
     );
-    expect(out).toContain('<ol');
-    expect(out).toContain('aria-label="Setting up your business"');
+    expect(out).toContain('<ol aria-label="New loan"');
     expect(out.match(/<li /g) ?? []).toHaveLength(3);
     expect(out.match(/aria-current="step"/g) ?? []).toHaveLength(1);
-    expect(out).toContain('Add at least one');
-    expect(out.indexOf('Your name')).toBeLessThan(out.indexOf('Your branches'));
-    expect(out.indexOf('Your branches')).toBeLessThan(out.indexOf('Network only'));
+    expect(out.match(/aria-label="Done"/g) ?? []).toHaveLength(1);
+    expect(out).toContain('>2</span>');
+    expect(out).toContain('>3</span>');
   });
+});
 
-  it('shows a dictionary for every state, including in review and locked', () => {
+describe('SetupSteps', () => {
+  it('says every status in words as well as in colour', () => {
     const out = html(
-      <Stepper
+      <SetupSteps
+        label="Your setup"
         steps={[
-          { label: 'Sent', state: 'review' },
-          { label: 'Approved', state: 'locked' },
-          { label: 'Open', state: 'todo' },
+          { title: 'Your business', status: 'done' },
+          { title: 'Your documents', status: 'review' },
+          { title: 'Your loans', status: 'todo', detail: 'Bring them in' },
+          { title: 'Check a borrower', status: 'locked' },
         ]}
       />,
     );
-    expect(out).toContain('Sent');
-    expect(out).toContain('Approved');
-    expect(out).toContain('Open');
+    for (const word of ['Done', 'In review', 'To do', 'Locked', 'Bring them in']) expect(out).toContain(word);
   });
 });
 

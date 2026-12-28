@@ -1,45 +1,58 @@
 import type { ReactNode } from 'react';
 
 import { cn } from './cn.ts';
+import { List, type ListItem } from './list.tsx';
 
-// One table on a desktop, one list of labelled rows on a phone. The two show the same columns, so a screen never needs
-// a table narrower than its smallest column to fit 393 px.
+// One table from 1024 px, one list of rows below it, as Figma draws them (Loan book, step 1). The phone's row is written
+// for a phone: a name, one quiet line and a tag, never a table squeezed into 393 px.
 export interface Column<Row> {
   key: string;
   header: string;
   cell: (row: Row) => ReactNode;
-  /** Amounts: right-aligned, with equal-width figures. */
+  /** Amounts: equal-width figures. */
   numeric?: boolean | undefined;
-  /** Leaves the column out of the phone list, for a row's own button that has its own name. */
-  hideOnPhone?: boolean | undefined;
 }
 
 export interface DataTableProps<Row> {
+  /** Names the table and the list for a screen reader: "Loans". */
+  label: string;
   columns: readonly Column<Row>[];
   rows: readonly Row[];
   rowKey: (row: Row) => string;
-  caption?: string | undefined;
-  /** Shown in place of the rows when there are none yet. */
+  /** The same row on a phone. */
+  phoneRow: (row: Row) => ListItem;
+  /** Shown in place of the table and the list when there are no rows: an EmptyList. */
   empty?: ReactNode;
   className?: string | undefined;
 }
 
-export function DataTable<Row>({ columns, rows, rowKey, caption, empty, className }: DataTableProps<Row>): ReactNode {
-  const nothing = <span className="ct-body-default text-text-muted">{empty}</span>;
+// 24 px at both ends and 16 px between two columns.
+const CELL = 'px-2 first:pl-6 last:pr-6';
+
+export function DataTable<Row>({
+  label,
+  columns,
+  rows,
+  rowKey,
+  phoneRow,
+  empty,
+  className,
+}: DataTableProps<Row>): ReactNode {
+  if (rows.length === 0) return empty;
   return (
-    <>
-      <div className={cn('hidden md:block', className)}>
+    <div className={className}>
+      <div className="hidden rounded-lg border border-border-default bg-surface-card lg:block">
         <table className="w-full border-collapse text-left">
-          {caption ? <caption className="ct-caption-default pb-2 text-left text-text-muted">{caption}</caption> : null}
+          <caption className="sr-only">{label}</caption>
           <thead>
-            <tr className="border-b border-border-strong">
+            <tr>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
                   className={cn(
-                    'ct-caption-medium px-4 py-3 text-text-muted first:pl-0 last:pr-0',
-                    column.numeric && 'text-right',
+                    CELL,
+                    'ct-caption-medium bg-surface-subtle py-3 text-text-secondary first:rounded-tl-lg last:rounded-tr-lg',
                   )}
                 >
                   {column.header}
@@ -48,59 +61,26 @@ export function DataTable<Row>({ columns, rows, rowKey, caption, empty, classNam
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-4 py-6 first:pl-0 last:pr-0">
-                  {nothing}
-                </td>
+            {rows.map((row) => (
+              <tr key={rowKey(row)} className="border-b border-border-default last:border-0">
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={cn(
+                      CELL,
+                      'py-4 text-text-primary',
+                      column.numeric ? 'ct-numeric-table' : 'ct-body-default',
+                    )}
+                  >
+                    {column.cell(row)}
+                  </td>
+                ))}
               </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={rowKey(row)} className="border-b border-border-default last:border-0">
-                  {columns.map((column) => (
-                    <td
-                      key={column.key}
-                      className={cn(
-                        'px-4 py-3 first:pl-0 last:pr-0',
-                        column.numeric ? 'ct-numeric-table text-right' : 'ct-body-default text-text-primary',
-                      )}
-                    >
-                      {column.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
+            ))}
           </tbody>
         </table>
       </div>
-      <ul aria-label={caption} className={cn('flex flex-col gap-2 md:hidden', className)}>
-        {rows.length === 0 ? (
-          <li className="rounded-lg bg-surface-subtle p-4">{nothing}</li>
-        ) : (
-          rows.map((row) => (
-            <li key={rowKey(row)} className="rounded-lg bg-surface-subtle p-4">
-              <dl className="flex flex-col gap-2">
-                {columns
-                  .filter((column) => !column.hideOnPhone)
-                  .map((column) => (
-                    <div key={column.key} className="flex items-start justify-between gap-4">
-                      <dt className="ct-caption-default text-text-muted">{column.header}</dt>
-                      <dd
-                        className={cn(
-                          'text-right',
-                          column.numeric ? 'ct-numeric-table text-text-primary' : 'ct-body-default text-text-primary',
-                        )}
-                      >
-                        {column.cell(row)}
-                      </dd>
-                    </div>
-                  ))}
-              </dl>
-            </li>
-          ))
-        )}
-      </ul>
-    </>
+      <List label={label} items={rows.map((row) => ({ key: rowKey(row), ...phoneRow(row) }))} className="lg:hidden" />
+    </div>
   );
 }

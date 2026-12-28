@@ -26,7 +26,7 @@ export function Field({ label, help, error, id, children }: FieldProps): ReactNo
   const describedBy = error ? errorId : help ? helpId : undefined;
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={fieldId} className="ct-label-default text-text-primary">
+      <label htmlFor={fieldId} className="ct-body-default-medium text-text-primary">
         {label}
       </label>
       {children({ id: fieldId, describedBy, invalid: Boolean(error) })}
@@ -35,7 +35,7 @@ export function Field({ label, help, error, id, children }: FieldProps): ReactNo
           {error}
         </p>
       ) : help ? (
-        <p id={helpId} className="ct-caption-default text-text-muted">
+        <p id={helpId} className="ct-caption-default text-text-secondary">
           {help}
         </p>
       ) : null}

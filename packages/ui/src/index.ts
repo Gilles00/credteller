@@ -1,5 +1,5 @@
 export { Banner, type BannerProps, type BannerTone } from './banner.tsx';
-export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './button.tsx';
+export { Button, buttonClasses, type ButtonProps, type ButtonSize, type ButtonVariant } from './button.tsx';
 export { Card, type CardProps } from './card.tsx';
 export { Checkbox, type CheckboxProps } from './checkbox.tsx';
 export { cn } from './cn.ts';
@@ -10,6 +10,7 @@ export { Icon, type IconProps, type IconSize } from './icon.tsx';
 export { IconButton, type IconButtonProps } from './icon-button.tsx';
 export { Input, type InputProps } from './input.tsx';
 export { KpiCard, type KpiCardProps } from './kpi-card.tsx';
+export { List, type ListItem, type ListProps } from './list.tsx';
 export { Progress, type ProgressProps, type ProgressTone } from './progress.tsx';
 export { Radio, RadioGroup, type RadioGroupProps, type RadioOption, type RadioProps } from './radio.tsx';
 export { SearchField, type SearchFieldProps } from './search-field.tsx';
@@ -23,6 +24,15 @@ export {
   type TagProps,
   type TagTone,
 } from './tag.tsx';
-export { Stepper, type Step, type StepState, type StepperProps } from './stepper.tsx';
+export {
+  SetupSteps,
+  Stepper,
+  type SetupStatus,
+  type SetupStep,
+  type SetupStepsProps,
+  type Step,
+  type StepState,
+  type StepperProps,
+} from './stepper.tsx';
 export { Switch, type SwitchProps } from './switch.tsx';
 export { Tabs, type Tab, type TabsProps } from './tabs.tsx';

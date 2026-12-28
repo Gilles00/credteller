@@ -68,7 +68,7 @@ export function StatusTag({ status, label, className }: StatusTagProps): ReactNo
   const { tone, label: words } = LOAN_STATUS[status];
   return (
     <Tag tone={tone} className={className}>
-      <span aria-hidden className={cn('size-2 rounded-full', TONES[tone].dot)} />
+      <span aria-hidden className={cn('size-1.5 rounded-full', TONES[tone].dot)} />
       {label ?? words}
     </Tag>
   );

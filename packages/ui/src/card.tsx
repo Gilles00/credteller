@@ -13,8 +13,8 @@ export function Card({ title, children, className, ...props }: CardProps): React
   return (
     <div
       className={cn(
-        'rounded-lg bg-surface-subtle p-5',
-        'md:border md:border-border-default md:bg-surface-card',
+        'rounded-lg bg-surface-subtle p-4',
+        'lg:border lg:border-border-default lg:bg-surface-card lg:p-6',
         className,
       )}
       {...props}

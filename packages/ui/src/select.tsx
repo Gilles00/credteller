@@ -5,7 +5,7 @@ import type { ReactNode, SelectHTMLAttributes } from 'react';
 
 import { cn } from './cn.ts';
 import { Field } from './field.tsx';
-import { FIELD_BOX } from './input.tsx';
+import { FIELD_BOX, fieldBorder } from './input.tsx';
 
 export interface SelectOption {
   value: string;
@@ -31,11 +31,7 @@ export function Select({ label, options, placeholder, help, error, id, ...props 
             id={fieldId}
             aria-invalid={invalid || undefined}
             {...(describedBy ? { 'aria-describedby': describedBy } : {})}
-            className={cn(
-              FIELD_BOX,
-              'appearance-none pr-12',
-              invalid ? 'border-status-error-solid' : 'border-border-input',
-            )}
+            className={cn(FIELD_BOX, 'appearance-none pr-12', fieldBorder(invalid))}
             {...props}
           >
             {placeholder === undefined ? null : (
@@ -54,7 +50,7 @@ export function Select({ label, options, placeholder, help, error, id, ...props 
             focusable="false"
             size={20}
             strokeWidth={1.75}
-            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-icon-muted"
+            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-icon-default"
           />
         </div>
       )}

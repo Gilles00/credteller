@@ -1,10 +1,7 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-
-import { cn } from './cn.ts';
-import { FIELD_BOX } from './input.tsx';
+import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export interface SearchFieldProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -20,8 +17,8 @@ export interface SearchFieldProps extends Omit<
   id?: string | undefined;
 }
 
-// Used on every list and wherever a borrower is chosen. The search icon sits in the field; the clear button appears
-// only when there is something to clear, and has a name of its own.
+// Figma Search Field: a soft grey pill, 48 px tall, with the symbol inside. The clear button appears only when there is
+// something to clear, has a name of its own, and gives the focus back to the field.
 export function SearchField({
   label = 'Search',
   value,
@@ -33,6 +30,7 @@ export function SearchField({
 }: SearchFieldProps): ReactNode {
   const generated = useId();
   const fieldId = id ?? generated;
+  const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(defaultValue ?? '');
   const text = value ?? typed;
 
@@ -40,6 +38,7 @@ export function SearchField({
     setTyped('');
     onChange?.('');
     onClear?.();
+    field.current?.focus();
   }
 
   return (
@@ -49,16 +48,17 @@ export function SearchField({
         focusable="false"
         size={20}
         strokeWidth={1.75}
-        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-icon-muted"
+        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-icon-default"
       />
       <input
+        ref={field}
         id={fieldId}
         type="search"
         role="searchbox"
         aria-label={label}
         placeholder={label}
-        className={cn(FIELD_BOX, 'rounded-full pl-12 pr-12 [&::-webkit-search-cancel-button]:appearance-none')}
-        {...(value === undefined ? (defaultValue === undefined ? {} : { defaultValue }) : { value })}
+        className="ct-body-large h-12 w-full rounded-full bg-surface-subtle px-11 text-text-primary placeholder:text-text-secondary disabled:cursor-not-allowed disabled:text-text-disabled [&::-webkit-search-cancel-button]:appearance-none"
+        value={text}
         onChange={(event) => {
           setTyped(event.target.value);
           onChange?.(event.target.value);
@@ -70,7 +70,7 @@ export function SearchField({
           type="button"
           aria-label="Clear search"
           onClick={clear}
-          className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-icon-default hover:bg-surface-subtle"
+          className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-icon-default hover:bg-surface-subtle"
         >
           <X aria-hidden focusable="false" size={20} strokeWidth={1.75} />
         </button>

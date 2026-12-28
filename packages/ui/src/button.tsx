@@ -27,6 +27,11 @@ const SIZES: Record<ButtonSize, string> = {
   small: 'min-h-11 px-4 ct-label-default',
 };
 
+/** The look of a button for something that isn't one: a link that goes to another page. */
+export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSize = 'default'): string {
+  return cn(BASE, VARIANTS[variant], SIZES[size]);
+}
+
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -50,7 +55,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(BASE, VARIANTS[variant], SIZES[size], className)}
+      className={cn(buttonClasses(variant, size), className)}
       {...props}
     >
       {loading ? (

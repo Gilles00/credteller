@@ -4,7 +4,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 
 import { cn } from './cn.ts';
 import { Field } from './field.tsx';
-import { FIELD_BOX } from './input.tsx';
+import { FIELD_BOX, fieldBorder } from './input.tsx';
 
 export interface DateFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'className'> {
   label: string;
@@ -23,7 +23,7 @@ export function DateField({ label, help, error, id, ...props }: DateFieldProps):
           type="date"
           aria-invalid={invalid || undefined}
           {...(describedBy ? { 'aria-describedby': describedBy } : {})}
-          className={cn(FIELD_BOX, invalid ? 'border-status-error-solid' : 'border-border-input')}
+          className={cn(FIELD_BOX, fieldBorder(invalid))}
           {...props}
         />
       )}

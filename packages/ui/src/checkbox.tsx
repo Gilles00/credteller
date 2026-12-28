@@ -3,44 +3,39 @@
 import { Check } from 'lucide-react';
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
+import { Icon } from './icon.tsx';
+
 export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'className'> {
   label: string;
   help?: string | undefined;
   id?: string | undefined;
 }
 
-// The box is drawn by us (4 px corners, the colour of an action when it is ticked); the input itself is the hit area, so
-// the whole 44 px is a touch target, and the keyboard ring sits on the box that can be seen.
+// Figma Checkbox: a 20 px box, 12 px, then the words. The input itself is invisible and covers the whole row, so all of
+// it (at least 44 px tall) is the touch target, and the keyboard ring sits on the box that can be seen.
 export function Checkbox({ label, help, id, ...props }: CheckboxProps): ReactNode {
   const generated = useId();
   const boxId = id ?? generated;
   const helpId = `${boxId}-help`;
   return (
-    <label htmlFor={boxId} className="flex min-h-11 cursor-pointer items-start gap-3">
-      <span className="relative flex size-11 shrink-0 items-center justify-center">
-        <input
-          id={boxId}
-          type="checkbox"
-          aria-describedby={help ? helpId : undefined}
-          className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-xs opacity-0 disabled:cursor-not-allowed"
-          {...props}
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none flex size-5 items-center justify-center rounded-xs border border-border-input bg-surface-card peer-checked:border-surface-brand peer-checked:bg-surface-brand peer-focus-visible:[box-shadow:var(--ct-focus-brand)] peer-disabled:border-border-default peer-disabled:bg-surface-disabled"
-        />
-        <Check
-          aria-hidden
-          focusable="false"
-          size={16}
-          strokeWidth={2.5}
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-text-on-brand opacity-0 peer-checked:opacity-100"
-        />
+    <label htmlFor={boxId} className="group relative flex min-h-11 items-start gap-3 py-3">
+      <input
+        id={boxId}
+        type="checkbox"
+        aria-describedby={help ? helpId : undefined}
+        className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
+        {...props}
+      />
+      <span
+        aria-hidden
+        className="border-mark flex size-5 shrink-0 items-center justify-center rounded-xs border-border-input bg-surface-card group-has-checked:border-surface-brand group-has-checked:bg-surface-brand group-has-disabled:border-border-default group-has-disabled:bg-surface-disabled group-has-focus-visible:[box-shadow:var(--ct-focus-brand)]"
+      >
+        <Icon icon={Check} size={14} className="text-text-on-brand opacity-0 group-has-checked:opacity-100" />
       </span>
-      <span className="flex flex-col gap-1 self-center">
-        <span className="ct-body-large text-text-primary">{label}</span>
+      <span className="flex flex-col gap-1">
+        <span className="ct-body-default text-text-primary">{label}</span>
         {help ? (
-          <span id={helpId} className="ct-caption-default text-text-muted">
+          <span id={helpId} className="ct-caption-default text-text-secondary">
             {help}
           </span>
         ) : null}

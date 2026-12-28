@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   Button,
+  buttonClasses,
   Checkbox,
   DateField,
   IconButton,
@@ -47,6 +48,13 @@ describe('Button', () => {
 
   it('keeps its words when disabled', () => {
     expect(html(<Button disabled>Save</Button>)).toContain('disabled=""');
+  });
+});
+
+describe('buttonClasses', () => {
+  it('gives a link the same look as a button', () => {
+    const button = html(<Button variant="secondary">Go</Button>);
+    expect(button).toContain(buttonClasses('secondary'));
   });
 });
 
@@ -121,7 +129,7 @@ describe('Checkbox', () => {
     expect(out).toContain('type="checkbox"');
     expect(out).toContain('for="agree"');
     expect(out).toContain('min-h-11');
-    expect(out).toContain('size-11');
+    expect(out).toMatch(/<input[^>]*class="absolute inset-0 size-full/);
     expect(out).toContain('aria-describedby="agree-help"');
     expect(out).toContain('The paper one.');
   });
@@ -162,6 +170,14 @@ describe('Radio', () => {
     );
     expect(out).toContain('aria-describedby="plan-error"');
     expect(out).toContain('id="plan-error"');
+  });
+
+  it('can show each option as a card, as Figma does', () => {
+    const out = html(
+      <RadioGroup cards legend="Plan" options={[{ value: 'loan', label: 'Loan management', icon: X }]} />,
+    );
+    expect(out).toContain('has-checked:bg-surface-brand-subtle');
+    expect(out).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 
   it('a single radio also has its label and help linked', () => {

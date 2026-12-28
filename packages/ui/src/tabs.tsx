@@ -19,7 +19,8 @@ export interface TabsProps {
   className?: string | undefined;
 }
 
-// The tabs pattern: one tab stops in the tab order, the arrow keys move between them, Home and End go to the ends, and
+// Figma's chips (Loan book, step 1): the open one is dark, the others have a thin border. The chip is 38 px tall inside a
+// 44 px button. For a screen reader they are tabs: one tab stops in the tab order, the arrow keys move between them, Home and End go to the ends, and
 // only the open tab's panel is shown.
 export function Tabs({ label, tabs, defaultTab, className }: TabsProps): ReactNode {
   const base = useId();
@@ -48,12 +49,7 @@ export function Tabs({ label, tabs, defaultTab, className }: TabsProps): ReactNo
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <div
-        role="tablist"
-        aria-label={label}
-        onKeyDown={onKeyDown}
-        className="flex gap-6 overflow-x-auto border-b border-border-default"
-      >
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="-m-1 flex gap-2 overflow-x-auto p-1">
         {tabs.map((tab) => {
           const open = tab.id === active?.id;
           return (
@@ -72,14 +68,18 @@ export function Tabs({ label, tabs, defaultTab, className }: TabsProps): ReactNo
               onClick={() => {
                 setSelected(tab.id);
               }}
-              className={cn(
-                'ct-label-default -mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 transition-colors',
-                open
-                  ? 'border-border-brand text-text-primary'
-                  : 'border-transparent text-text-muted hover:text-text-primary',
-              )}
+              className="flex min-h-11 shrink-0 items-center rounded-full"
             >
-              {tab.label}
+              <span
+                className={cn(
+                  'ct-body-default-medium whitespace-nowrap rounded-full border px-4 py-2',
+                  open
+                    ? 'border-surface-inverse bg-surface-inverse text-text-inverse'
+                    : 'border-border-strong text-text-primary',
+                )}
+              >
+                {tab.label}
+              </span>
             </button>
           );
         })}

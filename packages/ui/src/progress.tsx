@@ -14,7 +14,7 @@ const TONES: Record<ProgressTone, string> = {
 };
 
 const BAR =
-  'h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-subtle ' +
+  'h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-subtle ' +
   '[&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-surface-subtle ' +
   '[&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:rounded-full';
 
@@ -32,9 +32,9 @@ export interface ProgressProps {
 export function Progress({ value, label, tone = 'brand', showValue = false, className }: ProgressProps): ReactNode {
   const clamped = Math.min(100, Math.max(0, Number.isFinite(value) ? Math.round(value) : 0));
   return (
-    <div className={cn('flex w-full flex-col gap-1', className)}>
+    <div className={cn('flex w-full flex-col gap-2', className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="ct-caption-default text-text-secondary">{label}</span>
+        <span className="ct-caption-medium text-text-secondary">{label}</span>
         {showValue ? <span className="ct-caption-medium ct-tabular text-text-primary">{clamped}%</span> : null}
       </div>
       <progress aria-label={label} max={100} value={clamped} className={cn(BAR, TONES[tone])}>
