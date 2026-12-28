@@ -70,9 +70,9 @@ Then, in the **Settings** of `credteller` (the agent does this in M0.1):
 
 **Check:** the Actions page is green for `develop`. Staging says "isn't set up yet"; that is right.
 
-## 2. Three keys for the agents, and your cloud computer
+## 2. Four keys for the agents, and your cloud computer
 
-Claude Code, Codex and OpenCode share these keys, so each can work on GitHub, Supabase and Vercel without asking you. Make each on its own
+Claude Code, Codex and OpenCode share these keys, so each can work on GitHub, Supabase, Vercel and Figma without asking you. Make each on its own
 website, with an end date of 90 days. Put it in GitHub → your **Settings → Codespaces → New secret**, for the repository `credteller` only, and
 nowhere else.
 
@@ -81,8 +81,9 @@ nowhere else.
 | `GH_TOKEN` | GitHub → Settings → Developer settings → Personal access tokens → Fine-grained | **Only** `credteller` and `credteller-spec`. Read and write: Actions, Administration, Contents, Environments, Pull requests, Secrets, Variables, Workflows. Read: Code scanning alerts, Commit statuses, Dependabot alerts, Secret scanning alerts |
 | `SUPABASE_ACCESS_TOKEN` | First a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens Veryheard too |
 | `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
+| `FIGMA_TOKEN` | Figma → Settings → Security → Personal access tokens | Reading files is enough. It is sent as the header `X-Figma-Token` |
 
-The last two can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
+Those for Supabase and Vercel can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
 
 Then make the Codespace: [cloud-development.md](cloud-development.md). It has its own database, and one command puts the three agents on it.
 
@@ -91,7 +92,11 @@ Then make the Codespace: [cloud-development.md](cloud-development.md). It has it
 ## 3. Supabase, for staging (M0.10)
 
 > You can have [two free projects at work at one time](https://supabase.com/pricing), in all your organisations together. On 23 December 2026
-> `veryheard-dev` and `veryheard-staging` were both running, so pause one of them first.
+> `veryheard-dev` and `veryheard-staging` were both running, so pause one of them first. `credteller-dev` takes one of the two places as well
+> (seen running on 28 December 2026).
+
+`credteller-dev`, in the same organisation, is for **development**. It is never renamed or used as staging: `credteller-staging` is a project of
+its own.
 
 Pausing is for Gordon: the agent's key doesn't open Veryheard. In the organisation `CredTeller` make a project **`credteller-staging`**, region
 **West EU (Ireland)**, with a random password that is written only to a file that Git ignores. In the project:

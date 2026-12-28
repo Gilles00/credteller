@@ -20,7 +20,7 @@ the pipeline, because a table changed by hand stops the next deployment.
 | For | Building | Trying the next release, showing it | Real lenders |
 | Branch | Any, with a pull request | `develop` | `main` |
 | Web apps and API | Codespace, and a Vercel preview of the apps for each pull request | Four Vercel projects of its own | Four Vercel projects of its own |
-| Database | On the Codespace | `credteller-staging`, on Supabase | `credteller-production`, on Supabase |
+| Database | On the Codespace, and `credteller-dev` on Supabase | `credteller-staging`, on Supabase | `credteller-production`, on Supabase |
 | New migrations | `pnpm db:start` by the developer | By the pipeline | By the pipeline |
 | Plans | Free | Free | Paid, from M14 |
 | Pesapal | Demo | Demo | Live |
