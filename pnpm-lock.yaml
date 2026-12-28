@@ -283,6 +283,9 @@ importers:
       '@credteller/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
       next:
         specifier: 'catalog:'
         version: 16.5.3(@playwright/test@1.66.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

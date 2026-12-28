@@ -13,7 +13,8 @@ export interface DateFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   id?: string | undefined;
 }
 
-// A native date field: the phone and the desktop each show their own picker, and the value is always YYYY-MM-DD.
+// A native date field: the phone and the desktop each show their own picker, and the value is always YYYY-MM-DD. Its
+// calendar button takes the focus inside the field, where only :focus-within still sees it.
 export function DateField({ label, help, error, id, ...props }: DateFieldProps): ReactNode {
   return (
     <Field label={label} help={help} error={error} id={id}>
@@ -23,7 +24,7 @@ export function DateField({ label, help, error, id, ...props }: DateFieldProps):
           type="date"
           aria-invalid={invalid || undefined}
           {...(describedBy ? { 'aria-describedby': describedBy } : {})}
-          className={cn(FIELD_BOX, fieldBorder(invalid))}
+          className={cn(FIELD_BOX, fieldBorder(invalid), 'focus-within:[box-shadow:var(--ct-focus-brand)]')}
           {...props}
         />
       )}

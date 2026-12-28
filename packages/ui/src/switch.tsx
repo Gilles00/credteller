@@ -40,8 +40,8 @@ export function Switch({
   }
 
   return (
-    <div className="flex min-h-11 items-start justify-between gap-4">
-      <div className="flex flex-col gap-1 self-center">
+    <div className="flex min-h-11 items-center justify-between gap-4">
+      <div className="flex flex-col gap-1">
         <label htmlFor={switchId} className="ct-body-default cursor-pointer text-text-primary">
           {label}
         </label>

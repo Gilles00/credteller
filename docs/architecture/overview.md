@@ -50,7 +50,7 @@ apps/lender/      TypeScript: Loan management and Network only, on phones and co
 apps/web/         TypeScript: the website, the legal pages and the borrower's own page
 apps/console/     TypeScript: CredTeller staff and sales reps
 packages/core/    TypeScript shared by the apps: security headers, settings, money, dates, phone numbers
-packages/ui/      TypeScript shared by the apps: the theme from Figma and the components
+packages/ui/      TypeScript shared by the apps: the theme from Figma and the components (see them at /components in the console)
 supabase/         SQL: migrations, and the tests of the access rules
 docs/contracts/   the API, and the shared examples for money
 design/tokens/    colours, type and spacing, from Figma

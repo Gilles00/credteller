@@ -4,6 +4,9 @@
 @import '@fontsource-variable/inter/wght.css';
 @import '../../../design/tokens/tokens.css';
 
+/* Tailwind looks only in the app's own folder by itself: without this line the components have no styles. */
+@source './*.tsx';
+
 :root {
   /* The font files come with the app; nothing is asked from Google. */
   --ct-font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
