@@ -1,0 +1,86 @@
+'use client';
+
+import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+
+export interface DialogProps {
+  open: boolean;
+  /** Asked for by Escape, the phone's back gesture and a tap beside the pop-up. The screen then sets `open` to false. */
+  onClose: () => void;
+  title: string;
+  children?: ReactNode;
+  /** The main button, first on a phone and at the right on a desktop. */
+  primary: ReactNode;
+  secondary?: ReactNode;
+  /** While something is being saved, nothing closes the pop-up. */
+  busy?: boolean | undefined;
+}
+
+// Figma's pop-up (States 6): a sheet from the bottom on a phone, a dialog in the middle from 1024 px. It is the browser's
+// own dialog, which keeps the focus inside, makes the page behind it unreachable, and gives the focus back at the end.
+const SHEET =
+  'fixed inset-x-0 top-auto bottom-0 mx-auto max-h-11/12 w-full max-w-xl overflow-y-auto overscroll-contain ' +
+  'rounded-t-2xl bg-surface-raised px-4 pt-3 pb-[calc(var(--ct-space-24)+env(safe-area-inset-bottom))] ' +
+  'text-text-primary backdrop:bg-surface-inverse/50 open:flex open:flex-col open:gap-3';
+const CENTRED = 'lg:inset-0 lg:m-auto lg:h-fit lg:w-130 lg:rounded-xl lg:p-6 lg:shadow-3 lg:open:gap-4';
+
+export function Dialog({ open, onClose, title, children, primary, secondary, busy = false }: DialogProps): ReactNode {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  // Before the browser paints, and undone before the element leaves the page, so that the focus always goes back.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!open || !element) return;
+    element.showModal();
+    return () => {
+      element.close();
+    };
+  }, [open]);
+
+  function askToClose(): void {
+    if (!busy) onClose();
+  }
+
+  function onClick(event: MouseEvent<HTMLDialogElement>): void {
+    // A tap on the dark page behind counts as a tap on the dialog itself, outside its edges.
+    if (event.target !== event.currentTarget) return;
+    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    if (x < left || x > right || y < top || y > bottom) askToClose();
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      aria-busy={busy || undefined}
+      onClick={onClick}
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        askToClose();
+      }}
+      onClose={(event) => {
+        // A browser may close it without asking, on a second Escape. The screen decides, so it is opened again if needed.
+        if (event.target !== event.currentTarget || !open || event.currentTarget.open) return;
+        if (busy) event.currentTarget.showModal();
+        else onClose();
+      }}
+      className={`${SHEET} ${CENTRED}`}
+    >
+      {open ? (
+        <>
+          <span aria-hidden className="mx-auto h-1 w-10 shrink-0 rounded-full bg-border-strong lg:hidden" />
+          <h2 id={titleId} className="ct-heading-h3">
+            {title}
+          </h2>
+          {children}
+          <div className="flex flex-col gap-3 lg:flex-row-reverse">
+            {primary}
+            {secondary}
+          </div>
+        </>
+      ) : null}
+    </dialog>
+  );
+}

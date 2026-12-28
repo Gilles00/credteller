@@ -1,7 +1,7 @@
 'use client';
 
 import type { LucideIcon } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { cn } from './cn.ts';
 import { Icon, type IconSize } from './icon.tsx';
@@ -30,6 +30,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   label: string;
   variant?: ButtonVariant;
   size?: keyof typeof SIZES;
+  ref?: Ref<HTMLButtonElement> | undefined;
 }
 
 export function IconButton({
