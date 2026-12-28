@@ -1,0 +1,44 @@
+{
+  "name": "credteller",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && node --test scripts/*.test.mjs",
+    "e2e": "turbo run e2e",
+    "api:dev": "bash scripts/dev-db.sh start && cd apps/api && DJANGO_SETTINGS_MODULE=credteller.settings.dev uv run --locked python manage.py runserver 127.0.0.1:8000",
+    "api:test": "cd apps/api && uv run --locked pytest",
+    "api:lint": "cd apps/api && uv run --locked ruff check . && uv run --locked ruff format --check . && uv run --locked mypy credteller && uv run --locked bandit -q -r credteller -c pyproject.toml",
+    "contracts:lint": "redocly lint credteller",
+    "docs:check": "node scripts/docs-check.mjs",
+    "status": "node scripts/status.mjs",
+    "agents:setup": "node scripts/agents-setup.mjs",
+    "versions": "node scripts/versions.mjs",
+    "db:test": "bash scripts/test-db.sh",
+    "db:start": "bash scripts/dev-db.sh start",
+    "db:stop": "bash scripts/dev-db.sh stop",
+    "db:reset": "bash scripts/dev-db.sh reset",
+    "db:query": "bash scripts/dev-db.sh query",
+    "db:role-password": "node scripts/role-password.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@redocly/cli": "2.94.0",
+    "@types/node": "catalog:",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "turbo": "2.11.16",
+    "typescript": "catalog:",
+    "typescript-eslint": "8.76.0"
+  }
+}

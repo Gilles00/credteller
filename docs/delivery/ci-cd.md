@@ -1,0 +1,104 @@
+# From a change to the people who use it
+
+```mermaid
+flowchart LR
+  A[Codespace<br/>feature branch] -->|pull request| B[Checks<br/>+ a preview]
+  B -->|ci-ok, merged| C[develop]
+  C -->|by itself| D[Staging]
+  D -->|release pull request,<br/>Gordon merges| E[main]
+  E -->|Gordon presses Approve| F[Production]
+```
+
+Nobody deploys by hand, and no computer holds a key to production. **Until launch the coding agents hold keys to staging**
+([accounts.md](setup/accounts.md), step 2): they make its projects and settings, read its logs and repair it. Its tables still change only through
+the pipeline, because a table changed by hand stops the next deployment.
+
+## Environments
+
+| | Development | Staging | Production |
+|---|---|---|---|
+| For | Building | Trying the next release, showing it | Real lenders |
+| Branch | Any, with a pull request | `develop` | `main` |
+| Web apps and API | Codespace, and a Vercel preview of the apps for each pull request | Four Vercel projects of its own | Four Vercel projects of its own |
+| Database | On the Codespace | `credteller-staging`, on Supabase | `credteller-production`, on Supabase |
+| New migrations | `pnpm db:start` by the developer | By the pipeline | By the pipeline |
+| Plans | Free | Free | Paid, from M14 |
+| Pesapal | Demo | Demo | Live |
+| Email and SMS | Shown on a page, not sent | Sent only to a list of our own addresses and numbers | Sent |
+| People in it | Made up | Made up | Real |
+| Who can open it | You | Anyone with the address, but only people on the list can sign in | Everyone, from M14 |
+
+Production is made at launch (M14). Until then a merge to `main` runs the checks, and the deployment says that production "isn't set up
+yet". M10 adds `sandbox` for makers of loan software: the code of production with made-up people.
+
+**A preview of an app talks to staging's API.** So a pull request that changes the API and a screen together is tried in the Codespace, and on
+staging after the merge. The API has no previews of its own: a preview would need a database that is open to every branch.
+
+## What happens to a pull request
+
+`ci.yml` runs only what the change touches, and `ci-ok` is the one check that GitHub asks for.
+
+| Job | Checks |
+|---|---|
+| docs | Links, and that every feature and screen is in a milestone |
+| api | Ruff, mypy, Bandit, `pip-audit`; a new database with every migration; the access rules; Supabase's security advisor; the API |
+| web | `pnpm audit`, the contract, ESLint, TypeScript, unit tests, the build, every app opened in Chrome |
+| security | Secrets in the code or its history, known holes in every lockfile, safe workflows |
+
+`codeql.yml` reads the code for security mistakes at the same time. `security.yml` runs every morning.
+
+**The repository is public, and so are the logs of these checks.** They never show a secret, and for CodeQL only a number; the results
+are in the Security tab, which only we see. Nobody outside can start a check without Gordon's yes, and a pull request never gets a secret.
+
+## What a deployment does
+
+`deploy.yml`, in this order. It stops at the first problem, and the version that was running stays:
+
+1. **Is this the right database?** It carries its own name, and that must be `credteller-staging` or `credteller-production`.
+2. **Migrations**, first shown, then applied. They only add ([database.md](../architecture/database.md)), so the running code keeps
+   working. Then Supabase's security advisor.
+3. **The API**, built by Vercel. A missing or weak setting stops the build.
+4. **The three web apps.**
+5. **The check:** each app opens, reaches the API and the database, and says that it runs this commit in this environment.
+
+An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.
+
+## A release
+
+1. Open a pull request from `develop` to `main`, called `release: 2026-12-23`, with what is in it in plain words.
+2. Look at staging one last time, on a phone. Not on a Friday, and not on a market day morning.
+3. Merge it (with a merge commit, not squashed). The checks run once more on `main`.
+4. In the run on the Actions page press **Review deployments → production-approval → Approve and deploy**. Until then nothing changes in
+   production. GitHub offers this button while the repository is public. On a private one it needs GitHub's Enterprise plan, and then the
+   merge is the approval: nothing reaches `main` without a pull request and `ci-ok`.
+5. Watch the check, then open the app.
+
+**Something urgent:** branch `hotfix/…` from `main`, pull request to `main`, then merge `main` back into `develop`.
+
+## Going back
+
+| What is wrong | Do |
+|---|---|
+| The new version of an app or the API | Vercel → the project → Deployments → the one before → **Instant Rollback**. The API and the apps that belong together. Seconds, and the database stays. On the free plan only to the one just before |
+| A migration | Don't undo it. The old code works with the new database. Write a new migration that repairs it |
+| The network shows something it shouldn't | Console → Network → turn it off. Then look |
+| Data was damaged | Stop writing (the "being updated" page), then put a copy back ([security.md](../architecture/security.md)) |
+
+After going back, revert the pull request too. Otherwise the next release brings the problem back.
+
+## Fixing a red check
+
+Read its log, and run the same command in the Codespace. Fix the cause. Never skip a test, lower a limit or add an exception to make
+it green. A test that fails now and then is a problem to fix, not to repeat.
+
+## Settings by name
+
+| Name | Where | Secret |
+|---|---|---|
+| `DATABASE_ADMIN_URL`, `VERCEL_TOKEN` | GitHub Environments `staging` and `production`, each its own. `production-approval` holds nothing | Yes |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_api`, `_web`, `_lender`, `_console`, `APP_ORIGINS` | The same Environments, as variables | No |
+| `APP_ENV`, `DJANGO_ALLOWED_HOSTS` | Vercel, the API's project of that environment | No |
+| `DATABASE_URL`, `DJANGO_SECRET_KEY` | The same, marked Sensitive | Yes |
+| `API_ORIGIN` | Vercel, the three web projects of that environment, and their previews | No |
+
+Development has no secrets.

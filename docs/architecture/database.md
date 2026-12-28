@@ -1,0 +1,105 @@
+# The database
+
+Postgres 17: on Supabase for staging and production, on the Codespace for development. **The SQL files in `supabase/migrations` own it.** Django reads and writes rows, but never makes or
+changes a table, and `makemigrations` is never used. The access rule of a table then sits next to the table, in the same
+file, where a reviewer sees both.
+
+## Schemas
+
+| Schema | Holds | Who reads it |
+|---|---|---|
+| `app` | A lender's own business: users, borrowers, loans, repayments, plans, payments. Also places and CredTeller's staff | Each kind of person, through access rules |
+| `register` | The shared register: people, their loans at every lender, checks, disputes | **Nobody.** Only its own functions |
+| `private` | Helpers, sessions, codes, limits, background work | Functions only |
+| `audit` | What was done, by whom, with the old and new value | Written by functions, read through access rules |
+| `public` | Nothing. It is closed | — |
+
+## Roles
+
+`credteller_api` signs in, owns nothing and can read nothing. For each request it becomes one of these, for one transaction:
+
+| Role | Who | Can reach |
+|---|---|---|
+| `ct_public` | Not signed in | Only the few functions for signing in, plans and the website |
+| `ct_lender` | A lender's user | Rows of their own lender |
+| `ct_borrower` | A borrower on their own page | Their own record, through functions |
+| `ct_staff` | CredTeller staff and sales reps | What their role allows; never a lender's private papers |
+| `ct_worker` | Background work and payment notices | Only the functions of that work |
+
+`credteller/core/db.py` is the only code that switches. It sets `ct.actor_id`, `ct.company_id` and `ct.session_id` for the
+transaction; `private.actor_id()`, `private.company_id()` and `private.session_id()` read them.
+
+## Every new table
+
+```sql
+create table app.follow_up (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references app.company (id),
+  loan_id uuid not null,
+  -- …
+  created_at timestamptz not null default now(),
+  -- The loan must be the same lender's. Without company_id here, a row could point at another lender's loan.
+  foreign key (company_id, loan_id) references app.loan (company_id, id)
+);
+create index on app.follow_up (company_id, loan_id);
+
+alter table app.follow_up enable row level security, force row level security;
+create policy lender on app.follow_up for all to ct_lender
+  using (company_id = (select private.company_id()))
+  with check (company_id = (select private.company_id()));
+grant select, insert on app.follow_up to ct_lender;
+```
+
+- `company_id` on every row that belongs to a lender, first in its indexes, and part of every reference between them.
+- `using` says which rows can be seen; `with check` says which can be written. Always both.
+- Grant the least: no `delete` on anything about money (D49), `update` only on the columns that may change.
+- Rows that never change (repayments, reports, audit) also get the trigger `private.forbid_change()`.
+- The same pull request adds tests to `supabase/tests/`: the lender sees theirs, another lender sees nothing and can't write,
+  staff, borrowers and visitors get what the table above says. `001_every_table.test.sql` already fails when a table forgets
+  its access rules.
+
+## Who writes, and where the rules live
+
+- **Python commands** (`credteller/<part>/commands.py`) hold the business rules and change rows through the ORM, inside the
+  request's transaction, with the access rules on. One command for each thing a person can do.
+- **SQL functions** only where a request must reach further than its own lender, or where two requests at the same moment must
+  not both win: the network check with its counting (R8, R12), sending to the register (R15), counting SMS (R26), adding what
+  was paid for (R17), receipt numbers and IDs (F20).
+- Such a function is `security definer`, has `set search_path = ''`, names everything in full, checks the caller itself, and
+  can be run only by the role that needs it.
+
+## The register
+
+The most important wall in the system. A lender's loan lives in `app`. When it goes to the network, a function writes what the
+network needs, and nothing more, to `register`: the person, amounts, dates and status.
+
+- A check calls one function. It verifies the consent, the lender's own standing and the checks that are left, takes one
+  check, writes the check down, and gives back the summary of R8, all in one transaction. A result can't be shown without
+  being counted, or counted twice.
+- The summary is made of counts and dates. The function has no column for a lender's name, so no mistake in a screen can show
+  one.
+- NINs are found through a keyed code (HMAC-SHA-256) and stored encrypted. The key is in Supabase's vault, not in a table.
+- "Not on the network" and "is on the network, but you have no checks left" are the only other answers. Both are limited, so
+  that nobody can go through a list of NINs.
+
+## Migrations
+
+1. One change in each pull request, named `<UTC time>_m<milestone>_<what>.sql`. A merged file is never edited; fix it with a
+   new one.
+2. **Add first, remove later.** The new database must work with the code that is still running: add a column, deploy the code
+   that uses it, and only in a later release remove the old one. This is also what makes going back safe.
+3. Fill large tables in small steps in a background job, not in the migration.
+4. CI runs every migration on a new database, then the tests, the linter and Supabase's security advisor. The deployment runs
+   the same files on staging, and only later on production.
+
+## Types
+
+| What | Type |
+|---|---|
+| Money | `bigint`, whole shillings, with a check that it isn't negative where it can't be |
+| A rate | `numeric(9,4)`, in percent |
+| A moment | `timestamptz`, stored in UTC, shown in Africa/Kampala |
+| A due date | `date`, the day in Kampala |
+| A phone number | `text`, like `+256772123456` |
+| A choice | `text` with a `check`, so that a new choice is a small migration |
+| An id | `uuid`. People see the lender's own numbers (F20), never these |

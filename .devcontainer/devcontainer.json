@@ -1,0 +1,34 @@
+{
+  "name": "CredTeller",
+  "build": { "dockerfile": "Dockerfile" },
+  // The smallest machine. It is enough, and the free hours of a personal GitHub account last longest on it.
+  "hostRequirements": { "cpus": 2 },
+  "remoteUser": "vscode",
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [3000, 3001, 3002, 8000],
+  "portsAttributes": {
+    "3000": { "label": "Website and borrower page" },
+    "3001": { "label": "Lender app" },
+    "3002": { "label": "Staff console" },
+    "8000": { "label": "API" }
+  },
+  // The database's port stays inside the Codespace.
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "customizations": {
+    // The private repository with the specification. GitHub asks once whether this Codespace may open it.
+    "codespaces": {
+      "repositories": { "Gilles00/credteller-spec": { "permissions": { "contents": "write" } } }
+    },
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "ms-python.mypy-type-checker",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "anthropic.claude-code"
+      ]
+    }
+  }
+}

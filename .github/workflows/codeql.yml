@@ -1,0 +1,69 @@
+# CodeQL reads the code for security mistakes: injection, unsafe redirects, secrets in logs and more.
+name: codeql
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            marker: .github/workflows
+          - language: javascript-typescript
+            marker: package.json
+          - language: python
+            marker: apps/api/pyproject.toml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: present
+        env:
+          MARKER: ${{ matrix.marker }}
+        run: |
+          if [ -e "$MARKER" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.present.outputs.run == 'true'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      # On a public repository GitHub keeps the results in its Security tab, where only we see them. The log of a public
+      # repository is public, so it shows how many there are and never which. On a private repository that tab costs
+      # money, so there the results are shown in the run itself.
+      - if: steps.present.outputs.run == 'true'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          upload: ${{ github.event.repository.private && 'never' || 'always' }}
+          output: codeql-results
+      - name: Fail on CodeQL results
+        if: steps.present.outputs.run == 'true'
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          shopt -s nullglob
+          files=(codeql-results/*.sarif)
+          if [ "${#files[@]}" -eq 0 ]; then echo "::error::CodeQL wrote no SARIF file"; exit 1; fi
+          jq -r '.runs[] as $r | $r.results[]? | select((.level // "warning") != "note")
+            | "::error file=\(.locations[0].physicalLocation.artifactLocation.uri // "?"),line=\(.locations[0].physicalLocation.region.startLine // 1)::\(.ruleId): \(.message.text)"' "${files[@]}" > findings.txt
+          count=$(wc -l < findings.txt | tr -d ' ')
+          if [ "$PRIVATE" = "true" ]; then cat findings.txt; fi
+          [ "$count" -eq 0 ] || { echo "::error::CodeQL found $count. Look in the Security tab."; exit 1; }

@@ -1,0 +1,2932 @@
+{
+  "file": "LDbwZZgL9M9dP4fWa5pqqA",
+  "taken": "2026-12-23",
+  "pages": [
+    {
+      "page": "Check borrower",
+      "node": "10:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Enter borrower details",
+          "phone": "34:629",
+          "desktop": "34:674",
+          "item": "M9.3"
+        },
+        {
+          "step": "1a",
+          "title": "NIN not valid",
+          "phone": "34:647",
+          "desktop": "34:675",
+          "item": "M9.3"
+        },
+        {
+          "step": "1b",
+          "title": "Checks paused",
+          "phone": "34:665",
+          "desktop": "34:676",
+          "item": "M9.7"
+        },
+        {
+          "step": "1c",
+          "title": "Find your borrower (pop-up)",
+          "phone": "117:3530",
+          "desktop": "117:3533",
+          "item": "M9.3"
+        },
+        {
+          "step": "1d",
+          "title": "Checks have stopped",
+          "phone": "162:2571",
+          "desktop": "162:2660",
+          "item": "M9.4"
+        },
+        {
+          "step": "2",
+          "title": "Record consent (pop-up)",
+          "phone": "34:700",
+          "desktop": "34:705",
+          "item": "M9.3"
+        },
+        {
+          "step": "3",
+          "title": "Loans found",
+          "phone": "34:733",
+          "desktop": "34:778",
+          "item": "M9.3"
+        },
+        {
+          "step": "3a",
+          "title": "Nothing found",
+          "phone": "34:751",
+          "desktop": "34:779",
+          "item": "M9.3"
+        },
+        {
+          "step": "3b",
+          "title": "Limited result",
+          "phone": "34:769",
+          "desktop": "34:780",
+          "item": "M9.3"
+        },
+        {
+          "step": "3c",
+          "title": "Not on the network",
+          "phone": "140:1403",
+          "desktop": "140:1405",
+          "item": "M9.3"
+        },
+        {
+          "step": "3d",
+          "title": "No checks left",
+          "phone": "140:1404",
+          "desktop": "140:1406",
+          "item": "M9.4"
+        }
+      ]
+    },
+    {
+      "page": "Lender sign-up",
+      "node": "15:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Enter your email",
+          "phone": "35:1074",
+          "desktop": "35:1139",
+          "item": "M2.3"
+        },
+        {
+          "step": "2",
+          "title": "Check your email",
+          "phone": "35:1092",
+          "desktop": "35:1140",
+          "item": "M2.3"
+        },
+        {
+          "step": "2a",
+          "title": "Wrong code",
+          "phone": "35:1110",
+          "desktop": "35:1141",
+          "item": "M2.3"
+        },
+        {
+          "step": "2c",
+          "title": "Email confirmed (from the link)",
+          "phone": "76:1219",
+          "desktop": "76:1230",
+          "item": "M2.3"
+        },
+        {
+          "step": "3",
+          "title": "Set a password",
+          "phone": "35:1128",
+          "desktop": "35:1142",
+          "item": "M2.3"
+        },
+        {
+          "step": "4",
+          "title": "Business details",
+          "phone": "35:1174",
+          "desktop": "35:1259",
+          "item": "M2.3"
+        },
+        {
+          "step": "5",
+          "title": "Branches",
+          "phone": "35:1192",
+          "desktop": "35:1260",
+          "item": "M2.3"
+        },
+        {
+          "step": "5a",
+          "title": "Choose your town (pop-up)",
+          "phone": "226:1667",
+          "desktop": "226:1852",
+          "item": "M2.3"
+        },
+        {
+          "step": "5b",
+          "title": "Town not on the list (pop-up)",
+          "phone": "226:1757",
+          "desktop": "226:1947",
+          "item": "M2.3"
+        },
+        {
+          "step": "6",
+          "title": "Licences and documents",
+          "phone": "35:1210",
+          "desktop": "35:1261",
+          "item": "M2.3"
+        },
+        {
+          "step": "7",
+          "title": "Choose your plan",
+          "phone": "35:1228",
+          "desktop": "35:1262",
+          "item": "M2.3"
+        },
+        {
+          "step": "7a",
+          "title": "Update the network",
+          "phone": "150:2709",
+          "desktop": "150:2783",
+          "item": "M7.6"
+        },
+        {
+          "step": "7b",
+          "title": "Use a voucher (pop-up)",
+          "phone": "183:1630",
+          "desktop": "183:1795",
+          "item": "M7.6"
+        },
+        {
+          "step": "7c",
+          "title": "Voucher added",
+          "phone": "183:1633",
+          "desktop": "183:1798",
+          "item": "M7.6"
+        },
+        {
+          "step": "8",
+          "title": "Agreement",
+          "phone": "35:1246",
+          "desktop": "35:1263",
+          "item": "M2.3"
+        },
+        {
+          "step": "9",
+          "title": "Home while under review",
+          "phone": "35:1289",
+          "desktop": "35:1314",
+          "item": "M2.4"
+        },
+        {
+          "step": "9a",
+          "title": "More information needed",
+          "phone": "269:1906",
+          "desktop": "269:2129",
+          "item": "M2.4"
+        },
+        {
+          "step": "9b",
+          "title": "We could not verify you",
+          "phone": "269:1971",
+          "desktop": "269:2286",
+          "item": "M2.4"
+        },
+        {
+          "step": "10",
+          "title": "Checks locked",
+          "phone": "35:1307",
+          "desktop": "35:1315",
+          "item": "M2.4"
+        },
+        {
+          "step": "11",
+          "title": "Choose how to load loans",
+          "phone": "35:1345",
+          "desktop": "35:1410",
+          "item": "M4.8"
+        },
+        {
+          "step": "12",
+          "title": "Review the import",
+          "phone": "35:1363",
+          "desktop": "35:1411",
+          "item": "M4.8"
+        },
+        {
+          "step": "13",
+          "title": "Confirm every loan (pop-up)",
+          "phone": "35:1381",
+          "desktop": "35:1412",
+          "item": "M4.8"
+        },
+        {
+          "step": "14",
+          "title": "Ready to check",
+          "phone": "35:1399",
+          "desktop": "35:1413",
+          "item": "M4.8"
+        },
+        {
+          "step": "15",
+          "title": "Sign in",
+          "phone": "76:1240",
+          "desktop": "76:1248",
+          "item": "M1.3"
+        },
+        {
+          "step": "16",
+          "title": "Enter your sign-in code",
+          "phone": "76:1243",
+          "desktop": "76:1251",
+          "item": "M1.3"
+        },
+        {
+          "step": "17",
+          "title": "Forgot your password",
+          "phone": "100:6510",
+          "desktop": "100:6521",
+          "item": "M1.3"
+        },
+        {
+          "step": "18",
+          "title": "Enter the reset code",
+          "phone": "100:6513",
+          "desktop": "100:6524",
+          "item": "M1.3"
+        },
+        {
+          "step": "19",
+          "title": "Set a new password",
+          "phone": "100:6516",
+          "desktop": "100:6527",
+          "item": "M1.3"
+        },
+        {
+          "step": "20",
+          "title": "I can't get my codes",
+          "phone": "269:2346",
+          "desktop": "269:2479",
+          "item": "M1.9"
+        },
+        {
+          "step": "21",
+          "title": "New terms to accept",
+          "phone": "269:2406",
+          "desktop": "269:2554",
+          "item": "M2.8"
+        }
+      ]
+    },
+    {
+      "page": "Loan book",
+      "node": "39:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Loans",
+          "phone": "45:1163",
+          "desktop": "45:1174",
+          "item": "M4.3"
+        },
+        {
+          "step": "2",
+          "title": "Choose the borrower",
+          "phone": "45:1164",
+          "desktop": "45:1175",
+          "item": "M4.3"
+        },
+        {
+          "step": "2a",
+          "title": "No consent on file",
+          "phone": "45:1165",
+          "desktop": "45:1176",
+          "item": "M3.2"
+        },
+        {
+          "step": "3",
+          "title": "Loan details",
+          "phone": "45:1187",
+          "desktop": "45:1198",
+          "item": "M4.3"
+        },
+        {
+          "step": "3a",
+          "title": "Interest as a rate",
+          "phone": "100:2737",
+          "desktop": "100:2745",
+          "item": "M4.3"
+        },
+        {
+          "step": "4",
+          "title": "Repayment schedule",
+          "phone": "45:1188",
+          "desktop": "45:1199",
+          "item": "M4.3"
+        },
+        {
+          "step": "4a",
+          "title": "Custom schedule",
+          "phone": "100:2740",
+          "desktop": "100:2748",
+          "item": "M4.3"
+        },
+        {
+          "step": "4b",
+          "title": "Edit amounts or dates",
+          "phone": "265:7176",
+          "desktop": "265:8079",
+          "item": "M4.3"
+        },
+        {
+          "step": "5",
+          "title": "Save the loan (pop-up)",
+          "phone": "45:1189",
+          "desktop": "45:1200",
+          "item": "M4.3"
+        },
+        {
+          "step": "6",
+          "title": "Loan page",
+          "phone": "45:1211",
+          "desktop": "45:1222",
+          "item": "M4.3"
+        },
+        {
+          "step": "7",
+          "title": "Record a repayment (pop-up)",
+          "phone": "45:1212",
+          "desktop": "45:1223",
+          "item": "M4.4"
+        },
+        {
+          "step": "8",
+          "title": "Receipt",
+          "phone": "45:1213",
+          "desktop": "45:1224",
+          "item": "M4.4"
+        },
+        {
+          "step": "9",
+          "title": "Was this paid?",
+          "phone": "45:1233",
+          "desktop": "45:1241",
+          "item": "M6.4"
+        },
+        {
+          "step": "10",
+          "title": "Loan marked overdue",
+          "phone": "45:1234",
+          "desktop": "45:1242",
+          "item": "M6.4"
+        },
+        {
+          "step": "11",
+          "title": "Close the loan (pop-up)",
+          "phone": "45:1251",
+          "desktop": "45:1259",
+          "item": "M4.4"
+        },
+        {
+          "step": "12",
+          "title": "Loan closed",
+          "phone": "45:1252",
+          "desktop": "45:1260",
+          "item": "M4.4"
+        },
+        {
+          "step": "13",
+          "title": "Reschedule the loan",
+          "phone": "100:2755",
+          "desktop": "100:2766",
+          "item": "M5.5"
+        },
+        {
+          "step": "14",
+          "title": "Save the new schedule (pop-up)",
+          "phone": "100:2758",
+          "desktop": "100:2769",
+          "item": "M5.5"
+        },
+        {
+          "step": "15",
+          "title": "New schedule saved",
+          "phone": "100:2761",
+          "desktop": "100:2772",
+          "item": "M5.5"
+        },
+        {
+          "step": "16",
+          "title": "More actions (pop-up)",
+          "phone": "263:2050",
+          "desktop": "263:2889",
+          "item": "M4.5"
+        },
+        {
+          "step": "17",
+          "title": "A repayment",
+          "phone": "263:2119",
+          "desktop": "263:3089",
+          "item": "M4.4"
+        },
+        {
+          "step": "17a",
+          "title": "Cancel the repayment (pop-up)",
+          "phone": "263:2255",
+          "desktop": "263:3278",
+          "item": "M4.5"
+        },
+        {
+          "step": "17b",
+          "title": "Repayment cancelled",
+          "phone": "263:2326",
+          "desktop": "263:3480",
+          "item": "M4.5"
+        },
+        {
+          "step": "18",
+          "title": "Correct the loan",
+          "phone": "263:2407",
+          "desktop": "263:3691",
+          "item": "M4.5"
+        },
+        {
+          "step": "18a",
+          "title": "Save the correction (pop-up)",
+          "phone": "263:2531",
+          "desktop": "263:3868",
+          "item": "M4.5"
+        },
+        {
+          "step": "19",
+          "title": "Cancel the loan (pop-up)",
+          "phone": "263:2657",
+          "desktop": "263:4047",
+          "item": "M4.5"
+        },
+        {
+          "step": "20",
+          "title": "Finish the loan today",
+          "phone": "264:2624",
+          "desktop": "264:3573",
+          "item": "M5.6"
+        },
+        {
+          "step": "20a",
+          "title": "Too much paid (pop-up)",
+          "phone": "264:2737",
+          "desktop": "264:3754",
+          "item": "M5.6"
+        },
+        {
+          "step": "21",
+          "title": "Add money to the loan",
+          "phone": "264:2812",
+          "desktop": "264:3959",
+          "item": "M5.6"
+        },
+        {
+          "step": "21a",
+          "title": "Check the new loan (pop-up)",
+          "phone": "264:2939",
+          "desktop": "264:4139",
+          "item": "M5.6"
+        },
+        {
+          "step": "22",
+          "title": "Write the loan off (pop-up)",
+          "phone": "264:3054",
+          "desktop": "264:4322",
+          "item": "M5.7"
+        },
+        {
+          "step": "22a",
+          "title": "Money after a write-off (pop-up)",
+          "phone": "264:3180",
+          "desktop": "264:4516",
+          "item": "M5.7"
+        },
+        {
+          "step": "23",
+          "title": "Give the security back (pop-up)",
+          "phone": "264:3312",
+          "desktop": "264:4701",
+          "item": "M5.7"
+        },
+        {
+          "step": "23a",
+          "title": "Security you hold",
+          "phone": "264:3374",
+          "desktop": "264:4941",
+          "item": "M5.7"
+        },
+        {
+          "step": "24",
+          "title": "Choose who looks after it (pop-up)",
+          "phone": "264:5082",
+          "desktop": "264:5461",
+          "item": "M6.6"
+        },
+        {
+          "step": "24a",
+          "title": "Move many loans",
+          "phone": "264:5147",
+          "desktop": "264:5700",
+          "item": "M6.6"
+        },
+        {
+          "step": "25",
+          "title": "Late interest (pop-up)",
+          "phone": "264:5269",
+          "desktop": "264:5890",
+          "item": "M4.6"
+        },
+        {
+          "step": "28",
+          "title": "Upload loans",
+          "phone": "265:6962",
+          "desktop": "265:7395",
+          "item": "M4.8"
+        },
+        {
+          "step": "28a",
+          "title": "How are these loans repaid?",
+          "phone": "265:7027",
+          "desktop": "265:7638",
+          "item": "M4.8"
+        },
+        {
+          "step": "28b",
+          "title": "Loans added",
+          "phone": "265:7087",
+          "desktop": "265:7854",
+          "item": "M4.8"
+        }
+      ]
+    },
+    {
+      "page": "Collections",
+      "node": "95:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Home",
+          "phone": "96:4345",
+          "desktop": "96:4359",
+          "item": "M6.1"
+        },
+        {
+          "step": "1a",
+          "title": "Choose a branch (pop-up)",
+          "phone": "265:9675",
+          "desktop": "265:10149",
+          "item": "M2.7"
+        },
+        {
+          "step": "1b",
+          "title": "All branches",
+          "phone": "265:9754",
+          "desktop": "265:10377",
+          "item": "M2.7"
+        },
+        {
+          "step": "1c",
+          "title": "Suspended from the network",
+          "phone": "265:9938",
+          "desktop": "265:10901",
+          "item": "M2.6"
+        },
+        {
+          "step": "2",
+          "title": "Who has paid today",
+          "phone": "96:4348",
+          "desktop": "96:4362",
+          "item": "M6.1"
+        },
+        {
+          "step": "2a",
+          "title": "Who paid this week",
+          "phone": "96:4351",
+          "desktop": "96:4365",
+          "item": "M6.1"
+        },
+        {
+          "step": "2b",
+          "title": "My borrowers",
+          "phone": "265:9846",
+          "desktop": "265:10675",
+          "item": "M6.6"
+        },
+        {
+          "step": "3",
+          "title": "Choose a period (pop-up)",
+          "phone": "96:4354",
+          "desktop": "96:4368",
+          "item": "M6.1"
+        },
+        {
+          "step": "4",
+          "title": "Record the payment (pop-up)",
+          "phone": "96:4375",
+          "desktop": "96:4386",
+          "item": "M6.2"
+        },
+        {
+          "step": "4a",
+          "title": "Recorded already? (pop-up)",
+          "phone": "266:9255",
+          "desktop": "266:10127",
+          "item": "M6.2"
+        },
+        {
+          "step": "5",
+          "title": "Payment saved",
+          "phone": "96:4378",
+          "desktop": "96:4389",
+          "item": "M6.2"
+        },
+        {
+          "step": "5a",
+          "title": "Saved, waiting to send",
+          "phone": "167:3599",
+          "desktop": "167:3840",
+          "item": "M8.3"
+        },
+        {
+          "step": "5b",
+          "title": "Saved, no SMS left",
+          "phone": "309:2690",
+          "desktop": "309:2973",
+          "item": "M7.5"
+        },
+        {
+          "step": "6",
+          "title": "Repayment calendar",
+          "phone": "96:4381",
+          "desktop": "96:4392",
+          "item": "M6.1"
+        },
+        {
+          "step": "7",
+          "title": "Defaulters",
+          "phone": "96:4399",
+          "desktop": "96:4410",
+          "item": "M6.5"
+        },
+        {
+          "step": "8",
+          "title": "A late loan",
+          "phone": "96:4402",
+          "desktop": "96:4413",
+          "item": "M6.5"
+        },
+        {
+          "step": "9",
+          "title": "Log a follow-up (pop-up)",
+          "phone": "96:4405",
+          "desktop": "96:4416",
+          "item": "M6.5"
+        },
+        {
+          "step": "10",
+          "title": "Report to the network (pop-up)",
+          "phone": "96:4423",
+          "desktop": "96:4431",
+          "item": "M9.6"
+        },
+        {
+          "step": "11",
+          "title": "Reported",
+          "phone": "96:4426",
+          "desktop": "96:4434",
+          "item": "M9.6"
+        },
+        {
+          "step": "12",
+          "title": "Many repayments",
+          "phone": "266:9092",
+          "desktop": "266:9872",
+          "item": "M6.3"
+        },
+        {
+          "step": "13",
+          "title": "Close the day",
+          "phone": "266:9328",
+          "desktop": "266:10408",
+          "item": "M6.7"
+        },
+        {
+          "step": "13a",
+          "title": "Day closed",
+          "phone": "266:9388",
+          "desktop": "266:10691",
+          "item": "M6.7"
+        },
+        {
+          "step": "14",
+          "title": "Cash book",
+          "phone": "266:9462",
+          "desktop": "266:10986",
+          "item": "M6.7"
+        },
+        {
+          "step": "14a",
+          "title": "Money in or out (pop-up)",
+          "phone": "266:9572",
+          "desktop": "266:11152",
+          "item": "M6.7"
+        },
+        {
+          "step": "15",
+          "title": "Send an SMS (pop-up)",
+          "phone": "266:11283",
+          "desktop": "266:11603",
+          "item": "M7.5"
+        },
+        {
+          "step": "15a",
+          "title": "No SMS left (pop-up)",
+          "phone": "309:2815",
+          "desktop": "309:3152",
+          "item": "M7.5"
+        },
+        {
+          "step": "16",
+          "title": "Call the guarantor (pop-up)",
+          "phone": "266:11425",
+          "desktop": "266:11794",
+          "item": "M6.5"
+        }
+      ]
+    },
+    {
+      "page": "Sending to the network",
+      "node": "166:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Network updates",
+          "phone": "167:2060",
+          "desktop": "167:2068",
+          "item": "M9.2"
+        },
+        {
+          "step": "1a",
+          "title": "Waiting to send",
+          "phone": "167:2063",
+          "desktop": "167:2071",
+          "item": "M9.2"
+        },
+        {
+          "step": "2",
+          "title": "Fix what didn't send (pop-up)",
+          "phone": "167:2078",
+          "desktop": "167:2086",
+          "item": "M9.2"
+        },
+        {
+          "step": "3",
+          "title": "Everything sent",
+          "phone": "167:2081",
+          "desktop": "167:2089",
+          "item": "M9.2"
+        },
+        {
+          "step": "4",
+          "title": "Loans kept private",
+          "phone": "167:2096",
+          "desktop": "167:2107",
+          "item": "M9.2"
+        },
+        {
+          "step": "5",
+          "title": "Add consent (pop-up)",
+          "phone": "167:2099",
+          "desktop": "167:2110",
+          "item": "M9.2"
+        },
+        {
+          "step": "6",
+          "title": "Loan sent",
+          "phone": "167:2102",
+          "desktop": "167:2113",
+          "item": "M9.2"
+        },
+        {
+          "step": "7",
+          "title": "This form did not pass",
+          "phone": "269:3319",
+          "desktop": "269:3509",
+          "item": "M9.2"
+        }
+      ]
+    },
+    {
+      "page": "Applications",
+      "node": "97:2668",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Applications",
+          "phone": "97:4614",
+          "desktop": "97:4625",
+          "item": "M5.1"
+        },
+        {
+          "step": "1a",
+          "title": "Choose the borrower",
+          "phone": "117:2572",
+          "desktop": "117:2575",
+          "item": "M5.1"
+        },
+        {
+          "step": "2",
+          "title": "Borrower and loan",
+          "phone": "97:4617",
+          "desktop": "97:4628",
+          "item": "M5.1"
+        },
+        {
+          "step": "2a",
+          "title": "Type the ID yourself",
+          "phone": "110:916",
+          "desktop": "110:1134",
+          "item": "M5.1"
+        },
+        {
+          "step": "2b",
+          "title": "ID already used",
+          "phone": "110:997",
+          "desktop": "110:1270",
+          "item": "M5.1"
+        },
+        {
+          "step": "3",
+          "title": "Income and security",
+          "phone": "97:4620",
+          "desktop": "97:4631",
+          "item": "M5.1"
+        },
+        {
+          "step": "3a",
+          "title": "Add security",
+          "phone": "234:1283",
+          "desktop": "235:1425",
+          "item": "M5.2"
+        },
+        {
+          "step": "3b",
+          "title": "Add a guarantor",
+          "phone": "234:1404",
+          "desktop": "235:1661",
+          "item": "M5.2"
+        },
+        {
+          "step": "3c",
+          "title": "Add a location",
+          "phone": "234:1524",
+          "desktop": "235:1896",
+          "item": "M5.2"
+        },
+        {
+          "step": "3d",
+          "title": "Check the map numbers",
+          "phone": "234:1637",
+          "desktop": "235:2124",
+          "item": "M5.2"
+        },
+        {
+          "step": "3e",
+          "title": "Add a document",
+          "phone": "244:2986",
+          "desktop": "244:3056",
+          "item": "M5.2"
+        },
+        {
+          "step": "4",
+          "title": "Review the application",
+          "phone": "97:4638",
+          "desktop": "97:4649",
+          "item": "M5.1"
+        },
+        {
+          "step": "5",
+          "title": "Approve (pop-up)",
+          "phone": "97:4641",
+          "desktop": "97:4652",
+          "item": "M5.3"
+        },
+        {
+          "step": "5a",
+          "title": "Decline (pop-up)",
+          "phone": "97:4644",
+          "desktop": "97:4655",
+          "item": "M5.3"
+        },
+        {
+          "step": "5b",
+          "title": "Above your limit (pop-up)",
+          "phone": "264:8357",
+          "desktop": "264:8595",
+          "item": "M5.4"
+        },
+        {
+          "step": "5c",
+          "title": "Waiting for the owner",
+          "phone": "264:8414",
+          "desktop": "264:8785",
+          "item": "M5.4"
+        },
+        {
+          "step": "6",
+          "title": "Ready to pay out",
+          "phone": "97:4662",
+          "desktop": "97:4673",
+          "item": "M5.3"
+        },
+        {
+          "step": "6a",
+          "title": "The loan agreement",
+          "phone": "264:7795",
+          "desktop": "264:8073",
+          "item": "M4.7"
+        },
+        {
+          "step": "6b",
+          "title": "Add the signed copy (pop-up)",
+          "phone": "264:7907",
+          "desktop": "264:8220",
+          "item": "M4.7"
+        },
+        {
+          "step": "7",
+          "title": "Pay out the loan (pop-up)",
+          "phone": "97:4665",
+          "desktop": "97:4676",
+          "item": "M5.3"
+        },
+        {
+          "step": "8",
+          "title": "Loan opened",
+          "phone": "97:4668",
+          "desktop": "97:4679",
+          "item": "M5.3"
+        }
+      ]
+    },
+    {
+      "page": "Borrowers",
+      "node": "97:1322",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Borrowers",
+          "phone": "97:2600",
+          "desktop": "97:2608",
+          "item": "M3.1"
+        },
+        {
+          "step": "1a",
+          "title": "Search results",
+          "phone": "117:1244",
+          "desktop": "117:1250",
+          "item": "M3.1"
+        },
+        {
+          "step": "1b",
+          "title": "No match",
+          "phone": "117:1247",
+          "desktop": "117:1253",
+          "item": "M3.1"
+        },
+        {
+          "step": "2",
+          "title": "Borrower profile",
+          "phone": "97:2603",
+          "desktop": "97:2611",
+          "item": "M3.1"
+        },
+        {
+          "step": "2a",
+          "title": "Add a document",
+          "phone": "243:1056",
+          "desktop": "243:2590",
+          "item": "M3.5"
+        },
+        {
+          "step": "2b",
+          "title": "View an ID copy",
+          "phone": "243:1161",
+          "desktop": "243:2851",
+          "item": "M3.5"
+        },
+        {
+          "step": "3",
+          "title": "New borrower",
+          "phone": "97:2618",
+          "desktop": "97:2632",
+          "item": "M3.1"
+        },
+        {
+          "step": "3a",
+          "title": "Already in your list",
+          "phone": "97:2621",
+          "desktop": "97:2635",
+          "item": "M3.1"
+        },
+        {
+          "step": "3b",
+          "title": "Add a location",
+          "phone": "236:817",
+          "desktop": "243:3532",
+          "item": "M3.4"
+        },
+        {
+          "step": "3c",
+          "title": "Add a passport photo",
+          "phone": "243:1250",
+          "desktop": "243:3099",
+          "item": "M3.5"
+        },
+        {
+          "step": "3d",
+          "title": "Add an ID copy",
+          "phone": "243:1362",
+          "desktop": "243:3334",
+          "item": "M3.5"
+        },
+        {
+          "step": "3e",
+          "title": "No NIN",
+          "phone": "265:1451",
+          "desktop": "265:2238",
+          "item": "M3.3"
+        },
+        {
+          "step": "3f",
+          "title": "Added, kept private",
+          "phone": "265:1503",
+          "desktop": "265:2448",
+          "item": "M3.3"
+        },
+        {
+          "step": "4",
+          "title": "Consent form",
+          "phone": "97:2624",
+          "desktop": "97:2638",
+          "item": "M3.2"
+        },
+        {
+          "step": "5",
+          "title": "Borrower added",
+          "phone": "97:2627",
+          "desktop": "97:2641",
+          "item": "M3.1"
+        },
+        {
+          "step": "6",
+          "title": "Edit details",
+          "phone": "265:1574",
+          "desktop": "265:2670",
+          "item": "M3.3"
+        },
+        {
+          "step": "6a",
+          "title": "Confirm the new number (pop-up)",
+          "phone": "265:1717",
+          "desktop": "265:2866",
+          "item": "M3.3"
+        },
+        {
+          "step": "7",
+          "title": "Add the NIN (pop-up)",
+          "phone": "265:1865",
+          "desktop": "265:3067",
+          "item": "M3.3"
+        },
+        {
+          "step": "7a",
+          "title": "The same person twice (pop-up)",
+          "phone": "265:2009",
+          "desktop": "265:3264",
+          "item": "M3.3"
+        }
+      ]
+    },
+    {
+      "page": "Network only",
+      "node": "144:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Home",
+          "phone": "148:1166",
+          "desktop": "148:1171",
+          "item": "M10.1"
+        },
+        {
+          "step": "2",
+          "title": "Register a borrower",
+          "phone": "148:1178",
+          "desktop": "148:1186",
+          "item": "M10.1"
+        },
+        {
+          "step": "3",
+          "title": "Registered",
+          "phone": "148:1181",
+          "desktop": "148:1189",
+          "item": "M10.1"
+        },
+        {
+          "step": "4",
+          "title": "Weekly update",
+          "phone": "148:1196",
+          "desktop": "148:1207",
+          "item": "M10.1"
+        },
+        {
+          "step": "5",
+          "title": "Update a borrower (pop-up)",
+          "phone": "148:1199",
+          "desktop": "148:1210",
+          "item": "M10.1"
+        },
+        {
+          "step": "6",
+          "title": "Update done",
+          "phone": "148:1202",
+          "desktop": "148:1213",
+          "item": "M10.1"
+        },
+        {
+          "step": "7",
+          "title": "Settings",
+          "phone": "268:8205",
+          "desktop": "268:8505",
+          "item": "M10.2"
+        },
+        {
+          "step": "8",
+          "title": "How you update the network",
+          "phone": "268:8268",
+          "desktop": "268:8689",
+          "item": "M10.2"
+        }
+      ]
+    },
+    {
+      "page": "Weekly upload",
+      "node": "48:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Upload due",
+          "phone": "50:500",
+          "desktop": "50:508",
+          "item": "M10.3"
+        },
+        {
+          "step": "2",
+          "title": "Upload the file",
+          "phone": "50:501",
+          "desktop": "50:509",
+          "item": "M10.3"
+        },
+        {
+          "step": "3",
+          "title": "Upload results",
+          "phone": "50:518",
+          "desktop": "50:526",
+          "item": "M10.3"
+        },
+        {
+          "step": "3a",
+          "title": "Can't read the file",
+          "phone": "50:519",
+          "desktop": "50:527",
+          "item": "M10.3"
+        },
+        {
+          "step": "4",
+          "title": "Missing loans",
+          "phone": "50:536",
+          "desktop": "50:544",
+          "item": "M10.4"
+        },
+        {
+          "step": "5",
+          "title": "Save the answers (pop-up)",
+          "phone": "50:537",
+          "desktop": "50:545",
+          "item": "M10.4"
+        },
+        {
+          "step": "6",
+          "title": "Upload complete",
+          "phone": "50:552",
+          "desktop": "50:557",
+          "item": "M10.3"
+        },
+        {
+          "step": "7",
+          "title": "Add consent photos",
+          "phone": "268:9226",
+          "desktop": "268:9451",
+          "item": "M3.6"
+        },
+        {
+          "step": "8",
+          "title": "Photos checked",
+          "phone": "268:9295",
+          "desktop": "268:9622",
+          "item": "M3.6"
+        }
+      ]
+    },
+    {
+      "page": "Data health",
+      "node": "53:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Score dropped",
+          "phone": "57:517",
+          "desktop": "57:525",
+          "item": "M9.7"
+        },
+        {
+          "step": "2",
+          "title": "What the score means (pop-up)",
+          "phone": "57:520",
+          "desktop": "57:528",
+          "item": "M9.7"
+        },
+        {
+          "step": "3",
+          "title": "Records to fix",
+          "phone": "57:535",
+          "desktop": "57:546",
+          "item": "M9.7"
+        },
+        {
+          "step": "4",
+          "title": "Answer due dates",
+          "phone": "57:538",
+          "desktop": "57:549",
+          "item": "M9.7"
+        },
+        {
+          "step": "5",
+          "title": "Answer a repaid report (pop-up)",
+          "phone": "57:541",
+          "desktop": "57:552",
+          "item": "M11.3"
+        },
+        {
+          "step": "5a",
+          "title": "Did you lend? (pop-up)",
+          "phone": "139:743",
+          "desktop": "139:744",
+          "item": "M9.5"
+        },
+        {
+          "step": "6",
+          "title": "Records up to date",
+          "phone": "57:559",
+          "desktop": "57:564",
+          "item": "M9.7"
+        }
+      ]
+    },
+    {
+      "page": "Disputes",
+      "node": "58:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Disputes",
+          "phone": "61:610",
+          "desktop": "61:618",
+          "item": "M11.3"
+        },
+        {
+          "step": "2",
+          "title": "Dispute details",
+          "phone": "61:613",
+          "desktop": "61:621",
+          "item": "M11.3"
+        },
+        {
+          "step": "3",
+          "title": "Correct the record",
+          "phone": "61:628",
+          "desktop": "61:639",
+          "item": "M11.3"
+        },
+        {
+          "step": "4",
+          "title": "Save the correction (pop-up)",
+          "phone": "61:631",
+          "desktop": "61:642",
+          "item": "M11.3"
+        },
+        {
+          "step": "5",
+          "title": "Dispute closed",
+          "phone": "61:634",
+          "desktop": "61:645",
+          "item": "M11.3"
+        },
+        {
+          "step": "6",
+          "title": "The record is right",
+          "phone": "61:652",
+          "desktop": "61:660",
+          "item": "M11.3"
+        },
+        {
+          "step": "7",
+          "title": "With CredTeller",
+          "phone": "61:655",
+          "desktop": "61:663",
+          "item": "M11.3"
+        },
+        {
+          "step": "8",
+          "title": "Not repaid (pop-up)",
+          "phone": "61:670",
+          "desktop": "61:675",
+          "item": "M11.3"
+        }
+      ]
+    },
+    {
+      "page": "Settings and reports",
+      "node": "98:1424",
+      "steps": [
+        {
+          "step": "1",
+          "title": "More and Settings",
+          "phone": "98:3919",
+          "desktop": "98:3927",
+          "item": "M4.2"
+        },
+        {
+          "step": "2",
+          "title": "Notifications",
+          "phone": "98:3922",
+          "desktop": "98:3930",
+          "item": "M13.2"
+        },
+        {
+          "step": "3",
+          "title": "Loan types",
+          "phone": "98:3937",
+          "desktop": "98:3948",
+          "item": "M4.2"
+        },
+        {
+          "step": "4",
+          "title": "Edit a loan type",
+          "phone": "98:3940",
+          "desktop": "98:3951",
+          "item": "M4.2"
+        },
+        {
+          "step": "4a",
+          "title": "Above the legal limit",
+          "phone": "98:3943",
+          "desktop": "98:3954",
+          "item": "M4.2"
+        },
+        {
+          "step": "4c",
+          "title": "Late and early repayments",
+          "phone": "267:3390",
+          "desktop": "267:4257",
+          "item": "M4.2"
+        },
+        {
+          "step": "5",
+          "title": "SMS reminders",
+          "phone": "98:3961",
+          "desktop": "98:3975",
+          "item": "M7.5"
+        },
+        {
+          "step": "6",
+          "title": "Business and branches",
+          "phone": "98:3964",
+          "desktop": "98:3978",
+          "item": "M2.7"
+        },
+        {
+          "step": "6a",
+          "title": "Edit business details",
+          "phone": "267:3106",
+          "desktop": "267:3549",
+          "item": "M2.7"
+        },
+        {
+          "step": "6b",
+          "title": "Add a branch",
+          "phone": "267:3178",
+          "desktop": "267:3717",
+          "item": "M2.7"
+        },
+        {
+          "step": "6c",
+          "title": "Add the new licence",
+          "phone": "267:3243",
+          "desktop": "267:3878",
+          "item": "M2.7"
+        },
+        {
+          "step": "6d",
+          "title": "Licence sent",
+          "phone": "267:3304",
+          "desktop": "267:4032",
+          "item": "M2.7"
+        },
+        {
+          "step": "7",
+          "title": "Plan, checks and payments",
+          "phone": "98:3967",
+          "desktop": "98:3981",
+          "item": "M7.3"
+        },
+        {
+          "step": "8",
+          "title": "Connect another system",
+          "phone": "98:3970",
+          "desktop": "98:3984",
+          "item": "M10.5"
+        },
+        {
+          "step": "8a",
+          "title": "Create a key (pop-up)",
+          "phone": "268:3001",
+          "desktop": "268:3323",
+          "item": "M10.5"
+        },
+        {
+          "step": "8b",
+          "title": "Your new key (pop-up)",
+          "phone": "268:3087",
+          "desktop": "268:3465",
+          "item": "M10.5"
+        },
+        {
+          "step": "8c",
+          "title": "Delete a key (pop-up)",
+          "phone": "268:3162",
+          "desktop": "268:3596",
+          "item": "M10.5"
+        },
+        {
+          "step": "9",
+          "title": "Reports",
+          "phone": "98:3991",
+          "desktop": "98:3999",
+          "item": "M13.1"
+        },
+        {
+          "step": "10",
+          "title": "Collections report",
+          "phone": "98:3994",
+          "desktop": "98:4002",
+          "item": "M13.1"
+        },
+        {
+          "step": "10a",
+          "title": "Loan book report",
+          "phone": "267:1400",
+          "desktop": "267:1965",
+          "item": "M13.1"
+        },
+        {
+          "step": "10b",
+          "title": "Late loans report",
+          "phone": "267:1476",
+          "desktop": "267:2193",
+          "item": "M13.1"
+        },
+        {
+          "step": "10c",
+          "title": "Interest earned report",
+          "phone": "267:1550",
+          "desktop": "267:2408",
+          "item": "M13.1"
+        },
+        {
+          "step": "10d",
+          "title": "Borrower statement",
+          "phone": "267:1611",
+          "desktop": "267:2620",
+          "item": "M13.1"
+        },
+        {
+          "step": "10e",
+          "title": "Network report",
+          "phone": "267:1686",
+          "desktop": "267:2829",
+          "item": "M13.1"
+        },
+        {
+          "step": "10f",
+          "title": "Report by person",
+          "phone": "267:1743",
+          "desktop": "267:3041",
+          "item": "M13.1"
+        },
+        {
+          "step": "11",
+          "title": "ID numbers",
+          "phone": "110:4675",
+          "desktop": "110:4683",
+          "item": "M4.2"
+        },
+        {
+          "step": "11a",
+          "title": "Type IDs yourself",
+          "phone": "110:4678",
+          "desktop": "110:4686",
+          "item": "M4.2"
+        },
+        {
+          "step": "12",
+          "title": "Loan agreement",
+          "phone": "267:4323",
+          "desktop": "267:4949",
+          "item": "M4.7"
+        },
+        {
+          "step": "13",
+          "title": "Consent forms",
+          "phone": "267:4385",
+          "desktop": "267:5112",
+          "item": "M3.6"
+        },
+        {
+          "step": "13a",
+          "title": "Get more forms (pop-up)",
+          "phone": "267:4479",
+          "desktop": "267:5255",
+          "item": "M3.6"
+        },
+        {
+          "step": "14",
+          "title": "SMS messages",
+          "phone": "267:4558",
+          "desktop": "267:5437",
+          "item": "M7.4"
+        },
+        {
+          "step": "14a",
+          "title": "Top up SMS (pop-up)",
+          "phone": "267:4681",
+          "desktop": "267:5611",
+          "item": "M7.4"
+        },
+        {
+          "step": "14b",
+          "title": "Change a message (pop-up)",
+          "phone": "267:4789",
+          "desktop": "267:5770",
+          "item": "M7.5"
+        },
+        {
+          "step": "14c",
+          "title": "Top up any amount (pop-up)",
+          "phone": "301:4100",
+          "desktop": "301:4449",
+          "item": "M7.4"
+        },
+        {
+          "step": "14d",
+          "title": "SMS added",
+          "phone": "301:4249",
+          "desktop": "301:4617",
+          "item": "M7.4"
+        },
+        {
+          "step": "14e",
+          "title": "No SMS left",
+          "phone": "301:4348",
+          "desktop": "301:4779",
+          "item": "M7.5"
+        },
+        {
+          "step": "15",
+          "title": "My account",
+          "phone": "268:3700",
+          "desktop": "268:4367",
+          "item": "M1.8"
+        },
+        {
+          "step": "15a",
+          "title": "Change my email (pop-up)",
+          "phone": "268:3825",
+          "desktop": "268:4535",
+          "item": "M1.8"
+        },
+        {
+          "step": "15b",
+          "title": "Phones signed in",
+          "phone": "268:3890",
+          "desktop": "268:4693",
+          "item": "M1.8"
+        },
+        {
+          "step": "15c",
+          "title": "PIN on this phone",
+          "phone": "268:3947",
+          "desktop": "268:4846",
+          "item": "M1.8"
+        },
+        {
+          "step": "16",
+          "title": "Choose your notifications",
+          "phone": "268:4015",
+          "desktop": "268:5023",
+          "item": "M13.2"
+        },
+        {
+          "step": "17",
+          "title": "Help",
+          "phone": "268:4094",
+          "desktop": "268:5196",
+          "item": "M13.2"
+        },
+        {
+          "step": "18",
+          "title": "What was done",
+          "phone": "268:4170",
+          "desktop": "268:5361",
+          "item": "M1.7"
+        },
+        {
+          "step": "19",
+          "title": "Your records and your account",
+          "phone": "268:5420",
+          "desktop": "268:5751",
+          "item": "M13.3"
+        },
+        {
+          "step": "19a",
+          "title": "Move to Network only (pop-up)",
+          "phone": "268:5508",
+          "desktop": "268:5881",
+          "item": "M13.3"
+        },
+        {
+          "step": "19b",
+          "title": "Close the account (pop-up)",
+          "phone": "268:5599",
+          "desktop": "268:6014",
+          "item": "M13.3"
+        }
+      ]
+    },
+    {
+      "page": "Plans and checks",
+      "node": "142:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Checks",
+          "phone": "148:574",
+          "desktop": "148:579",
+          "item": "M9.4"
+        },
+        {
+          "step": "1a",
+          "title": "A past check",
+          "phone": "269:5129",
+          "desktop": "269:5319",
+          "item": "M9.3"
+        },
+        {
+          "step": "2",
+          "title": "Buy checks",
+          "phone": "148:586",
+          "desktop": "148:597",
+          "item": "M9.4"
+        },
+        {
+          "step": "3",
+          "title": "Pay for the checks (pop-up)",
+          "phone": "148:589",
+          "desktop": "148:600",
+          "item": "M9.4"
+        },
+        {
+          "step": "4",
+          "title": "Pay on Pesapal",
+          "phone": "177:1301",
+          "desktop": "177:1304",
+          "item": "M7.2"
+        },
+        {
+          "step": "4a",
+          "title": "Checking your payment (pop-up)",
+          "phone": "160:705",
+          "desktop": "160:927",
+          "item": "M7.2"
+        },
+        {
+          "step": "4b",
+          "title": "Payment not received (pop-up)",
+          "phone": "160:708",
+          "desktop": "160:930",
+          "item": "M7.2"
+        },
+        {
+          "step": "5",
+          "title": "Checks added",
+          "phone": "148:592",
+          "desktop": "148:603",
+          "item": "M9.4"
+        },
+        {
+          "step": "6",
+          "title": "Choose a plan",
+          "phone": "148:610",
+          "desktop": "148:618",
+          "item": "M7.3"
+        },
+        {
+          "step": "7",
+          "title": "Switch plan (pop-up)",
+          "phone": "148:613",
+          "desktop": "148:621",
+          "item": "M7.3"
+        },
+        {
+          "step": "8",
+          "title": "Plan not paid",
+          "phone": "162:1408",
+          "desktop": "162:1419",
+          "item": "M7.3"
+        },
+        {
+          "step": "9",
+          "title": "Pay the plan (pop-up)",
+          "phone": "162:1411",
+          "desktop": "162:1422",
+          "item": "M7.3"
+        },
+        {
+          "step": "10",
+          "title": "Plan paid",
+          "phone": "162:1414",
+          "desktop": "162:1425",
+          "item": "M7.3"
+        },
+        {
+          "step": "11",
+          "title": "Use a voucher (pop-up)",
+          "phone": "180:2717",
+          "desktop": "180:2734",
+          "item": "M7.6"
+        },
+        {
+          "step": "11a",
+          "title": "Voucher not accepted (pop-up)",
+          "phone": "180:2720",
+          "desktop": "180:2737",
+          "item": "M7.6"
+        },
+        {
+          "step": "12",
+          "title": "Free access started",
+          "phone": "180:2723",
+          "desktop": "180:2740",
+          "item": "M7.6"
+        },
+        {
+          "step": "12a",
+          "title": "Free in your town",
+          "phone": "180:2726",
+          "desktop": "180:2743",
+          "item": "M7.6"
+        },
+        {
+          "step": "12b",
+          "title": "Free checks on Loan management",
+          "phone": "193:1581",
+          "desktop": "193:1679",
+          "item": "M7.6"
+        },
+        {
+          "step": "13",
+          "title": "Free access is ending",
+          "phone": "180:2729",
+          "desktop": "180:2746",
+          "item": "M7.6"
+        }
+      ]
+    },
+    {
+      "page": "Users and roles",
+      "node": "203:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Users",
+          "phone": "203:19",
+          "desktop": "205:609",
+          "item": "M1.5"
+        },
+        {
+          "step": "2",
+          "title": "Add a user (pop-up)",
+          "phone": "203:166",
+          "desktop": "206:842",
+          "item": "M1.5"
+        },
+        {
+          "step": "2a",
+          "title": "No users left (pop-up)",
+          "phone": "203:416",
+          "desktop": "205:832",
+          "item": "M1.5"
+        },
+        {
+          "step": "3",
+          "title": "Invitation sent",
+          "phone": "203:530",
+          "desktop": "205:1064",
+          "item": "M1.5"
+        },
+        {
+          "step": "3a",
+          "title": "Send the invitation again (pop-up)",
+          "phone": "289:1556",
+          "desktop": "289:1693",
+          "item": "M1.5"
+        },
+        {
+          "step": "4",
+          "title": "Accept the invitation",
+          "phone": "203:4236",
+          "desktop": "206:1099",
+          "item": "M1.5"
+        },
+        {
+          "step": "4a",
+          "title": "The invitation email",
+          "x": "290:1504",
+          "item": "M1.5"
+        },
+        {
+          "step": "5",
+          "title": "What a cashier sees",
+          "phone": "203:4300",
+          "desktop": "206:1155",
+          "item": "M1.5"
+        },
+        {
+          "step": "6",
+          "title": "A user",
+          "phone": "203:654",
+          "desktop": "205:1289",
+          "item": "M1.5"
+        },
+        {
+          "step": "7",
+          "title": "Change role or branch (pop-up)",
+          "phone": "203:806",
+          "desktop": "206:1383",
+          "item": "M1.5"
+        },
+        {
+          "step": "8",
+          "title": "Turn off access (pop-up)",
+          "phone": "203:921",
+          "desktop": "206:1582",
+          "item": "M1.5"
+        },
+        {
+          "step": "9",
+          "title": "Roles",
+          "phone": "203:1030",
+          "desktop": "205:1487",
+          "item": "M1.5"
+        },
+        {
+          "step": "10",
+          "title": "Create a role",
+          "phone": "203:1147",
+          "desktop": "206:1770",
+          "item": "M1.5"
+        },
+        {
+          "step": "11",
+          "title": "Users on Network only",
+          "phone": "203:4440",
+          "desktop": "206:2031",
+          "item": "M1.5"
+        },
+        {
+          "step": "12",
+          "title": "A role on Network only",
+          "phone": "203:4519",
+          "desktop": "206:2221",
+          "item": "M1.5"
+        },
+        {
+          "step": "13",
+          "title": "Approval limits (pop-up)",
+          "phone": "268:7387",
+          "desktop": "268:7555",
+          "item": "M5.4"
+        }
+      ]
+    },
+    {
+      "page": "Sales rep",
+      "node": "220:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Today",
+          "phone": "220:19",
+          "desktop": "222:572",
+          "item": "M12.3"
+        },
+        {
+          "step": "2",
+          "title": "Add a lender",
+          "phone": "220:231",
+          "desktop": "222:1118",
+          "item": "M12.2"
+        },
+        {
+          "step": "3",
+          "title": "Invitation sent",
+          "phone": "220:340",
+          "desktop": "222:1439",
+          "item": "M12.2"
+        },
+        {
+          "step": "3a",
+          "title": "Already on CredTeller",
+          "phone": "220:451",
+          "desktop": "222:1739",
+          "item": "M12.2"
+        },
+        {
+          "step": "4",
+          "title": "My lenders",
+          "phone": "220:544",
+          "desktop": "222:2028",
+          "item": "M12.1"
+        },
+        {
+          "step": "5",
+          "title": "A lender",
+          "phone": "220:753",
+          "desktop": "223:766",
+          "item": "M12.3"
+        },
+        {
+          "step": "6",
+          "title": "Train the lender",
+          "phone": "220:894",
+          "desktop": "223:1185",
+          "item": "M12.3"
+        },
+        {
+          "step": "7",
+          "title": "Record a visit or call (pop-up)",
+          "phone": "220:1062",
+          "desktop": "223:1418",
+          "item": "M12.3"
+        },
+        {
+          "step": "8",
+          "title": "Remind to pay (pop-up)",
+          "phone": "220:1207",
+          "desktop": "223:1637",
+          "item": "M12.3"
+        },
+        {
+          "step": "9",
+          "title": "Follow-ups",
+          "phone": "221:401",
+          "desktop": "225:993",
+          "item": "M12.3"
+        },
+        {
+          "step": "9a",
+          "title": "Add a follow-up (pop-up)",
+          "phone": "269:6905",
+          "desktop": "269:7100",
+          "item": "M12.3"
+        },
+        {
+          "step": "10",
+          "title": "My performance",
+          "phone": "221:619",
+          "desktop": "225:1458",
+          "item": "M12.4"
+        },
+        {
+          "step": "11",
+          "title": "My commission",
+          "phone": "221:839",
+          "desktop": "225:1847",
+          "item": "M12.4"
+        },
+        {
+          "step": "12",
+          "title": "How it was worked out (pop-up)",
+          "phone": "221:1062",
+          "desktop": "225:2281",
+          "item": "M12.4"
+        },
+        {
+          "step": "13",
+          "title": "Set your password",
+          "phone": "269:6490",
+          "desktop": "269:6635",
+          "item": "M1.4"
+        },
+        {
+          "step": "13a",
+          "title": "Sign in",
+          "phone": "269:6533",
+          "desktop": "269:6692",
+          "item": "M1.4"
+        },
+        {
+          "step": "13b",
+          "title": "Enter your code",
+          "phone": "269:6572",
+          "desktop": "269:6745",
+          "item": "M1.4"
+        }
+      ]
+    },
+    {
+      "page": "Borrower",
+      "node": "63:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "SMS summary",
+          "phone": "65:466",
+          "item": "M11.1"
+        },
+        {
+          "step": "2",
+          "title": "Enter your NIN",
+          "phone": "65:469",
+          "desktop": "65:483",
+          "item": "M11.1"
+        },
+        {
+          "step": "2b",
+          "title": "Where to send the code",
+          "phone": "78:1771",
+          "desktop": "78:1785",
+          "item": "M11.1"
+        },
+        {
+          "step": "2c",
+          "title": "That is not my number",
+          "phone": "269:7715",
+          "desktop": "269:7814",
+          "item": "M11.5"
+        },
+        {
+          "step": "2d",
+          "title": "We are checking",
+          "phone": "269:7760",
+          "desktop": "269:7856",
+          "item": "M11.5"
+        },
+        {
+          "step": "3",
+          "title": "Enter the code",
+          "phone": "65:472",
+          "desktop": "65:486",
+          "item": "M11.1"
+        },
+        {
+          "step": "3b",
+          "title": "Check your email",
+          "phone": "78:1774",
+          "desktop": "78:1788",
+          "item": "M11.1"
+        },
+        {
+          "step": "4",
+          "title": "Your record",
+          "phone": "65:475",
+          "desktop": "65:489",
+          "item": "M11.1"
+        },
+        {
+          "step": "5",
+          "title": "Loan details",
+          "phone": "65:478",
+          "desktop": "65:492",
+          "item": "M11.1"
+        },
+        {
+          "step": "6",
+          "title": "What's wrong?",
+          "phone": "65:499",
+          "desktop": "65:510",
+          "item": "M11.2"
+        },
+        {
+          "step": "7",
+          "title": "Send the dispute (pop-up)",
+          "phone": "65:502",
+          "desktop": "65:513",
+          "item": "M11.2"
+        },
+        {
+          "step": "8",
+          "title": "Dispute sent",
+          "phone": "65:505",
+          "desktop": "65:516",
+          "item": "M11.2"
+        },
+        {
+          "step": "9",
+          "title": "I've repaid",
+          "phone": "65:523",
+          "desktop": "65:531",
+          "item": "M11.2"
+        },
+        {
+          "step": "10",
+          "title": "Report sent",
+          "phone": "65:526",
+          "desktop": "65:534",
+          "item": "M11.2"
+        },
+        {
+          "step": "11",
+          "title": "Add your email",
+          "phone": "78:1777",
+          "desktop": "78:1791",
+          "item": "M11.1"
+        },
+        {
+          "step": "12",
+          "title": "Email added (from the link)",
+          "phone": "78:1780",
+          "desktop": "78:1794",
+          "item": "M11.1"
+        },
+        {
+          "step": "13",
+          "title": "Add proof",
+          "phone": "269:7912",
+          "desktop": "269:8063",
+          "item": "M11.2"
+        },
+        {
+          "step": "14",
+          "title": "Take back my consent",
+          "phone": "269:7968",
+          "desktop": "269:8118",
+          "item": "M11.5"
+        },
+        {
+          "step": "14a",
+          "title": "Request sent",
+          "phone": "269:8010",
+          "desktop": "269:8157",
+          "item": "M11.5"
+        }
+      ]
+    },
+    {
+      "page": "Admin",
+      "node": "68:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "Overview",
+          "desktop": "71:616",
+          "item": "M9.8"
+        },
+        {
+          "step": "2",
+          "title": "Verification queue",
+          "desktop": "71:623",
+          "item": "M2.5"
+        },
+        {
+          "step": "3",
+          "title": "Review a lender",
+          "desktop": "71:626",
+          "item": "M2.5"
+        },
+        {
+          "step": "4",
+          "title": "Verify lender (pop-up)",
+          "desktop": "71:629",
+          "item": "M2.5"
+        },
+        {
+          "step": "4a",
+          "title": "Ask for more information (pop-up)",
+          "desktop": "71:632",
+          "item": "M2.5"
+        },
+        {
+          "step": "4b",
+          "title": "Don't verify (pop-up)",
+          "desktop": "271:4920",
+          "item": "M2.5"
+        },
+        {
+          "step": "5",
+          "title": "Disputes to decide",
+          "desktop": "71:639",
+          "item": "M11.4"
+        },
+        {
+          "step": "6",
+          "title": "Decide a dispute",
+          "desktop": "71:642",
+          "item": "M11.4"
+        },
+        {
+          "step": "6a",
+          "title": "Ask for more proof (pop-up)",
+          "desktop": "271:8714",
+          "item": "M11.4"
+        },
+        {
+          "step": "7",
+          "title": "Record the decision (pop-up)",
+          "desktop": "71:645",
+          "item": "M11.4"
+        },
+        {
+          "step": "8",
+          "title": "Consent audit",
+          "desktop": "71:652",
+          "item": "M9.8"
+        },
+        {
+          "step": "9",
+          "title": "Check a consent form",
+          "desktop": "71:655",
+          "item": "M9.8"
+        },
+        {
+          "step": "9a",
+          "title": "See the full NIN (pop-up)",
+          "desktop": "271:8868",
+          "item": "M9.8"
+        },
+        {
+          "step": "10",
+          "title": "Fail the record (pop-up)",
+          "desktop": "71:658",
+          "item": "M9.8"
+        },
+        {
+          "step": "11",
+          "title": "Flags and suspensions",
+          "desktop": "71:665",
+          "item": "M2.6"
+        },
+        {
+          "step": "11a",
+          "title": "Log a call (pop-up)",
+          "desktop": "271:9045",
+          "item": "M9.8"
+        },
+        {
+          "step": "12",
+          "title": "Confirm suspension (pop-up)",
+          "desktop": "71:668",
+          "item": "M2.6"
+        },
+        {
+          "step": "12a",
+          "title": "Lift the suspension (pop-up)",
+          "desktop": "271:5140",
+          "item": "M2.6"
+        },
+        {
+          "step": "13",
+          "title": "Settings",
+          "desktop": "71:675",
+          "item": "M9.8"
+        },
+        {
+          "step": "14",
+          "title": "Change a setting (pop-up)",
+          "desktop": "71:678",
+          "item": "M9.8"
+        },
+        {
+          "step": "14a",
+          "title": "Change the dispute deadline (pop-up)",
+          "desktop": "127:7013",
+          "item": "M11.4"
+        },
+        {
+          "step": "14b",
+          "title": "Change the interest warning (pop-up)",
+          "desktop": "132:1562",
+          "item": "M4.2"
+        },
+        {
+          "step": "15",
+          "title": "Audit log",
+          "desktop": "71:681",
+          "item": "M1.7"
+        },
+        {
+          "step": "16",
+          "title": "Lenders",
+          "desktop": "132:1571",
+          "item": "M2.6"
+        },
+        {
+          "step": "17",
+          "title": "Lender account",
+          "desktop": "132:1574",
+          "item": "M2.6"
+        },
+        {
+          "step": "17a",
+          "title": "Bring an owner back (pop-up)",
+          "desktop": "271:5367",
+          "item": "M1.9"
+        },
+        {
+          "step": "18",
+          "title": "Network",
+          "desktop": "132:1581",
+          "item": "M9.8"
+        },
+        {
+          "step": "19",
+          "title": "Turn the network off (pop-up)",
+          "desktop": "132:1584",
+          "item": "M9.8"
+        },
+        {
+          "step": "20",
+          "title": "Payments",
+          "desktop": "132:1591",
+          "item": "M7.7"
+        },
+        {
+          "step": "20a",
+          "title": "Send a reminder (pop-up)",
+          "desktop": "271:9285",
+          "item": "M7.7"
+        },
+        {
+          "step": "21",
+          "title": "Sort out a payment (pop-up)",
+          "desktop": "132:1594",
+          "item": "M7.7"
+        },
+        {
+          "step": "22",
+          "title": "Plans and prices",
+          "desktop": "152:1878",
+          "item": "M7.1"
+        },
+        {
+          "step": "22a",
+          "title": "A plan",
+          "desktop": "200:2200",
+          "item": "M7.1"
+        },
+        {
+          "step": "22b",
+          "title": "Create a plan",
+          "desktop": "200:2515",
+          "item": "M7.1"
+        },
+        {
+          "step": "22c",
+          "title": "Take a plan off sale (pop-up)",
+          "desktop": "271:9512",
+          "item": "M7.1"
+        },
+        {
+          "step": "22d",
+          "title": "Edit the features (pop-up)",
+          "desktop": "271:9760",
+          "item": "M7.1"
+        },
+        {
+          "step": "23",
+          "title": "Change a price (pop-up)",
+          "desktop": "152:1879",
+          "item": "M7.1"
+        },
+        {
+          "step": "23a",
+          "title": "Change the checks in a plan (pop-up)",
+          "desktop": "164:2183",
+          "item": "M7.1"
+        },
+        {
+          "step": "23b",
+          "title": "Add a pack of checks (pop-up)",
+          "desktop": "164:2186",
+          "item": "M7.1"
+        },
+        {
+          "step": "23d",
+          "title": "Change the number of users (pop-up)",
+          "desktop": "200:2833",
+          "item": "M7.1"
+        },
+        {
+          "step": "24",
+          "title": "Free access",
+          "desktop": "184:3079",
+          "item": "M7.6"
+        },
+        {
+          "step": "25",
+          "title": "Give free access (pop-up)",
+          "desktop": "184:3082",
+          "item": "M7.6"
+        },
+        {
+          "step": "26",
+          "title": "Free network for a town (pop-up)",
+          "desktop": "184:3085",
+          "item": "M7.6"
+        },
+        {
+          "step": "26a",
+          "title": "Voucher for one lender (pop-up)",
+          "desktop": "184:3088",
+          "item": "M7.6"
+        },
+        {
+          "step": "26b",
+          "title": "Free network for one lender (pop-up)",
+          "desktop": "184:3091",
+          "item": "M7.6"
+        },
+        {
+          "step": "27",
+          "title": "Change or end free access (pop-up)",
+          "desktop": "184:3094",
+          "item": "M7.6"
+        },
+        {
+          "step": "28",
+          "title": "Users",
+          "desktop": "201:2435",
+          "item": "M1.6"
+        },
+        {
+          "step": "29",
+          "title": "Add a user (pop-up)",
+          "desktop": "201:3701",
+          "item": "M1.6"
+        },
+        {
+          "step": "30",
+          "title": "Invitation sent",
+          "desktop": "201:3950",
+          "item": "M1.6"
+        },
+        {
+          "step": "31",
+          "title": "A user",
+          "desktop": "201:2756",
+          "item": "M1.6"
+        },
+        {
+          "step": "32",
+          "title": "Change a role (pop-up)",
+          "desktop": "201:4162",
+          "item": "M1.6"
+        },
+        {
+          "step": "33",
+          "title": "Turn off access (pop-up)",
+          "desktop": "201:4368",
+          "item": "M1.6"
+        },
+        {
+          "step": "34",
+          "title": "Roles",
+          "desktop": "201:3040",
+          "item": "M1.6"
+        },
+        {
+          "step": "35",
+          "title": "Create a role",
+          "desktop": "201:3316",
+          "item": "M1.6"
+        },
+        {
+          "step": "36",
+          "title": "What a Finance officer sees",
+          "desktop": "201:4565",
+          "item": "M1.6"
+        },
+        {
+          "step": "37",
+          "title": "Places",
+          "desktop": "214:3295",
+          "item": "M2.1"
+        },
+        {
+          "step": "37a",
+          "title": "Districts",
+          "desktop": "214:3911",
+          "item": "M2.1"
+        },
+        {
+          "step": "37b",
+          "title": "Import a list of towns (pop-up)",
+          "desktop": "271:10053",
+          "item": "M2.1"
+        },
+        {
+          "step": "38",
+          "title": "Add a town (pop-up)",
+          "desktop": "214:4500",
+          "item": "M2.1"
+        },
+        {
+          "step": "38a",
+          "title": "Add a district (pop-up)",
+          "desktop": "214:4812",
+          "item": "M2.1"
+        },
+        {
+          "step": "39",
+          "title": "A town",
+          "desktop": "214:5048",
+          "item": "M2.1"
+        },
+        {
+          "step": "39a",
+          "title": "Edit a town (pop-up)",
+          "desktop": "271:10266",
+          "item": "M2.1"
+        },
+        {
+          "step": "39b",
+          "title": "Stop using a town (pop-up)",
+          "desktop": "271:10473",
+          "item": "M2.1"
+        },
+        {
+          "step": "39c",
+          "title": "Switch checks on now (pop-up)",
+          "desktop": "271:10687",
+          "item": "M2.1"
+        },
+        {
+          "step": "40",
+          "title": "Check a town (pop-up)",
+          "desktop": "214:5516",
+          "item": "M2.1"
+        },
+        {
+          "step": "41",
+          "title": "Sales reps",
+          "desktop": "215:3777",
+          "item": "M12.1"
+        },
+        {
+          "step": "41a",
+          "title": "Add a sales rep (pop-up)",
+          "desktop": "216:4122",
+          "item": "M12.1"
+        },
+        {
+          "step": "42",
+          "title": "A sales rep",
+          "desktop": "215:4236",
+          "item": "M12.1"
+        },
+        {
+          "step": "43",
+          "title": "Change towns (pop-up)",
+          "desktop": "216:4355",
+          "item": "M12.1"
+        },
+        {
+          "step": "44",
+          "title": "Move lenders (pop-up)",
+          "desktop": "216:4632",
+          "item": "M12.1"
+        },
+        {
+          "step": "45",
+          "title": "Commission for a month",
+          "desktop": "215:4733",
+          "item": "M12.4"
+        },
+        {
+          "step": "45a",
+          "title": "Approve all (pop-up)",
+          "desktop": "271:10915",
+          "item": "M12.4"
+        },
+        {
+          "step": "46",
+          "title": "Approve commission (pop-up)",
+          "desktop": "216:4895",
+          "item": "M12.4"
+        },
+        {
+          "step": "46a",
+          "title": "Mark as paid (pop-up)",
+          "desktop": "216:5154",
+          "item": "M12.4"
+        },
+        {
+          "step": "47",
+          "title": "Commission rates",
+          "desktop": "215:5212",
+          "item": "M12.4"
+        },
+        {
+          "step": "48",
+          "title": "Change a rate (pop-up)",
+          "desktop": "216:5418",
+          "item": "M12.4"
+        },
+        {
+          "step": "49",
+          "title": "What lenders say",
+          "desktop": "215:5788",
+          "item": "M12.3"
+        },
+        {
+          "step": "50",
+          "title": "Answer a lender (pop-up)",
+          "desktop": "216:5648",
+          "item": "M12.3"
+        },
+        {
+          "step": "51",
+          "title": "Licences to check",
+          "desktop": "271:5625",
+          "item": "M2.7"
+        },
+        {
+          "step": "51a",
+          "title": "Check a licence (pop-up)",
+          "desktop": "271:5812",
+          "item": "M2.7"
+        },
+        {
+          "step": "52",
+          "title": "Find a borrower",
+          "desktop": "271:5991",
+          "item": "M11.6"
+        },
+        {
+          "step": "53",
+          "title": "A borrower's record",
+          "desktop": "271:6193",
+          "item": "M11.6"
+        },
+        {
+          "step": "53a",
+          "title": "Open a dispute for them (pop-up)",
+          "desktop": "271:6370",
+          "item": "M11.6"
+        },
+        {
+          "step": "54",
+          "title": "Requests from borrowers",
+          "desktop": "271:6553",
+          "item": "M11.5"
+        },
+        {
+          "step": "54a",
+          "title": "Check a new number (pop-up)",
+          "desktop": "271:6721",
+          "item": "M11.5"
+        },
+        {
+          "step": "54b",
+          "title": "Consent taken back (pop-up)",
+          "desktop": "271:6886",
+          "item": "M11.5"
+        },
+        {
+          "step": "55",
+          "title": "Consent forms given out",
+          "desktop": "271:7106",
+          "item": "M3.6"
+        },
+        {
+          "step": "55a",
+          "title": "Give numbers (pop-up)",
+          "desktop": "271:7275",
+          "item": "M3.6"
+        },
+        {
+          "step": "56",
+          "title": "Versions of forms and terms",
+          "desktop": "271:7576",
+          "item": "M2.8"
+        },
+        {
+          "step": "56a",
+          "title": "Add a version (pop-up)",
+          "desktop": "271:7774",
+          "item": "M2.8"
+        },
+        {
+          "step": "57",
+          "title": "Change SMS prices (pop-up)",
+          "desktop": "271:8055",
+          "item": "M7.4"
+        },
+        {
+          "step": "57a",
+          "title": "Add an SMS package (pop-up)",
+          "desktop": "308:11195",
+          "item": "M7.4"
+        },
+        {
+          "step": "57b",
+          "title": "Change an SMS package (pop-up)",
+          "desktop": "308:11514",
+          "item": "M7.4"
+        },
+        {
+          "step": "58",
+          "title": "CredTeller's numbers",
+          "desktop": "271:8337",
+          "item": "M13.4"
+        },
+        {
+          "step": "59",
+          "title": "Message lenders (pop-up)",
+          "desktop": "271:8529",
+          "item": "M13.4"
+        },
+        {
+          "step": "60",
+          "title": "Set your password",
+          "desktop": "271:10980",
+          "item": "M1.4"
+        },
+        {
+          "step": "60a",
+          "title": "Staff sign in",
+          "desktop": "271:11037",
+          "item": "M1.4"
+        },
+        {
+          "step": "60b",
+          "title": "Enter your code",
+          "desktop": "271:11090",
+          "item": "M1.4"
+        }
+      ]
+    },
+    {
+      "page": "Empty, loading and error screens",
+      "node": "272:18",
+      "steps": [
+        {
+          "step": "1",
+          "title": "First day, Loan management",
+          "phone": "272:134",
+          "desktop": "272:532",
+          "item": "M0.5"
+        },
+        {
+          "step": "2",
+          "title": "First day, Network only",
+          "phone": "272:226",
+          "desktop": "272:700",
+          "item": "M0.5"
+        },
+        {
+          "step": "3",
+          "title": "An empty list",
+          "phone": "272:310",
+          "desktop": "272:893",
+          "item": "M0.5"
+        },
+        {
+          "step": "4",
+          "title": "Loading",
+          "phone": "272:951",
+          "desktop": "272:1432",
+          "item": "M0.5"
+        },
+        {
+          "step": "5",
+          "title": "It did not load",
+          "phone": "272:1008",
+          "desktop": "272:1628",
+          "item": "M0.5"
+        },
+        {
+          "step": "6",
+          "title": "It was not saved (pop-up)",
+          "phone": "272:1097",
+          "desktop": "272:1779",
+          "item": "M0.5"
+        },
+        {
+          "step": "7",
+          "title": "Your role cannot open this",
+          "phone": "272:1151",
+          "desktop": "272:1972",
+          "item": "M0.5"
+        },
+        {
+          "step": "8",
+          "title": "You were signed out",
+          "phone": "272:1196",
+          "desktop": "272:2029",
+          "item": "M0.5"
+        },
+        {
+          "step": "9",
+          "title": "CredTeller is being updated",
+          "phone": "272:1237",
+          "desktop": "272:2082",
+          "item": "M0.5"
+        }
+      ]
+    },
+    {
+      "page": "Website and legal",
+      "node": "272:2085",
+      "steps": [
+        {
+          "step": "1",
+          "title": "For lenders",
+          "phone": "272:2189",
+          "desktop": "272:2481",
+          "item": "M13.5"
+        },
+        {
+          "step": "2",
+          "title": "For borrowers",
+          "phone": "272:2255",
+          "desktop": "272:2533",
+          "item": "M13.5"
+        },
+        {
+          "step": "3",
+          "title": "Help",
+          "phone": "272:2332",
+          "desktop": "272:2596",
+          "item": "M13.5"
+        },
+        {
+          "step": "4",
+          "title": "A legal page",
+          "phone": "272:2393",
+          "desktop": "272:2643",
+          "item": "M13.5"
+        }
+      ]
+    }
+  ]
+}

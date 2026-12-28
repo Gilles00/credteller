@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "env": ["API_ORIGIN"], "outputs": [".next/**", "!.next/cache/**"] },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": { "outputs": [] },
+    "dev": { "cache": false, "persistent": true, "env": ["API_ORIGIN"] },
+    "e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "env": ["CI", "API_ORIGIN"],
+      "passThroughEnv": ["HOME", "PLAYWRIGHT_BROWSERS_PATH"]
+    }
+  }
+}

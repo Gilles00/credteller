@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "django",
+  "installCommand": "uv sync --locked --no-dev --no-editable",
+  "buildCommand": "python manage.py check --deploy --fail-level WARNING",
+  "regions": ["dub1"],
+  "functions": {
+    "credteller/wsgi.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,.venv/**,**/__pycache__/**,.mypy_cache/**,.ruff_cache/**,.pytest_cache/**}"
+    }
+  },
+  "git": {
+    "deploymentEnabled": false
+  }
+}

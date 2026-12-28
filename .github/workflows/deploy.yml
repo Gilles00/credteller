@@ -1,0 +1,136 @@
+# Puts one commit on staging or production, in a safe order: database, then the API, then the web apps, then a check.
+# Called only by ci.yml, after every test passed. Skips with a notice until the environment's settings exist.
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+    secrets:
+      # Kept in the GitHub Environment of the same name, so staging can never read production's.
+      DATABASE_ADMIN_URL: { required: false }
+      VERCEL_TOKEN: { required: false }
+
+permissions: {}
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    env:
+      TARGET: ${{ inputs.environment }}
+      DATABASE_ADMIN_URL: ${{ secrets.DATABASE_ADMIN_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+    steps:
+      - id: check
+        name: Is this environment set up?
+        run: |
+          missing=()
+          for name in DATABASE_ADMIN_URL VERCEL_TOKEN VERCEL_ORG_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -eq 3 ]; then
+            echo "::notice::$TARGET isn't set up yet, so nothing was deployed (docs/delivery/setup/accounts.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::$TARGET is missing: ${missing[*]}"
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.check.outputs.ready == 'true'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: '3.6.0'
+      # The database carries its own name, written in it when it was made (docs/delivery/setup/accounts.md).
+      - name: This is the right database
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          name="$(psql "$DATABASE_ADMIN_URL" -XAtc \
+            "select shobj_description(oid, 'pg_database') from pg_database where datname = current_database()")"
+          if [ "$name" != "credteller-$TARGET" ]; then
+            echo "::error::This database calls itself \"$name\", not \"credteller-$TARGET\". Nothing was changed."
+            exit 1
+          fi
+      - name: New migrations
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          supabase db push --remote="$DATABASE_ADMIN_URL" --dry-run
+          supabase db push --remote="$DATABASE_ADMIN_URL" --yes
+      - name: Security advice for the real database
+        if: steps.check.outputs.ready == 'true'
+        run: supabase db advisors --remote="$DATABASE_ADMIN_URL" --type security --level warn --fail-on error
+
+  apps:
+    needs: database
+    if: needs.database.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    strategy:
+      max-parallel: 1 # the API first, then the apps that use it
+      fail-fast: true
+      matrix:
+        app: [api, web, lender, console]
+    env:
+      TARGET: ${{ inputs.environment }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars[format('VERCEL_PROJECT_ID_{0}', matrix.app)] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: .github/deploy-tools/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --dir .github/deploy-tools
+      # Staging and production are separate Vercel projects, and each uses its project's main address (--prod). Vercel
+      # builds it, because only Vercel can read this environment's sensitive values. The build stops when one is
+      # missing or weak (credteller/settings/prod.py), and then the version that is running stays.
+      - name: Build and deploy on Vercel
+        run: |
+          [ -n "$VERCEL_PROJECT_ID" ] || { echo "::error::The Vercel project's id is missing"; exit 1; }
+          .github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod --env APP_VERSION="$GITHUB_SHA"
+
+  check:
+    needs: apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ inputs.environment }}
+    permissions: {}
+    env:
+      TARGET: ${{ inputs.environment }}
+      ORIGINS: ${{ vars.APP_ORIGINS }} # the web, lender and console addresses, with a space between them
+    steps:
+      - name: Every app is up, on this commit, and reaches its database
+        run: |
+          [ -n "$ORIGINS" ] || { echo "::error::APP_ORIGINS is missing"; exit 1; }
+          for origin in $ORIGINS; do
+            curl -fsS --retry 5 --retry-delay 10 --retry-all-errors -o /dev/null "$origin/"
+            curl -fsS --retry 5 --retry-delay 10 --retry-all-errors "$origin/api/v1/health" |
+              jq -e --arg sha "$GITHUB_SHA" --arg target "$TARGET" \
+                '.status == "ok" and .version == $sha and .environment == $target'
+          done

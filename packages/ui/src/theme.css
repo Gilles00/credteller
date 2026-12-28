@@ -1,0 +1,76 @@
+/* CredTeller's Tailwind theme. The values live in design/tokens (from Figma); this file only gives them class names.
+ * Colours: bg-surface-card, text-text-primary, border-border-default, bg-status-error-surface …
+ * Tailwind's own colours are switched off, so a colour that isn't in Figma can't be used by mistake. */
+@import '@fontsource-variable/inter/wght.css';
+@import '../../../design/tokens/tokens.css';
+
+:root {
+  /* The font files come with the app; nothing is asked from Google. */
+  --ct-font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-surface-page: var(--ct-surface-page);
+  --color-surface-card: var(--ct-surface-card);
+  --color-surface-subtle: var(--ct-surface-subtle);
+  --color-surface-raised: var(--ct-surface-raised);
+  --color-surface-inverse: var(--ct-surface-inverse);
+  --color-surface-brand: var(--ct-surface-brand);
+  --color-surface-brand-hover: var(--ct-surface-brand-hover);
+  --color-surface-brand-subtle: var(--ct-surface-brand-subtle);
+  --color-surface-disabled: var(--ct-surface-disabled);
+  --color-text-primary: var(--ct-text-primary);
+  --color-text-secondary: var(--ct-text-secondary);
+  --color-text-muted: var(--ct-text-muted);
+  --color-text-disabled: var(--ct-text-disabled);
+  --color-text-on-brand: var(--ct-text-on-brand);
+  --color-text-brand: var(--ct-text-brand);
+  --color-text-link: var(--ct-text-link);
+  --color-text-inverse: var(--ct-text-inverse);
+  --color-icon-default: var(--ct-icon-default);
+  --color-icon-muted: var(--ct-icon-muted);
+  --color-icon-brand: var(--ct-icon-brand);
+  --color-border-default: var(--ct-border-default);
+  --color-border-strong: var(--ct-border-strong);
+  --color-border-input: var(--ct-border-input);
+  --color-border-focus: var(--ct-border-focus);
+  --color-border-brand: var(--ct-border-brand);
+  --color-status-success-solid: var(--ct-status-success-solid);
+  --color-status-success-text: var(--ct-status-success-text);
+  --color-status-success-surface: var(--ct-status-success-surface);
+  --color-status-warning-solid: var(--ct-status-warning-solid);
+  --color-status-warning-text: var(--ct-status-warning-text);
+  --color-status-warning-surface: var(--ct-status-warning-surface);
+  --color-status-error-solid: var(--ct-status-error-solid);
+  --color-status-error-text: var(--ct-status-error-text);
+  --color-status-error-surface: var(--ct-status-error-surface);
+  --color-status-info-solid: var(--ct-status-info-solid);
+  --color-status-info-text: var(--ct-status-info-text);
+  --color-status-info-surface: var(--ct-status-info-surface);
+  --color-status-neutral-solid: var(--ct-status-neutral-solid);
+  --color-status-neutral-text: var(--ct-status-neutral-text);
+  --color-status-neutral-surface: var(--ct-status-neutral-surface);
+  --color-status-dispute-solid: var(--ct-status-dispute-solid);
+  --color-status-dispute-text: var(--ct-status-dispute-text);
+  --color-status-dispute-surface: var(--ct-status-dispute-surface);
+  --color-status-closed-solid: var(--ct-status-closed-solid);
+  --color-status-closed-text: var(--ct-status-closed-text);
+  --color-status-closed-surface: var(--ct-status-closed-surface);
+  --font-sans: var(--ct-font-sans);
+  --radius-none: var(--ct-radius-none);
+  --radius-xs: var(--ct-radius-xs);
+  --radius-sm: var(--ct-radius-sm);
+  --radius-md: var(--ct-radius-md);
+  --radius-lg: var(--ct-radius-lg);
+  --radius-xl: var(--ct-radius-xl);
+  --radius-2xl: var(--ct-radius-2xl);
+  --radius-full: var(--ct-radius-full);
+  --shadow-1: var(--ct-elevation-1);
+  --shadow-2: var(--ct-elevation-2);
+  --shadow-3: var(--ct-elevation-3);
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+}

@@ -1,0 +1,24 @@
+# Opens a pull request each week for newer stable releases. Security fixes come at once, without the waiting time.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: [/, /.github/deploy-tools]
+    schedule: { interval: weekly, day: monday, timezone: Africa/Kampala }
+    cooldown: { default-days: 7, semver-major-days: 14 }
+    groups:
+      javascript: { update-types: [minor, patch] }
+    commit-message: { prefix: 'chore(deps)' }
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule: { interval: weekly, day: monday, timezone: Africa/Kampala }
+    cooldown: { default-days: 7, semver-major-days: 14 }
+    groups:
+      python: { update-types: [minor, patch] }
+    commit-message: { prefix: 'chore(deps)' }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, timezone: Africa/Kampala }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ['*'] }
+    commit-message: { prefix: 'ci(deps)' }

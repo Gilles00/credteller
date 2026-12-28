@@ -1,0 +1,84 @@
+# Background work and other companies
+
+## Background work
+
+There is no server that is always on. Supabase's clock (`pg_cron`) starts the work, a queue in the database (`pgmq`) holds it,
+and Django does it.
+
+```mermaid
+sequenceDiagram
+  participant C as Clock (pg_cron)
+  participant Q as Queue (pgmq)
+  participant D as Django /internal/jobs
+  C->>Q: put the day's work in, in small pieces
+  C->>D: signed call, "there is work"
+  D->>Q: take up to 20 pieces, hidden from others for 2 minutes
+  D->>D: do each in its own transaction, as ct_worker
+  D->>Q: remove the finished ones
+  Note over D,Q: Not finished in time? It comes back. After 5 tries it goes to a list that staff see
+```
+
+- Work is put in the queue **in the same transaction** as what caused it. A saved repayment always has its receipt waiting, and
+  a repayment that failed never sends one.
+- Every piece can be done twice without harm, because sometimes it will be.
+- The call is signed (HMAC over the time, a one-time value and the body), works for 5 minutes and only once. `/internal/` can't
+  be reached through the apps.
+- Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
+- Each job writes when it started and ended. A job that didn't run tells the staff.
+
+| Milestone | Work it brings |
+|---|---|
+| M1 | Codes, invitations, cleaning up old sessions |
+| M4 | Late interest, the nightly test that every loan adds up |
+| M6 | Receipts, reminders, "Was this paid?" |
+| M7 | Asking Pesapal, plans that end, SMS that run low |
+| M9 | Sending to the network, data health, steps, flags, notices to borrowers |
+| M10 | Spreadsheets and lists by API |
+| M12, M13 | Commission, follow-ups, large downloads, closing accounts |
+
+## Files
+
+1. The app asks for a link. The server checks the role and says yes to one file, of one type and size.
+2. The browser makes the photo smaller, takes out where it was made, and sends it **straight to private storage**.
+3. The server opens it from there: is it really a JPEG, PNG, WebP or PDF, by its content? It writes a new, clean copy without
+   hidden details, and deletes the one that was sent. Until then nobody can open it.
+4. Opening a file gives a link that works for 1 minute, and only after the role check. ID copies have their own bucket and
+   their own key, and each opening is written down (D48).
+
+File names are random. No bucket is public.
+
+## Pesapal
+
+[09](../mvp-spec/09-architecture-and-security.md) has the steps. What the code must do:
+
+- **Never believe the browser or the notice.** Both only say "ask me". The server asks Pesapal for the status itself.
+- Add what was paid for once: the payment row is locked, its state goes from *waiting* to *paid* one time, and the checks or SMS
+  are added in the same transaction.
+- Compare the reference, the amount and the currency with our own order before adding anything.
+- The demo account everywhere but production. Which one is used comes from the environment, and the start fails when production
+  has the demo address, or another environment has the live one.
+
+## SMS and email
+
+- One Python module for each, with a small set of actions (`send`, `status`), so that a company can be changed. In development
+  and in tests nothing is sent: messages go to a page that shows them.
+- **Email carries every code and invitation (D83),** so it has two companies behind its module, and changes to the second by itself when
+  codes stop arriving (R28). A code goes straight away, never behind a queue of notices.
+- **SMS is only for borrowers,** and the lender pays for it. It isn't needed before M7.
+- Staging sends only to addresses and numbers on a list, so that a test can never reach a real person, and so that nobody else can sign in
+  there.
+- The SMS is counted, or turned into an email, in the same transaction that puts it in the queue (R26).
+- Words in a message come from fixed texts. What a lender typed is put in as plain text, without links they could misuse.
+- Until launch the free plan of an email company is enough (Q20), and only staging needs it. The SMS company (Q42) can wait until M7.
+
+## Papers and spreadsheets
+
+- PDFs are made by Python (ReportLab), because the tools that turn web pages into PDFs need programs that Vercel doesn't have.
+- Excel files from lenders are read by a reader that can't run anything in them, with a limit on size, rows and how far a
+  packed file can grow. In files we make, a cell that starts with `=`, `+`, `-` or `@` is written as text, so that a name can't
+  become a formula.
+
+## Watching over it
+
+Errors go to a service that keeps no personal data (chosen in M0.9), with the request's id. An outside check opens
+`/v1/health` every minute. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.

@@ -1,0 +1,9 @@
+# Rules for the API's contract: `pnpm contracts:lint`.
+extends: [recommended-strict]
+apis:
+  credteller:
+    root: docs/contracts/http/openapi.yaml
+rules:
+  info-license: off
+  no-unused-components: off # ErrorCode and Problem are used from M0.7 on
+  operation-4xx-response: off # /health can't be asked wrongly

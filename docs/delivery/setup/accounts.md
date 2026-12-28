@@ -1,0 +1,201 @@
+# Accounts and settings, once
+
+**Gordon does steps 1 and 2.** They accept terms or make keys, and that is enough to start building. **The coding agent does the rest** with
+those keys, when it comes to M0.1 and M0.10, and asks Gordon for what has no command. Write no password or key in this repository or in a
+chat. Everything here is free.
+
+| | Plan now | Pay before |
+|---|---|---|
+| GitHub | Free, with a public repository | The code becomes private (step 6) |
+| Vercel | Hobby. Its [terms](https://vercel.com/legal/terms) allow only personal or non-commercial use, and Vercel may remove a project without notice. So nobody may depend on it | The first real lender, or the first payment |
+| Supabase | Free, for staging only | The first real person's data. A free database has no daily copies |
+| Email | The free plan of an email company, from M1 | Launch |
+
+Until the paid plans are on, **every person and every loan in CredTeller is made up.**
+
+## 1. GitHub: one public and one private repository
+
+This repository is public, so everyone can read it, and what was public once can stay public in someone's copy. The product specification
+holds the business plan and open questions, so it goes to a **private** repository of its own. Both are free.
+
+On [github.com/new](https://github.com/new) make two empty repositories (no README, no licence): **`credteller`**, public, and
+**`credteller-spec`**, private. In your GitHub **Settings → Emails**, tick "Keep my email addresses private" and "Block command line pushes
+that expose my email". Then in Terminal on your Mac, the specification first:
+
+```bash
+cd ~/Development/Github/Credteller/docs/mvp-spec
+git init -b main
+git config user.name "Gordon"
+git config user.email "44195911+Gilles00@users.noreply.github.com"
+git add . && git commit -m "docs: specification 0.19"
+git remote add origin https://github.com/Gilles00/credteller-spec.git
+git push -u origin main
+```
+
+Then the code:
+
+```bash
+cd ~/Development/Github/Credteller
+git init -b main
+git config user.name "Gordon"
+git config user.email "44195911+Gilles00@users.noreply.github.com"
+git add .
+git status --short | grep -i -E 'mvp-spec|\.env$|\.env\.local|DS_Store'   # must show nothing
+git commit -m "chore: prepare credteller for development"
+git remote add origin https://github.com/Gilles00/credteller.git
+git push -u origin main
+git switch -c develop
+git push -u origin develop
+```
+
+In **Figma → Share**: only people you invited. The file's address is in this repository.
+
+Then, in the **Settings** of `credteller` (the agent does this in M0.1):
+
+1. **General**: default branch `develop`. Switch off Wikis, Issues and Discussions. Pull Requests: allow squash and merge commits; delete
+   branches after merging.
+2. **Rules → Rulesets → New branch ruleset** for `main` and `develop`: no deletion, no force push, a pull request is required, and the
+   check **`ci-ok`** is required.
+3. **Environments**, three of them:
+
+   | Name | Setting |
+   |---|---|
+   | `staging` | Only the branch `develop` can deploy |
+   | `production-approval` | Required reviewer: you. Only `main`. Untick "Allow administrators to bypass" |
+   | `production` | Only `main` |
+
+4. **Advanced Security**: switch on Dependabot alerts and security updates, private vulnerability reporting, and secret protection with
+   push protection. Leave CodeQL's "default setup" off, because `codeql.yml` does it.
+5. **Actions → General**: "Require approval for all external contributors", and workflow permissions "Read repository contents".
+
+**Check:** the Actions page is green for `develop`. Staging says "isn't set up yet"; that is right.
+
+## 2. Three keys for the agents, and your cloud computer
+
+Claude Code, Codex and OpenCode share these keys, so each can work on GitHub, Supabase and Vercel without asking you. Make each on its own
+website, with an end date of 90 days. Put it in GitHub → your **Settings → Codespaces → New secret**, for the repository `credteller` only, and
+nowhere else.
+
+| Name of the secret | Where you make it | What to choose |
+|---|---|---|
+| `GH_TOKEN` | GitHub → Settings → Developer settings → Personal access tokens → Fine-grained | **Only** `credteller` and `credteller-spec`. Read and write: Actions, Administration, Contents, Environments, Pull requests, Secrets, Variables, Workflows. Read: Code scanning alerts, Commit statuses, Dependabot alerts, Secret scanning alerts |
+| `SUPABASE_ACCESS_TOKEN` | First a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens Veryheard too |
+| `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
+
+The last two can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
+
+Then make the Codespace: [cloud-development.md](cloud-development.md). It has its own database, and one command puts the three agents on it.
+
+**Check:** `pnpm status` says "GitHub: yes". **Now start an agent and say "continue".**
+
+## 3. Supabase, for staging (M0.10)
+
+> You can have [two free projects at work at one time](https://supabase.com/pricing), in all your organisations together. On 23 December 2026
+> `veryheard-dev` and `veryheard-staging` were both running, so pause one of them first.
+
+Pausing is for Gordon: the agent's key doesn't open Veryheard. In the organisation `CredTeller` make a project **`credteller-staging`**, region
+**West EU (Ireland)**, with a random password that is written only to a file that Git ignores. In the project:
+
+1. **Settings → Data API**: turn it **off**. **Authentication → Sign In / Providers**: turn off new sign-ups, and every provider.
+   CredTeller uses neither.
+2. **Settings → Database**: **Enforce SSL** on.
+3. **SQL Editor**, once, so that no script can mistake this database for another:
+
+   ```sql
+   comment on database postgres is 'credteller-staging';
+   ```
+
+4. **Connect → Session pooler**: copy the address (port 5432) and put the password in it. This is `DATABASE_ADMIN_URL` in step 5.
+
+A free project sleeps after about a week with little use. Then a deployment stops with an error, and **Resume project** in Supabase's
+dashboard wakes it, with everything still in it.
+
+## 4. Vercel, for staging (M0.10)
+
+On your free Hobby account import the GitHub repository **four times**, changing only the name and the root directory:
+
+| Project | Root directory | Gives |
+|---|---|---|
+| `credteller-api-staging` | `apps/api` | The API |
+| `credteller-web-staging` | `apps/web` | Website and borrower page |
+| `credteller-lender-staging` | `apps/lender` | Lender app |
+| `credteller-console-staging` | `apps/console` | Staff and sales reps |
+
+The first build may fail, because the settings are still missing. In each project: **Functions** region Dublin, and leave **Deployment
+Protection** as it is (previews are behind Vercel's sign-in, the project's own address is open).
+
+**Environment variables:**
+
+| Project | Name | Value | For |
+|---|---|---|---|
+| api | `APP_ENV` | `staging` | Production |
+| api | `DATABASE_URL` (Sensitive) | See below | Production |
+| api | `DJANGO_SECRET_KEY` (Sensitive) | `openssl rand -base64 60` | Production |
+| api | `DJANGO_ALLOWED_HOSTS` | `credteller-api-staging.vercel.app` | Production |
+| web, lender, console | `API_ORIGIN` | `https://credteller-api-staging.vercel.app` | Production **and Preview** |
+
+"Production" here is Vercel's word for a project's main address. Staging and production are separate projects, so staging can never read
+production's secrets. Use the addresses that Vercel really gave you.
+
+**`DATABASE_URL`:** the first deployment makes the database user `credteller_api`, which has no password yet. So do step 5, let the pipeline
+run once (the API step fails), then run `pnpm db:role-password` in the Codespace. It makes a password and a line for Supabase's
+**SQL Editor**. Run the line there. Then **Connect → Transaction pooler** (port 6543), and put in the user `credteller_api.<project ref>` and
+the new password. Save it in Vercel, and run the pipeline again. From then on it goes by itself.
+
+## 5. GitHub gets the keys to staging (M0.10)
+
+**Settings → Environments → `staging`**:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DATABASE_ADMIN_URL` | From step 3 |
+| Secret | `VERCEL_TOKEN` | A second key from Vercel → Account Settings → Tokens: 90 days. Gordon makes it, or the agent with `vercel tokens create` |
+| Variable | `VERCEL_ORG_ID` | Vercel → Settings → General → Team ID |
+| Variable | `VERCEL_PROJECT_ID_api`, `VERCEL_PROJECT_ID_web`, `VERCEL_PROJECT_ID_lender`, `VERCEL_PROJECT_ID_console` | Each project's ID |
+| Variable | `APP_ORIGINS` | The addresses of web, lender and console, with a space between them |
+
+A secret of an environment is given only to a job on its own branch. A pull request, also one from a stranger, never gets one.
+
+**Check:** merge something small to `develop`. A few minutes later the Actions page is green, and staging shows it.
+
+**Staging can be opened by anyone who knows its address.** It holds made-up people only, search engines are told to stay away, and from M1
+codes go only to email addresses on a list, so nobody else can sign in.
+
+## 6. When the code becomes private
+
+You can change it at any time in **Settings → General → Danger Zone**. What changes:
+
+| | Public, free (now) | Private, free | Private, with GitHub Pro |
+|---|---|---|---|
+| Who can read the code | Everyone | You, and who you invite | You, and who you invite |
+| Rules that protect `main` and `develop` | Yes | **No** | Yes |
+| Separate secrets for staging and production | Yes | **No**, so nothing can be deployed | Yes |
+| The "Approve" button before production | Yes | No | No. The merge to `main` is the approval |
+| CodeQL in the Security tab, push protection for secrets | Yes | No. CodeQL's results are in the run | No. The same |
+| Checks (Actions) | No limit | A free amount each month | More each month |
+
+- **So go private together with [GitHub Pro](https://github.com/pricing), not before.** The workflows already work in both.
+- **Going private doesn't take back** what was public. [Copies that people made stay public](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
+  That is why the specification and every secret stay out from the first day.
+- The two repositories can become one then: take `docs/mvp-spec/` out of `.gitignore`.
+
+## 7. Production, at launch (M14)
+
+Not now. When the first real lender is near:
+
+0. **Take back the agents' keys** of step 2, and make new ones that reach staging only. From here on no agent and no computer has a key to
+   production, and `main` is merged by Gordon.
+1. **Pay first:** [Supabase Pro](https://supabase.com/pricing), and [Vercel Pro](https://vercel.com/pricing) for a team.
+2. Do steps 3 to 5 again with `production` in place of `staging`: a Supabase project `credteller-production` in an organisation of its own,
+   four Vercel projects, and the environment `production` in GitHub. Its own passwords, and nothing copied from staging.
+3. The domain: `credteller…` for the website, `app.` for lenders, `console.` for staff, `api.`. Email from that domain.
+4. The questions for the lawyer and the accountant, in the specification under "Before launch". The hosting can still change at this
+   point: [overview.md](../../architecture/overview.md) says how.
+
+## 8. Other companies, when their milestone comes
+
+| Company | Milestone | Now |
+|---|---|---|
+| Email (Q20) | M1, and only for staging. In development emails are shown on a page | A free plan, for example [Brevo's 300 a day](https://help.brevo.com/hc/en-us/articles/208580669) |
+| Pesapal's demo keys (Q30) | M7 | You have a demo account |
+| SMS (Q42) | M7. No code and no invitation needs an SMS | Nothing |

@@ -1,0 +1,17 @@
+"""Settings for `pnpm api:dev`, with the development database on the same machine (scripts/dev-db.sh)."""
+
+import os
+import secrets
+
+from credteller.settings.base import *  # noqa: F403
+from credteller.settings.env import Env, database_from_url
+
+# No secret is needed to develop. The address can be changed with the variable DATABASE_URL.
+env = Env({"DATABASE_URL": "postgresql://credteller_api@127.0.0.1:5433/postgres", **os.environ})
+
+DEBUG = True
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+SECRET_KEY = secrets.token_urlsafe(50)  # A new one each time; nothing outside this machine uses it.
+DATABASES = {"default": database_from_url(env, "DATABASE_URL", pool_max_size=2)}
+
+env.check()

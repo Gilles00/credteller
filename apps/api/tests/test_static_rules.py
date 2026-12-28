@@ -1,0 +1,119 @@
+"""Rules checked by reading the code itself, so that a mistake fails here and not in production."""
+
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+from django.conf import settings
+from django.urls import URLPattern, URLResolver, get_resolver
+
+from credteller.core.views import Access, ApiView
+
+PACKAGE = Path(__file__).resolve().parents[1] / "credteller"
+DB_MODULE = PACKAGE / "core" / "db.py"
+FILES = sorted(PACKAGE.rglob("*.py"))
+
+# Ways to hand SQL to the database. `execute` is ours; the rest are Django's and psycopg's.
+SQL_CALLS = {"execute", "executemany", "raw", "extra", "RawSQL", "copy"}
+ROLE_SWITCH = re.compile(r"\bset\s+(session\s+|local\s+)?role\b|set_config|ct_worker", re.IGNORECASE)
+
+
+def constant_names(tree: ast.Module) -> set[str]:
+    """Names given a plain text once, at the top of the module: the only names a query may come from."""
+    return {
+        target.id
+        for node in tree.body
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+        for target in node.targets
+        if isinstance(target, ast.Name) and target.id.lstrip("_").isupper()
+    }
+
+
+def sql_built_from_values(source: str) -> list[int]:
+    tree = ast.parse(source)
+    constants = constant_names(tree)
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        if name not in SQL_CALLS:
+            continue
+        query = node.args[0]
+        fixed = (isinstance(query, ast.Constant) and isinstance(query.value, str)) or (
+            isinstance(query, ast.Name) and query.id in constants
+        )
+        if not fixed:
+            found.append(node.lineno)
+    return found
+
+
+def test_sql_is_always_a_fixed_text() -> None:
+    """SQL injection needs a query built from a value. No query here is: values always travel apart from it."""
+    for path in FILES:
+        lines = sql_built_from_values(path.read_text())
+        if path == DB_MODULE:
+            # The one place that passes on its caller's text; every caller is checked by this same test.
+            assert len(lines) == 1, path
+        else:
+            assert lines == [], f"{path}: lines {lines}"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "execute(f'select * from loan where id = {loan_id}')",
+        "execute('select * from loan where id = ' + loan_id)",
+        "execute('select * from loan where id = %s' % loan_id)",
+        "cursor.execute('select {}'.format(name))",
+        "Loan.objects.raw(query)",
+        "Loan.objects.extra(where)",
+    ],
+)
+def test_the_rule_finds_sql_built_from_values(bad: str) -> None:
+    assert sql_built_from_values(bad) == [1]
+
+
+def test_only_core_db_switches_roles() -> None:
+    for path in FILES:
+        if path != DB_MODULE:
+            texts = [n.value for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.Constant)]
+            assert not any(isinstance(text, str) and ROLE_SWITCH.search(text) for text in texts), path
+
+
+def endpoints(resolver: URLResolver, prefix: str = "") -> list[tuple[str, type]]:
+    found: list[tuple[str, type]] = []
+    for entry in resolver.url_patterns:
+        if isinstance(entry, URLResolver):
+            found += endpoints(entry, prefix + str(entry.pattern))
+        elif isinstance(entry, URLPattern):
+            found.append((prefix + str(entry.pattern), getattr(entry.callback, "cls", type(entry.callback))))
+    return found
+
+
+def test_every_endpoint_says_who_may_open_it() -> None:
+    views = endpoints(get_resolver())
+    assert views
+    for route, view in views:
+        assert issubclass(view, ApiView), route
+        assert isinstance(view.access, Access), route
+    # The full list of what anyone can open. A new public endpoint is added here on purpose, in review.
+    assert {route for route, view in views if view.access is Access.PUBLIC} == {"v1/health"}
+
+
+def test_an_endpoint_that_says_nothing_is_refused() -> None:
+    with pytest.raises(TypeError, match="who may open it"):
+        type("Forgotten", (ApiView,), {})
+
+
+def test_django_has_no_tables_of_its_own() -> None:
+    assert not [app for app in settings.INSTALLED_APPS if app.startswith("django.contrib.")]
+
+
+def test_json_only_and_closed_by_default() -> None:
+    framework = settings.REST_FRAMEWORK
+    assert framework["DEFAULT_RENDERER_CLASSES"] == ["rest_framework.renderers.JSONRenderer"]
+    assert framework["DEFAULT_PERMISSION_CLASSES"] == ["credteller.core.permissions.DenyAll"]

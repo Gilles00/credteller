@@ -1,0 +1,15 @@
+# The same install rules as the root pnpm-workspace.yaml.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+trustPolicy: no-downgrade
+strictDepBuilds: true
+allowBuilds: {}
+blockExoticSubdeps: true
+engineStrict: true
+# Vercel publishes its command line from its own GitHub Actions, but since version 58.5 without the extra proof that
+# older releases had, which pnpm sees as less trusted. Checked for 69.2.0 on 23 December 2026: the publisher is still
+# Vercel's (oidcConfigId b6cdec03-3644-4f34-8a57-ecfc4a38e162). Check it again at each new version.
+trustPolicyExclude:
+  - vercel@69.2.0
+  - '@vercel/vc-native-linux-x64@69.2.0'

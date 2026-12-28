@@ -1,0 +1,12 @@
+{
+  "name": "credteller-deploy-tools",
+  "private": true,
+  "description": "Only for the deploy workflow. Kept apart, so that a developer's install never includes it.",
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "devDependencies": {
+    "vercel": "69.2.0"
+  }
+}

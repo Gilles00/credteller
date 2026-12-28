@@ -1,0 +1,42 @@
+"""GET /v1/health: is this deployment alive, and does it reach its database? Public, with nothing private in it."""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import DatabaseError
+from drf_spectacular.utils import extend_schema
+from psycopg_pool import PoolTimeout
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from credteller.core.db import Caller, execute, request_transaction
+from credteller.core.views import Access, ApiView
+
+
+class HealthSerializer(serializers.Serializer[dict[str, str]]):
+    status = serializers.ChoiceField(choices=["ok", "unavailable"])
+    environment = serializers.CharField()
+    version = serializers.CharField()
+    database = serializers.ChoiceField(choices=["ok", "unavailable"])
+
+
+class HealthView(ApiView):
+    access = Access.PUBLIC
+    uses_database = False  # It opens its own transaction, so that a database problem is an answer and not an error.
+
+    @extend_schema(operation_id="health", responses={200: HealthSerializer, 503: HealthSerializer}, auth=[])
+    def get(self, _request: Request) -> Response:
+        try:
+            with request_transaction(Caller()):
+                # Fails if the switch to the public role didn't happen, so a wrong set-up can't look healthy.
+                database = "ok" if execute("select current_user::text") == [("ct_public",)] else "unavailable"
+        except DatabaseError, PoolTimeout:
+            database = "unavailable"
+        body = {
+            "status": database,
+            "environment": settings.APP_ENV,
+            "version": settings.APP_VERSION,
+            "database": database,
+        }
+        return Response(body, status=200 if database == "ok" else 503)

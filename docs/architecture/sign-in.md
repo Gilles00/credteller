@@ -1,0 +1,72 @@
+# Signing in
+
+**Everyone with an account signs in with an email address (D83). CredTeller has its own sign-in for that, inside Django (D79).** No code goes
+by SMS. Supabase keeps the database, the files and the queue, but its sign-in service is not used. With email only, it would have been
+possible. Django is still the better place:
+
+| CredTeller needs (from the specification) | Supabase Auth | In Django |
+|---|---|---|
+| Five wrong codes lock that person for 15 minutes (D16) | [Counts tries by internet address](https://supabase.com/docs/guides/auth/rate-limits), not by person | A counter on the account |
+| A user who is turned off, or whose role changed, is out on the next tap (R18) | A sign-in stays good until its token ends, an hour by default | Read fresh on each request |
+| Lenders out after 12 hours without use, staff after 30 minutes | [Only on the paid plan](https://supabase.com/docs/guides/auth/sessions), and one setting for everyone | Ours to choose, at no cost |
+| Passwords known from a leak are refused | [Only on the paid plan](https://supabase.com/docs/guides/auth/password-security) | One small call |
+| Lenders' users, staff and borrowers are kept apart | One list for the whole project | Three tables |
+| It can move to another hosting (D85) | One more service to replace | Moves with the database |
+
+An email company is needed either way: Supabase's own sender [writes only to members of our team](https://supabase.com/docs/guides/auth/testing-auth-flows).
+
+Nothing here is new cryptography. Passwords use Django's own hashers with Argon2id, random values come from Python's `secrets`,
+and authenticator codes follow the standard (RFC 6238).
+
+## Sessions
+
+- After sign-in the server makes a random 256-bit token. The browser keeps it in a cookie; the database keeps only its hash.
+- The cookie is `__Host-ct`, `Secure`, `HttpOnly` and `SameSite=Lax`, so page code can't read it and it belongs to one app.
+- Each request reads the session, the user, the role and the plan **fresh**. Turning a user off, or changing a role, works on
+  their next tap.
+- A new token is made at sign-in, after the second step, and when the role changes. The old one stops at once.
+- Unused for 12 hours (lenders) or 30 minutes (staff): signed out. After 30 days, always.
+- The list of phones (F57) is this table. Signing one out deletes its row.
+- Release 2: the Flutter app sends the same kind of token in the `Authorization` header and keeps it in the phone's safe
+  storage.
+
+## Requests from other sites
+
+A request that changes something must have `Sec-Fetch-Site: same-origin`, or an `Origin` that is the app itself, and be JSON.
+Together with `SameSite` this replaces Django's form token. A browser that sends neither header is refused.
+
+## Codes and links
+
+- 6 digits, from `secrets`, stored as an HMAC with a key that isn't in the database. One use, 15 minutes, a new one after 45
+  seconds, and it only works in the browser that asked for it.
+- 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count
+  goes up **before** the code is compared.
+- The page answers with the same words and in the same time whether the email or the NIN is known or not (R25).
+- Limits also count for each internet address, for each email address, and for the whole system in one day. This stops someone from
+  filling a person's inbox, or from using up the day's emails so that nobody can sign in.
+- Links in emails need one tap on **Continue**, so that a mail scanner that opens the link doesn't use it up.
+
+## The second step
+
+| Who | First | Second |
+|---|---|---|
+| Lender's user | Email | Code by email |
+| Owner | Email and password | Code by email |
+| Staff, sales rep | Email and password | Code by email |
+| Main admin | Email and password | Authenticator app |
+| Borrower | NIN | Code by email, or by SMS to the trusted number (R25) when there is no email. Q46 decides whether that SMS stays |
+
+Asked again, even when signed in, before: showing a NIN, changing the email, new API keys, users and roles, taking the
+records out, closing the account, and an admin's change of prices or free access.
+
+**Email is the only way in, so it is watched.** A second email company stands ready behind the same Python module, and CredTeller changes to it
+when most codes of the last 10 minutes didn't arrive (R28). Main admins don't depend on email. An owner who can't open their email any more
+is let back in by two staff members (F57).
+
+Passwords: at least 8 characters for owners and 12 for staff, and never one that is known from a leak. Only the first five
+characters of its hash are sent to the leak service, so the password can't be known from it.
+
+## The PIN
+
+It hides the screen after 5 minutes (F57). It is not a second password: it is checked on the phone, 5 wrong tries sign the user
+out, and what is saved on the phone is encrypted ([offline.md](offline.md)).

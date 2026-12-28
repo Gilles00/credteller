@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: CredTeller API
+  version: 1.0.0
+  description: >-
+    What the web apps, the Flutter app (release 2) and lenders' own software may ask the server. Change this file
+    first, then the code. Within /v1 a change may only add.
+servers:
+  - url: https://api.credteller.example/v1
+    description: Placeholder until the domain is chosen (docs/delivery/setup/accounts.md)
+security: []
+tags:
+  - name: system
+    description: Is it working?
+paths:
+  /health:
+    get:
+      operationId: health
+      tags: [system]
+      summary: Whether this deployment is alive and reaches its database
+      security: []
+      responses:
+        '200':
+          description: Working
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: The database can't be reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, environment, version, database]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        environment: { type: string }
+        version: { type: string, description: The Git commit that is running }
+        database: { type: string, enum: [ok, unavailable] }
+    ErrorCode:
+      type: string
+      description: Screens choose their words from the code. A client treats a code it doesn't know as INTERNAL.
+      enum:
+        - BAD_REQUEST
+        - TOO_LARGE
+        - NOT_SIGNED_IN
+        - NOT_ALLOWED
+        - NOT_FOUND
+        - METHOD_NOT_ALLOWED
+        - CONFLICT
+        - VALIDATION_FAILED
+        - TOO_MANY_REQUESTS
+        - INTERNAL
+        - UNAVAILABLE
+    Problem:
+      type: object
+      description: Every error, as application/problem+json
+      required: [title, status, code]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        detail: { type: string }
+        fields:
+          type: object
+          description: What to change, by field name
+          additionalProperties: { type: array, items: { type: string } }

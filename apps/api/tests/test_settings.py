@@ -1,0 +1,50 @@
+import importlib
+import sys
+
+import pytest
+from django.core.exceptions import ImproperlyConfigured
+
+GOOD = {
+    "APP_ENV": "staging",
+    "DJANGO_SECRET_KEY": "k" * 50,
+    "DJANGO_ALLOWED_HOSTS": "api.staging.credteller.test",
+    "DATABASE_URL": "postgresql://credteller_api.abcdefghijklmnopqrst:pw@pooler.supabase.test:6543/postgres",
+}
+
+
+def load(monkeypatch: pytest.MonkeyPatch, **changes: str) -> object:
+    for name in GOOD:
+        monkeypatch.delenv(name, raising=False)
+    for name, value in {**GOOD, **changes}.items():
+        monkeypatch.setenv(name, value)
+    sys.modules.pop("credteller.settings.prod", None)
+    return importlib.import_module("credteller.settings.prod")
+
+
+def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None:
+    prod = load(monkeypatch)
+    assert prod.DEBUG is False  # type: ignore[attr-defined]
+    options = prod.DATABASES["default"]["OPTIONS"]  # type: ignore[attr-defined]
+    assert options["sslmode"] == "verify-full"
+    assert options["prepare_threshold"] is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        ({"DJANGO_SECRET_KEY": "short"}, "DJANGO_SECRET_KEY must be at least"),
+        ({"DJANGO_ALLOWED_HOSTS": "*"}, "exact host names"),
+        ({"DJANGO_ALLOWED_HOSTS": ""}, "exact host names"),
+        ({"APP_ENV": "prod"}, "APP_ENV must be"),
+        ({"APP_ENV": "preview"}, "APP_ENV must be"),
+        ({"DATABASE_URL": GOOD["DATABASE_URL"] + "?sslmode=disable"}, "weaker sslmode"),
+        ({"DATABASE_URL": GOOD["DATABASE_URL"].replace("6543", "5432")}, "transaction pooler"),
+        ({"DATABASE_URL": GOOD["DATABASE_URL"].replace("credteller_api", "postgres")}, "sign in as credteller_api"),
+    ],
+)
+def test_a_weak_setting_stops_the_deployment(
+    monkeypatch: pytest.MonkeyPatch, changes: dict[str, str], problem: str
+) -> None:
+    with pytest.raises(ImproperlyConfigured, match=problem) as error:
+        load(monkeypatch, **changes)
+    assert ":pw@" not in str(error.value)
