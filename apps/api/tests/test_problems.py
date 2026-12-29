@@ -187,14 +187,14 @@ def test_when_sentry_says_wait_we_are_quiet(sentry: FakeSentry, asked: str, leas
     assert go_wrong().status_code == 500
     assert go_wrong("database").status_code == 503
     assert len(sentry.requests) == 1
-    assert least < problems._memory.quiet_until - time.monotonic() <= most
+    assert least < problems._memory.quiet_until[None] - time.monotonic() <= most
 
 
 def test_what_did_not_arrive_may_be_told_again(sentry: FakeSentry) -> None:
     sentry.fails = TimeoutError()
     go_wrong()
     sentry.fails = None
-    problems._memory.quiet_until = 0.0
+    problems._memory.quiet_until.clear()
     go_wrong()
     assert len(sentry.requests) == 1
 
@@ -238,7 +238,7 @@ def test_all_copies_together_stay_below_the_plan(
         another_copy()
         go_wrong()
     assert len(fake_sentry.requests) == problems.SAME_MOST
-    monkeypatch.setattr(problems, "FROM_API", problems.Allowance("problems", together=5, each=20))
+    monkeypatch.setattr(problems, "FROM_API", problems.Allowance("problems", together=5, each=20, alone=True))
     for number in range(9):
         another_copy()
         problems.tell(ValueError(), "unhandled_error", route=str(number))
@@ -268,10 +268,10 @@ def test_what_did_not_arrive_uses_up_nothing(
     admin_db.execute("truncate private.rate_limit")
     fake_sentry.fails = TimeoutError()
     for _ in range(problems.FROM_API.each + 5):
-        problems._memory.quiet_until = 0.0
+        problems._memory.quiet_until.clear()
         problems.tell(ValueError(), "unhandled_error", route="again")
     fake_sentry.fails = None
-    problems._memory.quiet_until = 0.0
+    problems._memory.quiet_until.clear()
     problems.tell(ValueError(), "unhandled_error", route="again")
     problems.tell(ValueError(), "job_given_up", job="clean_up")
     assert len(fake_sentry.requests) == 2

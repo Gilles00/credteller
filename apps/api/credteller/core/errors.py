@@ -62,20 +62,23 @@ class ApiError(exceptions.APIException):
             self.body["fields"] = dict(fields)
 
 
+def _words(detail: Any) -> list[str]:
+    """What is wrong with a field, also when it is somewhere inside a list or an object."""
+    if isinstance(detail, Mapping):
+        detail = list(detail.values())
+    if not isinstance(detail, list):
+        return [str(detail)]
+    # Each once: a long list can have the same mistake in every item.
+    return list(dict.fromkeys(word for item in detail for word in _words(item)))
+
+
 def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
     match exc:
         case ApiError():
             return exc
         case exceptions.ValidationError():
             detail = exc.detail
-            fields = (
-                {
-                    str(name): [str(item) for item in (value if isinstance(value, list) else [value])]
-                    for name, value in detail.items()
-                }
-                if isinstance(detail, dict)
-                else None
-            )
+            fields = {str(name): _words(value) for name, value in detail.items()} if isinstance(detail, dict) else None
             return ApiError("VALIDATION_FAILED", fields=fields)
         case exceptions.NotAuthenticated() | exceptions.AuthenticationFailed():
             return ApiError("NOT_SIGNED_IN")

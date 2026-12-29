@@ -23,6 +23,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A false payment notice** | We always ask Pesapal ourselves, and compare amount, currency and reference | M7 |
 | **Paying once, getting twice** | Each payment, check, repayment and SMS has one id and is counted once, with the row locked | M4 to M9 |
 | **A dangerous file** | Type by content, size, a clean copy, random names, private buckets, links that end | M2 |
+| **A body that breaks the code behind it**: nested without end, half characters, a list of a million | One reader for all JSON refuses it before any code sees it (`credteller/core/parsers.py`). An endpoint for something small says how small (`most_bytes`) | Now |
 | **A formula in a spreadsheet** | Written as text in what we make, never run in what we read | M10, M13 |
 | **The server opening an address someone gave it** (SSRF) | The API never opens an address that a user typed. Map links are only shown | Now, a rule for review |
 | **A secret in the code** | Gitleaks reads every commit; GitHub refuses a push with a known kind of key; only names of settings are in the repository; development needs no secret at all | Now |
@@ -31,7 +32,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A package with a hole, or a hijacked one** | [dependencies.md](dependencies.md) | Now |
 | **The pipeline itself** | Actions pinned to a commit, the least rights in each job, no secret in a pull request's run, `zizmor`, and Gordon's **Approve** before production | Now |
 | **A coding agent that is misled** by words on a page, in a package or in an issue, or makes a mistake | Until launch: its keys reach CredTeller's own repositories and Supabase organisation, end after 90 days, and everyone in the data is made up. Vercel's key reaches Gordon's other projects there too: the rule in `AGENTS.md` is all that stops that. Before real people come in, the keys are taken back | Now, M14 |
-| **Private words in an error report** at another company | Each message is made from a fixed list of fields: never an error's own words, a value, an address or a body. A test names every field. What an app tells is refused when it has any other field | Now |
+| **Private words in an error report** at another company | Each message is made from a fixed list of fields: never an error's own words, a value, an address or a body. A test names every field. What an app tells is refused when it has any other field. That stops accidents: someone who wants to can still write words in the shape of a file's name, but only words they already know | Now |
 | **A staff member looking around** | NINs are hidden; showing one needs a right and a reason and is written down; staff have no way to a lender's private papers | M2, M11 |
 | **Losing the data** | Daily copies, one kept with another company, and a practice of putting one back | M14 |
 | **A flood of requests** | Vercel's firewall, limits in the API, a 5-second stop on each query, "attack mode" by hand | Now; the firewall M0.10, M14 |

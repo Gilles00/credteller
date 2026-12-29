@@ -98,7 +98,7 @@ is switched off, and sends from a thread that Vercel stops.
 
 The apps don't know Sentry. They tell the API (`POST /v1/problems`): which app, the kind of error, and the places in the app's own built files. The
 API refuses any other field, so an error's words or an address can't come along by accident. Anyone can write to that address, so what the apps tell
-has an allowance of its own, 40 in a day, and never uses up the API's.
+has an allowance of its own, 40 in a day and 5 for one visitor, and never uses up the API's. When the database can't count, only the API goes on telling.
 
 An outside check opens
 `/v1/health` every minute. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.

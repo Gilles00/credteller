@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import time
 from pathlib import Path
 from typing import Any
 
 import psycopg
 import pytest
 import yaml
+from django.db import OperationalError
 from django.test import Client
 
 from credteller.core import app_problems, problems
@@ -16,7 +19,7 @@ from tests.conftest import FakeSentry
 CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "contracts" / "http" / "openapi.yaml"
 PLACES = [
     {"file": ".next/static/chunks/0a1b.js", "line": 1, "column": 2044},
-    {"file": ".next/static/chunks/app/[[...path]]/page.js", "line": 3, "column": 9},
+    {"file": ".next/server/chunks/ssr/next_@edge-runtime_[[...path]].js", "line": 3, "column": 9},
 ]
 GOOD: dict[str, Any] = {"app": "lender", "side": "browser", "kind": "TypeError", "places": PLACES}
 
@@ -54,6 +57,9 @@ def test_a_problem_without_a_place_arrives_too(sentry: FakeSentry) -> None:
     [
         {"message": "Nakato CM93022103XYZK"},
         {"app": "other"},
+        {"app": "Nakato CM93022103XYZK"},
+        {"side": "0772123456"},
+        {"app": ["Nakato"]},
         {"side": "phone"},
         {"kind": "Nakato CM93022103XYZK"},
         {"kind": "0772123456"},
@@ -73,6 +79,71 @@ def test_anything_else_is_refused_and_goes_nowhere(
     assert sentry.requests == []
     seen = capsys.readouterr().out + response.content.decode()
     assert not any(private in seen for private in ("Nakato", "CM93022103XYZK", "0772123456"))
+
+
+DEEP = "[" * 6000 + "]" * 6000
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        (json.dumps(GOOD).replace("lender", "\\ud800"), 400),
+        (json.dumps(GOOD).replace("lender", "\\u0000"), 400),
+        (json.dumps(GOOD).replace('"kind"', '"\\ud800"'), 400),
+        (json.dumps(GOOD).replace('"lender"', DEEP), 400),
+        (json.dumps(GOOD).replace("2044", DEEP), 400),
+        (DEEP, 400),
+        ("[" * 80_000 + "]" * 80_000, 413),
+        (json.dumps({**GOOD, "places": [{}] * 300_000}), 413),
+        (json.dumps({**GOOD, "places": [{}] * 4000}), 422),
+    ],
+)
+def test_nobody_can_break_it_with_an_odd_body(sentry: FakeSentry, body: str, status: int) -> None:
+    started = time.monotonic()
+    response = tell(body)
+    assert response.status_code == status
+    assert len(response.content) < 1000
+    assert time.monotonic() - started < 1
+    assert sentry.requests == [], "nor does it count as a problem of the API"
+
+
+def test_an_answer_says_what_is_wrong_in_plain_words(sentry: FakeSentry) -> None:
+    fields = tell({**GOOD, "places": [{**PLACES[0], "line": 0}, {"line": 0}]}).json()["fields"]
+    assert fields == {"places": ["Ensure this value is greater than or equal to 1.", "This field is required."]}
+
+
+def test_two_mistakes_on_one_long_line_are_two_problems(sentry: FakeSentry) -> None:
+    for column in (10, 9000, 9000):
+        tell({**GOOD, "places": [{**PLACES[0], "column": column}]})
+    assert len(sentry.requests) == 2
+
+
+def test_a_problem_of_an_app_that_does_not_arrive_leaves_the_api_its_voice(sentry: FakeSentry) -> None:
+    sentry.fails = TimeoutError()
+    tell(GOOD)
+    sentry.fails = None
+    problems.tell(ValueError(), "unhandled_error")
+    assert sentry.message()["server_name"] == "api"
+    sentry.status = 429
+    tell({**GOOD, "kind": "RangeError"})
+    assert len(sentry.requests) == 1, "the apps are still quiet"
+    problems._memory.quiet_until.clear()
+    tell({**GOOD, "kind": "RangeError"})
+    problems.tell(KeyError(), "unhandled_error")
+    assert len(sentry.requests) == 2, "too many holds for all"
+
+
+def test_without_a_count_only_the_api_goes_on(fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> None:
+    def away(*_: object) -> None:
+        raise OperationalError
+
+    monkeypatch.setattr(problems, "request_transaction", away)
+    monkeypatch.setattr(app_problems.AppProblemView, "_count_visitor", lambda *_: None)
+    for kind in ("TypeError", "RangeError"):
+        assert tell({**GOOD, "kind": kind}).status_code == 204
+    assert fake_sentry.requests == []
+    problems.tell(ValueError(), "unhandled_error")
+    assert len(fake_sentry.requests) == 1
 
 
 def test_what_is_no_problem_at_all_is_refused(sentry: FakeSentry) -> None:
@@ -113,5 +184,24 @@ def test_a_visitor_is_stopped_and_the_apps_have_their_own_count(
     assert answers == [204] * 10 + [429] * 2
     assert len(fake_sentry.requests) == 1
     counted = admin_db.execute("select name from private.rate_limit order by name").fetchall()
-    assert counted == [("app_problem",), ("app_problems",), ("problem",)]
+    assert counted == [("app_problem",), ("app_problems",), ("app_problems_by_one",), ("problem",)]
+    admin_db.execute("truncate private.rate_limit")
+
+
+@pytest.mark.database
+@pytest.mark.usefixtures("database")
+def test_one_visitor_cannot_use_up_what_the_apps_may_tell(
+    fake_sentry: FakeSentry, admin_db: psycopg.Connection[tuple[object, ...]]
+) -> None:
+    admin_db.execute("truncate private.rate_limit")
+
+    def another(number: int, address: str) -> None:
+        body = {**GOOD, "kind": "E" * (number + 1)}
+        Client(REMOTE_ADDR=address).post("/v1/problems", body, content_type="application/json")
+
+    for number in range(8):
+        another(number, "203.0.113.9")
+    assert len(fake_sentry.requests) == problems.FROM_APPS.visitor
+    another(20, "198.51.100.7")
+    assert len(fake_sentry.requests) == problems.FROM_APPS.visitor + 1
     admin_db.execute("truncate private.rate_limit")

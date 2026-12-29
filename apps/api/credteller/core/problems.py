@@ -16,7 +16,7 @@ import threading
 import time
 import traceback
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.client import HTTPSConnection
@@ -51,16 +51,18 @@ _lock = threading.Lock()
 
 @dataclass(frozen=True, slots=True)
 class Allowance:
-    """How many problems may be told in a day: by all copies together, and by each when the database is away."""
+    """How many problems may be told in a day: by all copies together, by each one, and for one visitor."""
 
     name: str
     together: int
     each: int
+    alone: bool  # Goes on when the database is away and nobody counts for all copies together.
+    visitor: int = 0
 
 
 # Anyone can write what an app writes. So the apps have an allowance of their own, and never use up the API's.
-FROM_API = Allowance("problems", together=120, each=20)
-FROM_APPS = Allowance("app_problems", together=40, each=10)
+FROM_API = Allowance("problems", together=120, each=20, alone=True)
+FROM_APPS = Allowance("app_problems", together=40, each=10, alone=False, visitor=5)
 
 _COUNT = "select private.count_request(%s, 'address', %s, %s, %s)"
 
@@ -70,7 +72,7 @@ class _Memory:
 
     def __init__(self) -> None:
         self.told: dict[str, float] = {}
-        self.quiet_until = 0.0
+        self.quiet_until: defaultdict[Allowance | None, float] = defaultdict(float)  # None: for all of them.
         self.no_count_until = 0.0
         self.day_ends = 0.0
         self.today: Counter[Allowance] = Counter()
@@ -148,7 +150,8 @@ def _same(message: dict[str, Any]) -> str:
     """One code for each problem: what happened, and the way through our own code that led to it."""
     last = message["exception"]["values"][-1]
     frames = last.get("stacktrace", {}).get("frames", [])
-    way = [(frame["filename"], frame["lineno"]) for frame in frames if frame["in_app"]]
+    # A built file of an app can be one long line, so the column counts too.
+    way = [(frame["filename"], frame["lineno"], frame.get("colno")) for frame in frames if frame["in_app"]]
     parts = (message["tags"]["event"], last["type"], message["transaction"], way)
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
@@ -160,7 +163,7 @@ def _is_new(same: str, allowance: Allowance) -> bool:
         if now >= _memory.day_ends:
             _memory.day_ends = now + DAY_SECONDS
             _memory.today.clear()
-        if now < _memory.quiet_until or now < _memory.told.get(same, 0.0):
+        if now < max(_memory.quiet_until[None], _memory.quiet_until[allowance]) or now < _memory.told.get(same, 0.0):
             return False
         if _memory.today[allowance] >= allowance.each:
             return False
@@ -179,24 +182,29 @@ def _take_a_share(allowance: Allowance) -> bool:
     return True
 
 
-def _others_told_enough(same: str, allowance: Allowance) -> bool:
+def _others_told_enough(same: str, allowance: Allowance, visitor: str | None) -> bool:
     """Counts for all copies together, in the database. One that is away makes only the first problem wait for it."""
-    if same in _memory.counted or time.monotonic() < _memory.no_count_until:
+    if same in _memory.counted:
         return False
+    if time.monotonic() < _memory.no_count_until:
+        return not allowance.alone
     try:
         with request_transaction(Caller()):
             if execute(_COUNT, ("problem", SAME_MOST, SAME_AGAIN_SECONDS, same)) != [(0,)]:
                 return True
+            by_one = (allowance.name + "_by_one", allowance.visitor, DAY_SECONDS, visitor)
+            if visitor is not None and execute(_COUNT, by_one) != [(0,)]:
+                return True
             return execute(_COUNT, (allowance.name, allowance.together, DAY_SECONDS, "all")) != [(0,)]
     except DatabaseError, PoolTimeout:
         _memory.no_count_until = time.monotonic() + WAIT_SECONDS
-        return False
+        return not allowance.alone
 
 
-def _not_sent(same: str, allowance: Allowance, wait: int) -> None:
-    """Quiet for a while, and then the same problem may try again."""
+def _not_sent(same: str, allowance: Allowance, wait: int, *, for_all: bool = False) -> None:
+    """Quiet for a while, and then the same problem may try again. What an app told doesn't make the API quiet."""
     with _lock:
-        _memory.quiet_until = time.monotonic() + min(wait, LONGEST_WAIT_SECONDS)
+        _memory.quiet_until[None if for_all else allowance] = time.monotonic() + min(wait, LONGEST_WAIT_SECONDS)
         _memory.told.pop(same, None)
         _memory.today[allowance] = max(0, _memory.today[allowance] - 1)
         if len(_memory.counted) >= MOST_REMEMBERED:
@@ -247,21 +255,21 @@ def _send(message: dict[str, Any], to: Sentry, same: str, allowance: Allowance) 
                 _memory.counted.discard(same)
         case (status, wait):
             seconds = int(wait) if re.fullmatch(r"[0-9]{1,9}", wait) else WAIT_SECONDS
-            _not_sent(same, allowance, seconds)
+            _not_sent(same, allowance, seconds, for_all=status == 429)  # noqa: PLR2004 - Sentry: too many
             log.warning("problem_not_sent", status=status)
         case problem:
             _not_sent(same, allowance, WAIT_SECONDS)
             log.warning("problem_not_sent", error=type(problem).__name__)
 
 
-def _pass_on(message: dict[str, Any], allowance: Allowance, *, away: bool) -> None:
+def _pass_on(message: dict[str, Any], allowance: Allowance, *, away: bool, visitor: str | None = None) -> None:
     if settings.SENTRY is None:
         return
     same = _same(message)
     if not _is_new(same, allowance):
         return
     # A database that is away can't count, and trying would make someone wait even longer.
-    if not away and _others_told_enough(same, allowance):
+    if not away and _others_told_enough(same, allowance, visitor):
         return
     if not _take_a_share(allowance):
         return
@@ -286,7 +294,7 @@ def tell(
         log.error("problem_not_sent", error=type(problem).__name__)
 
 
-def tell_from_app(app: str, side: str, kind: str, places: list[tuple[str, int, int]]) -> None:
+def tell_from_app(app: str, side: str, kind: str, places: list[tuple[str, int, int]], *, visitor: str) -> None:
     """What an app told (credteller/core/app_problems.py checked every field). Never raises either."""
     if settings.SENTRY is None:
         return
@@ -303,7 +311,7 @@ def tell_from_app(app: str, side: str, kind: str, places: list[tuple[str, int, i
         tags={"event": "app_error", "app": app, "side": side},
     )  # fmt: skip
     try:
-        _pass_on(message, FROM_APPS, away=False)
+        _pass_on(message, FROM_APPS, away=False, visitor=visitor)
     except Exception as problem:  # noqa: BLE001 - an app that is already in trouble gets no second error
         log.error("problem_not_sent", error=type(problem).__name__)
 
