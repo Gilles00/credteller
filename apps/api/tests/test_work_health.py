@@ -8,6 +8,7 @@ from django.db import OperationalError, ProgrammingError
 from django.test import Client
 
 from credteller.core import health
+from credteller.core.limits import Limit
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("database", "_empty")]
 
@@ -35,10 +36,19 @@ OK = (200, {"status": "ok"})
 TROUBLE = (503, {"status": "trouble"})
 
 
-def test_all_is_well(admin_db: Admin) -> None:
+def test_all_is_well() -> None:
     assert ask() == {"late": OK, "failed": OK}
-    # A count of their own, so that they never use up the one of /v1/health.
-    assert admin_db.execute("select distinct name from private.rate_limit").fetchall() == [("work_health",)]
+
+
+def test_each_address_has_a_count_of_its_own(admin_db: Admin, monkeypatch: pytest.MonkeyPatch) -> None:
+    ask()
+    counts = admin_db.execute("select name from private.rate_limit order by 1").fetchall()
+    assert counts == [("work_failed",), ("work_late",)]
+    monkeypatch.setattr(health.WorkLateView, "limit", Limit("work_late", per_address=1))
+    refused = Client().get("/v1/health/late")
+    assert (refused.status_code, refused.json()["code"]) == (429, "TOO_MANY_REQUESTS")
+    assert ask()["failed"] == OK
+    assert Client().get("/v1/health").status_code == 200
 
 
 def test_work_that_nobody_takes_raises_only_its_own_alarm(admin_db: Admin) -> None:

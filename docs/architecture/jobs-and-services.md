@@ -35,7 +35,8 @@ sequenceDiagram
 
 **A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
 `HANDLERS` (`credteller/core/jobs.py`), and the right to put it in for the one function that causes it. Work that someone who isn't signed in can cause
-gets its own queue and a limit on how much may wait: more than about 1,200 pieces in one queue take over an hour, which counts as late.
+gets its own queue and a limit on how much may wait: more than about 1,200 pieces in one queue take over an hour, which counts as late. Its failures may not change the public alarm,
+or must do so in the same way whether or not we know the phone number or email address: otherwise the alarm tells a stranger who is known.
 
 | Milestone | Work it brings |
 |---|---|

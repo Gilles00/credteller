@@ -14,7 +14,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.core.db import Caller, execute, request_transaction
-from credteller.core.limits import HEALTH, WORK_HEALTH
+from credteller.core.limits import HEALTH, WORK_FAILED, WORK_LATE
 from credteller.core.views import TOO_MANY, Access, ApiView
 
 
@@ -64,7 +64,7 @@ _ANSWERS = {200: WorkHealthSerializer, 429: TOO_MANY, 503: WorkHealthSerializer}
 
 class WorkLateView(ApiView):
     access = Access.PUBLIC
-    limit = WORK_HEALTH
+    limit = WORK_LATE
 
     @extend_schema(operation_id="workLate", responses=_ANSWERS, auth=[])
     def get(self, _request: Request) -> Response:
@@ -73,7 +73,7 @@ class WorkLateView(ApiView):
 
 class WorkFailedView(ApiView):
     access = Access.PUBLIC
-    limit = WORK_HEALTH
+    limit = WORK_FAILED
 
     @extend_schema(operation_id="workFailed", responses=_ANSWERS, auth=[])
     def get(self, _request: Request) -> Response:
