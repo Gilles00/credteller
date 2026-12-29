@@ -29,7 +29,8 @@ sequenceDiagram
 - A piece whose kind of work was taken away while it waited goes to the list of failures, and holds nothing up.
 - Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
 - Each try writes when it started and ended, and what kind of error it was, never its words (`private.job_run`). `private.late_jobs()` names the
-  work that didn't go well for too long. A job that didn't run tells the staff (M0.9).
+  work that didn't go well for too long. `private.work_health()` is all that everyone may know: is night work late, and is there work in the list of
+  failures, each yes or no.
 - A piece holds ids and numbers, never a name, a phone number or a NIN. The database adds the lender and the person of the session itself.
 
 **A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
