@@ -79,7 +79,7 @@ nowhere else.
 | Name of the secret | Where you make it | What to choose |
 |---|---|---|
 | `GH_TOKEN` | GitHub → Settings → Developer settings → Personal access tokens → Fine-grained | **Only** `credteller` and `credteller-spec`. Read and write: Actions, Administration, Contents, Environments, Pull requests, Secrets, Variables, Workflows. Read: Code scanning alerts, Commit statuses, Dependabot alerts, Secret scanning alerts |
-| `SUPABASE_ACCESS_TOKEN` | First a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens Veryheard too |
+| `SUPABASE_ACCESS_TOKEN` | In CredTeller's own Supabase account: first a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens the whole account |
 | `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
 | `FIGMA_TOKEN` | Figma → Settings → Security → Personal access tokens | Reading files is enough. It is sent as the header `X-Figma-Token` |
 
@@ -91,14 +91,13 @@ Then make the Codespace: [cloud-development.md](cloud-development.md). It has it
 
 ## 3. Supabase, for staging (M0.10)
 
-> You can have [two free projects at work at one time](https://supabase.com/pricing), in all your organisations together. On 23 December 2026
-> `veryheard-dev` and `veryheard-staging` were both running, so pause one of them first. `credteller-dev` takes one of the two places as well
-> (seen running on 28 December 2026).
+> CredTeller has a Supabase account of its own, apart from Veryheard's. It may have
+> [two free projects at work at one time](https://supabase.com/pricing): `credteller-dev` is the first, and `credteller-staging` takes the second.
 
 `credteller-dev`, in the same organisation, is for **development**. It is never renamed or used as staging: `credteller-staging` is a project of
 its own.
 
-Pausing is for Gordon: the agent's key doesn't open Veryheard. In the organisation `CredTeller` make a project **`credteller-staging`**, region
+In the organisation `CredTeller` make a project **`credteller-staging`**, region
 **West EU (Ireland)**, with a random password that is written only to a file that Git ignores. In the project:
 
 1. **Settings → Data API**: turn it **off**. **Authentication → Sign In / Providers**: turn off new sign-ups, and every provider.
