@@ -97,7 +97,7 @@ to the database is held meanwhile. Sentry's own package isn't used: it collects 
 is switched off, and sends from a thread that Vercel stops.
 
 The apps don't know Sentry. They tell the API (`POST /v1/problems`): which app, the kind of error, and the places in the app's own built files. The
-API refuses any other field, so an error's words or an address can't come along by accident. Anyone can write to that address, so what the apps tell
+API refuses any other field, so an error's words or an address can't come along by accident (`packages/core/src/problems.ts`). Anyone can write to that address, so what the apps tell
 has an allowance of its own, 40 in a day and 5 for one visitor, and never uses up the API's. When the database can't count, only the API goes on telling.
 
 An outside check opens
