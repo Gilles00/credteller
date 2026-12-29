@@ -61,8 +61,8 @@ are in the Security tab, which only we see. Nobody outside can start a check wit
 4. **The three web apps.**
    Right after each of these four the pipeline looks whether the new version is live and works (`scripts/live.mjs`): the API's health check, and for an app
    also its first page. If it doesn't work and the version before did, that one is put back, usually within a minute or two, and the run stops: the apps
-   after it stay as they were. When the version before is no better, or the pipeline isn't let in (401, 403 or 429), the new one stays live and the run
-   stops too. The run's message says which version is live.
+   after it stay as they were. When the version before is no better, or the pipeline isn't let in (401, 403 or 429), the new one stays live with a warning, the
+   apps after it get theirs, and the check at the end decides. The run's message says which version is live.
 5. **The check:** each app opens, reaches the API and the database, and says that it runs this commit in this environment.
 
 An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.

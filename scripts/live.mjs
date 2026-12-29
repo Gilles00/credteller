@@ -1,8 +1,9 @@
 // For the pipeline (.github/workflows/deploy.yml), around the deployment of one app:
 //   node scripts/live.mjs now                      prints the version that is live, and whether it works: `<id> works`
-//   node scripts/live.mjs check <made> <before>    stops with an error unless the version just made is live and works
+//   node scripts/live.mjs check <made> <before>    looks whether the version just made is live and works
 // <made> is what `vercel deploy` printed, and <before> what `now` printed. A new version that doesn't work is replaced by the
-// one before, but only when that one is better: otherwise the new version stays, because the cause is somewhere else.
+// one before, but only when that one is better: otherwise the new version stays, with a warning, because the cause is
+// somewhere else.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -78,17 +79,21 @@ async function until(wrong, { pause, clock }) {
     if (i > 0) await pause(PAUSE);
     last = await wrong().catch((error) => ({ what: `no good answer (${reason(error)})` }));
     if (!last) return null;
+    if (last.final) break;
   }
   return last;
 }
 
-/** Makes one version live, and gives null when it is. Asking twice for the same version does no harm. */
-const makeLive = ({ hub, address, id, time }) =>
+const BY_HAND = { what: 'somebody made another version live meanwhile, and that one stays', final: true };
+
+/** Makes version `id` live instead of `from`, and gives null when it is. Asking twice for the same version does no harm. */
+const makeLive = ({ hub, address, id, from, time }) =>
   until(async () => {
-    if ((await hub.live(address))?.id === id) return null;
+    const live = await hub.live(address);
+    if (live?.id === id) return null;
+    if (live && live.id !== from) return BY_HAND;
     await hub.promote(id);
-    await time.pause(PAUSE);
-    return (await hub.live(address))?.id === id ? null : { what: 'Vercel still shows another version' };
+    return { what: 'Vercel still shows another version' };
   }, time);
 
 /** What `now` prints. */
@@ -106,7 +111,7 @@ export async function now({ hub, app, target, request = fetch, time = TIME }) {
   return `${version.id} ${wrong ? "doesn't work" : 'works'}`;
 }
 
-/** Throws unless the version just made is live and works. */
+/** Throws when the version just made isn't live, or had to make room for the one before. */
 export async function check({ hub, app, sha, target, made, before, request = fetch, time = TIME, say = console.log }) {
   const [beforeId, ...how] = before.split(' ');
   const host = madeHost(made);
@@ -128,26 +133,26 @@ export async function check({ hub, app, sha, target, made, before, request = fet
   const wrong = await until(() => problem({ app, address, sha, target, request }), time);
   if (!wrong) return say(`${app} is live on this commit, and works.`);
   const stop = (end) => new Error(`${app}: ${wrong.what}. ${end}`);
+  // The new version stays, and the apps after it are deployed too. The job `check` at the end says whether everything works.
+  const goOn = (end) => say(`::warning::${app}: ${wrong.what}. ${end}`);
   if (wrong.unsure)
-    throw stop(
-      "The pipeline isn't let in, so it can't say whether the new version works. It stays live: look yourself.",
-    );
+    return goOn("The pipeline isn't let in to see whether the new version works. It stays live: look yourself.");
   if (!beforeId) throw stop('There is no version before it.');
-  if (how.join(' ') !== 'works') throw stop("The version before didn't work either, so the new one stays live.");
-  const other = await hub.live(address).catch(() => null);
-  if (other && other.id !== version.id) throw stop('Somebody made another version live meanwhile, and that one stays.');
+  if (how.join(' ') !== 'works') return goOn("The version before didn't work either, so the new one stays live.");
 
-  const notBack = await makeLive({ hub, address, id: beforeId, time });
-  if (notBack) throw stop(`The version before is NOT back, put it back by hand: ${notBack.what}.`);
+  const notBack = await makeLive({ hub, address, id: beforeId, from: version.id, time });
+  if (notBack) throw stop(`The version before is NOT live: ${notBack.what}. Look which one should be.`);
   const still = await until(() => problem({ app, address, target, request }), time);
   if (!still) throw stop('The version before is live again, and works.');
   if (still.unsure)
     throw stop("The version before is live again. The pipeline isn't let in to see whether it works: look yourself.");
-  const notForward = await makeLive({ hub, address, id: version.id, time });
-  throw stop(
-    notForward
-      ? `The version before doesn't work now either, and is live. Make the new one live by hand: ${notForward.what}.`
-      : "The version before doesn't work now either, so the new one is live again. Look at the API, its database and the settings.",
+  const notForward = await makeLive({ hub, address, id: version.id, from: beforeId, time });
+  if (notForward)
+    throw stop(
+      `The version before doesn't work now either. The new one is NOT live: ${notForward.what}. Look which one should be.`,
+    );
+  return goOn(
+    "The version before doesn't work now either, so the new one is live again. Look at the API, its database and the settings.",
   );
 }
 

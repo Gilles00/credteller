@@ -51,7 +51,7 @@ function world({
         return answer({ status: 201 });
       }
       case `GET https://${ADDRESS}/`:
-        if (app !== 'api') return answer(w.page ?? { status: 200 });
+        if (app !== 'api') return answer((w.live === 'new' && w.page) || { status: 200 });
         break;
       case `GET https://${ADDRESS}${health}`:
         return answer(w.live === 'new' ? w.newVersion : w.oldVersion);
@@ -108,25 +108,31 @@ test('one failed request changes nothing: a good version stays, a broken one goe
 
 test('it says so when the version before did not come back', async () => {
   const stuck = world({ newVersion: bad(500), stuck: true });
-  await assert.rejects(stuck.check(), /health check answers 500.* NOT back, put it back by hand/);
+  await assert.rejects(
+    stuck.check(),
+    /health check answers 500.* The version before is NOT live: Vercel still shows another version/,
+  );
 });
 
-test('the new version stays when the one before is no better', async () => {
+test('the new version stays when the one before is no better, and the apps after it get theirs', async () => {
   // It didn't work before the deployment: nothing is tried.
   const already = world({ newVersion: bad(503), oldVersion: bad(503) });
-  await assert.rejects(already.check({ before: "old doesn't work" }), /didn't work either, so the new one stays/);
+  await already.check({ before: "old doesn't work" });
+  assert.match(already.say[0], /^::warning::api: .*503.* didn't work either, so the new one stays/);
   assert.deepEqual([already.promoted, already.live], [[], 'new']);
   // It worked before, and doesn't now: the cause is somewhere else.
   const since = world({ newVersion: bad(503), oldVersion: bad(503) });
-  await assert.rejects(since.check(), /doesn't work now either, so the new one is live again/);
+  await since.check();
+  assert.match(since.say[0], /^::warning::.* doesn't work now either, so the new one is live again/);
   assert.deepEqual([since.promoted, since.live], [['old', 'new'], 'new']);
 });
 
-test('the new version stays when the pipeline is not let in', async () => {
+test('the new version stays when the pipeline is not let in, and the apps after it get theirs', async () => {
   for (const status of [401, 403, 429]) {
     for (const w of [world({ newVersion: bad(status) }), world({ app: 'web', page: { status } })]) {
-      await assert.rejects(w.check(), /isn't let in.* It stays live/);
-      assert.deepEqual([w.promoted, w.live], [[], 'new']);
+      await w.check();
+      assert.match(w.say[0], /^::warning::.* isn't let in.* It stays live/);
+      assert.deepEqual([w.promoted, w.live, w.say.length], [[], 'new', 1]);
     }
   }
 });
@@ -137,16 +143,21 @@ test('the version before stays when the pipeline is not let in after going back'
   assert.deepEqual([w.promoted, w.live], [['old'], 'old']);
 });
 
-test('what somebody made live by hand meanwhile stays', async () => {
-  const w = world({ newVersion: bad(500) });
+test('what somebody made live by hand meanwhile stays, before going back and after it', async () => {
   VERSIONS.hand = 'app-hand-team.vercel.app';
-  const { pause } = w.time;
-  w.time.pause = async (ms) => {
-    w.live = 'hand';
-    return pause(ms);
-  };
-  await assert.rejects(w.check(), /made another version live meanwhile/);
-  assert.deepEqual([w.promoted, w.live], [[], 'hand']);
+  for (const [when, promoted] of [
+    ['new', []],
+    ['old', ['old']],
+  ]) {
+    const w = world({ newVersion: bad(503), oldVersion: bad(503) });
+    const { pause } = w.time;
+    w.time.pause = async (ms) => {
+      if (w.live === when) w.live = 'hand';
+      return pause(ms);
+    };
+    await assert.rejects(w.check(), /somebody made another version live meanwhile, and that one stays/);
+    assert.deepEqual([w.promoted, w.live], [promoted, 'hand']);
+  }
 });
 
 test('a version that was made but is not live stops the run, and nothing is changed', async () => {
