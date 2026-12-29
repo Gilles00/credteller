@@ -63,7 +63,8 @@ are in the Security tab, which only we see. Nobody outside can start a check wit
 
 An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.
 
-Every merge is deployed, also one that changes only the API, only an app or only documents, so staging always says which commit it is.
+A merge runs every test, also of what it doesn't change, because the whole commit is deployed. The newest commit of the branch is always deployed once
+its checks pass; when several merges come close together, GitHub leaves out those in between.
 
 ## A release
 

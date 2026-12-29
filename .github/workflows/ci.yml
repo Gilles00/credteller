@@ -77,7 +77,9 @@ jobs:
 
   api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    # A merge runs every test: what is deployed is the whole commit, and not only what this merge changed. GitHub also skips a
+    # deployment when any job before it was skipped.
+    if: github.event_name == 'push' || needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -127,7 +129,7 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -196,13 +198,9 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped") and .changes.result == "success"'
 
-  # GitHub skips a job when any job before it was skipped, also one further back: the tests of a part that didn't change.
-  # So each job from here on says itself what must have passed. !cancelled() is what switches GitHub's own rule off.
   staging:
     needs: ci-ok
-    if: >-
-      !cancelled() && needs.ci-ok.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     permissions:
       contents: read
     uses: $/.github/workflows/deploy.yml
@@ -216,9 +214,7 @@ jobs:
   # this job passes by itself, and the merge to main is the approval (docs/delivery/ci-cd.md).
   approve:
     needs: ci-ok
-    if: >-
-      !cancelled() && needs.ci-ok.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     environment: production-approval
@@ -228,7 +224,6 @@ jobs:
 
   production:
     needs: approve
-    if: ${{ !cancelled() && needs.approve.result == 'success' }}
     permissions:
       contents: read
     uses: $/.github/workflows/deploy.yml
