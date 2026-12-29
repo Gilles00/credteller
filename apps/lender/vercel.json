@@ -4,8 +4,10 @@
   "regions": ["dub1"],
   "git": {
     "deploymentEnabled": {
+      "**": false,
       "main": false,
-      "develop": false
+      "develop": false,
+      "preview/**": true
     }
   }
 }

@@ -82,6 +82,7 @@ nowhere else.
 | `SUPABASE_ACCESS_TOKEN` | In CredTeller's own Supabase account: first a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens the whole account |
 | `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
 | `FIGMA_TOKEN` | Figma → Settings → Security → Personal access tokens | Reading files is enough. It is sent as the header `X-Figma-Token` |
+| `SENTRY_TOKEN` | Sentry → Loomatic Systems → Settings → Developer Settings → Custom Integrations → `credteller-agent` → Tokens | Project and Team: Read & Write. Issue & Event and Organization: Read. It reaches every project there, so touch only `credteller-api` |
 
 Those for Supabase and Vercel can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
 
@@ -125,8 +126,8 @@ dashboard wakes it, with everything still in it.
 ## 4. Vercel, for staging (M0.10)
 
 On your free Hobby account make **four projects**, with these names and root directories. Connect web, lender and console to the GitHub repository
-(**Settings → Git**), for a preview with each pull request, with Vercel's comments off and **Git Fork Protection** on. The API stays unconnected: it has no
-previews. `develop` and `main` are deployed by the pipeline only (`git.deploymentEnabled` in `apps/*/vercel.json`).
+(**Settings → Git**), for previews ([ci-cd.md](../ci-cd.md) › Environments), with Vercel's comments off and **Git Fork Protection** on. The API stays unconnected: it has no
+previews. Only branches called `preview/…` get one (`git.deploymentEnabled` in `apps/*/vercel.json`), and `develop` and `main` are deployed by the pipeline.
 
 | Project | Root directory | Gives |
 |---|---|---|
@@ -191,7 +192,8 @@ codes go only to email addresses on a list, so nobody else can sign in.
 
 ## 6. When the code becomes private
 
-You can change it at any time in **Settings → General → Danger Zone**. What changes:
+Decided by Gordon, 29 December 2026: shortly before launch (M14.5), when the milestones are nearly done. Until then it is public, for what GitHub gives a public
+repository for free. The switch is in **Settings → General → Danger Zone**. What changes:
 
 | | Public, free (now) | Private, free | Private, with GitHub Pro |
 |---|---|---|---|
@@ -205,6 +207,8 @@ You can change it at any time in **Settings → General → Danger Zone**. What 
 - **So go private together with [GitHub Pro](https://github.com/pricing), not before.** The workflows already work in both.
 - **Going private doesn't take back** what was public. [Copies that people made stay public](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
   That is why the specification and every secret stay out from the first day.
+- Before the switch, look at the list of forks, and delete those that are yours: a fork stays public.
+- After it, no more changes from outsiders come in, and the approval of their checks isn't needed.
 - The two repositories can become one then: take `docs/mvp-spec/` out of `.gitignore`.
 
 ## 7. Production, at launch (M14)
@@ -224,8 +228,8 @@ Not now. When the first real lender is near:
 
 | Company | Milestone | Now |
 |---|---|---|
-| [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. Make an organisation `credteller` and choose **US** for its data: it can't move later. In it a project `credteller-api` (Python, Django). **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
-| [HetrixTools](https://hetrixtools.com/), for the outside check | M0.9, once M0.10 has made the addresses | The free plan. Every minute: the three apps, and the API's `/v1/health`, `/v1/health/late` and `/v1/health/failed`. Only the answer 200 counts as up. Sign in at least once every 90 days, or it stops |
+| [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. The organisation is Loomatic Systems, with its data in the **US**: it can't move later. In it a project `credteller-api` (Python, Django). In the project's own **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. Touch no other project. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
+| [HetrixTools](https://hetrixtools.com/), for the outside check | M14.5, with the domain: it refuses `vercel.app` addresses | The free plan; the account is there. Every minute, from three places: the three apps, and the API's `/v1/health`, `/v1/health/late` and `/v1/health/failed`. Only the answer 200 counts as up. Each place asks each time, so this needs Vercel's paid plan. Sign in at least once every 90 days, or it stops |
 | Email (Q20) | M1, and only for staging. In development emails are shown on a page | A free plan, for example [Brevo's 300 a day](https://help.brevo.com/hc/en-us/articles/208580669) |
 | Pesapal's demo keys (Q30) | M7 | You have a demo account |
 | SMS (Q42) | M7. No code and no invitation needs an SMS | Nothing |
