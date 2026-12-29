@@ -42,6 +42,8 @@ class ApiView(APIView):
     access: ClassVar[Access]
     limit: ClassVar[Limit]
     uses_database: ClassVar[bool] = True
+    # For an endpoint that takes only something small, so that nobody can make it read something large.
+    most_bytes: ClassVar[int | None] = None
     # Something that changes needs an Idempotency-Key, and its answer is kept for a while. Where that can't be, say here
     # why sending it twice does no harm: for a visitor, who has no kept answers, and where the answer holds a secret.
     safe_twice: ClassVar[str | None] = None
@@ -98,6 +100,8 @@ class ApiView(APIView):
                 raise MethodNotAllowed(drf_request.method or "")
             # All of the body, before the first query: from then on this request holds one of the few connections to the
             # database, and a phone that sends slowly must not keep it from others.
+            if self.most_bytes is not None and len(request.body) > self.most_bytes:
+                raise ApiError("TOO_LARGE")
             _ = request.body
             self._count_visitor(request)
             self.initial(drf_request, *args, **kwargs)

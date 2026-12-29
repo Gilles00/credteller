@@ -37,9 +37,14 @@ class Limit:
 HEALTH = Limit("health", per_address=60)
 
 
+def address_code(address: str) -> str:
+    """What stands for an address in a count. Nobody can get the address back from it."""
+    return salted_hmac("credteller.core.limits", address, algorithm="sha256").hexdigest()
+
+
 def count_visitor(limit: Limit, address: str) -> None:
     """Before we know who it is. The database keeps a keyed code and never the address."""
-    code = salted_hmac("credteller.core.limits", address, algorithm="sha256").hexdigest()
+    code = address_code(address)
     # The refusal is raised outside the transaction: inside, it would undo the count.
     with request_transaction(Caller()):
         wait = execute(_COUNT, (limit.name, "address", limit.per_address, limit.seconds, code))[0][0]
