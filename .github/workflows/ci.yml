@@ -77,7 +77,9 @@ jobs:
 
   api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    # A merge runs every test: what is deployed is the whole commit, and not only what this merge changed. GitHub also skips a
+    # deployment when any job before it was skipped.
+    if: github.event_name == 'push' || needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -127,7 +129,7 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -191,10 +193,13 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Everything that ran passed
+      - name: Everything that ran passed, and for a merge everything ran
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped") and .changes.result == "success"'
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "$RESULTS" | jq -e --arg event "$EVENT" '.changes.result == "success" and
+            all(.[]; .result == "success" or (.result == "skipped" and $event == "pull_request"))'
 
   staging:
     needs: ci-ok

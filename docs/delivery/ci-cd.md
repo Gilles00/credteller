@@ -63,6 +63,9 @@ are in the Security tab, which only we see. Nobody outside can start a check wit
 
 An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.
 
+A merge runs every test, also of what it doesn't change, because the whole commit is deployed. The newest commit of the branch is always deployed once
+its checks pass; when several merges come close together, GitHub leaves out those in between.
+
 ## A release
 
 1. Open a pull request from `develop` to `main`, called `release: 2026-12-23`, with what is in it in plain words.
