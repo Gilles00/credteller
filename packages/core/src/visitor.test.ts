@@ -56,7 +56,7 @@ describe('the three apps', () => {
 describe('the key', () => {
   it('stops a build on Vercel when it is missing or short, without repeating it', () => {
     expect(() => {
-      checkVisitorKey({ VERCEL: '1' });
+      checkVisitorKey({ API_ORIGIN: 'https://api.example.test' });
     }).toThrow('VISITOR_SIGNING_KEY is not set');
     expect(() => {
       checkVisitorKey({ VISITOR_SIGNING_KEY: 'too-short' });
@@ -65,8 +65,8 @@ describe('the key', () => {
 
   it('is not needed on a developer’s computer', () => {
     expect(() => {
-      checkVisitorKey({});
-      checkVisitorKey({ ...environment, VERCEL: '1' });
+      checkVisitorKey({ API_ORIGIN: 'http://127.0.0.1:8000' });
+      checkVisitorKey({ ...environment, API_ORIGIN: 'https://api.example.test' });
     }).not.toThrow();
   });
 });

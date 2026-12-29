@@ -3,7 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["API_ORIGIN", "VERCEL", "VISITOR_SIGNING_KEY"],
+      "env": ["API_ORIGIN", "VISITOR_SIGNING_KEY"],
       "outputs": [".next/**", "!.next/cache/**"]
     },
     "typecheck": { "dependsOn": ["^typecheck"] },

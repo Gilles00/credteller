@@ -10,10 +10,11 @@ const NAME = 'VISITOR_SIGNING_KEY';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-/** Stops the build on Vercel when the key is missing or short. On a developer's computer there is none. */
+/** Stops the build when the key is missing or short. Only an app whose API is on the same computer does without it. */
 export function checkVisitorKey(environment: Environment): void {
   const key = environment[NAME]?.trim() ?? '';
-  if (environment.VERCEL && key === '') throw new SettingError(`${NAME} is not set`);
+  const online = environment.API_ORIGIN?.trim().startsWith('https://') ?? false;
+  if (online && key === '') throw new SettingError(`${NAME} is not set`);
   if (key !== '' && key.length < 32) throw new SettingError(`${NAME} must be at least 32 characters`);
 }
 
