@@ -23,8 +23,9 @@ if not ALLOWED_HOSTS or any("*" in host or host.startswith(".") for host in ALLO
 # Vercel ends the HTTPS connection and sets this header itself.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-# Vercel writes this header itself and drops what a visitor wrote in it.
-VISITOR_ADDRESS_META = "HTTP_X_FORWARDED_FOR"
+# Vercel's Python runtime puts the address that Vercel itself saw here. Never a header, because Python reads x_a and x-a
+# as one name.
+VISITOR_ADDRESS_META = "REMOTE_ADDR"
 # The same key as VISITOR_SIGNING_KEY of the three apps. Two, with a comma between them, while it is being changed.
 VISITOR_SIGNING_KEYS = env.items("VISITOR_SIGNING_KEYS")
 if not VISITOR_SIGNING_KEYS or any(len(key) < MIN_KEY_LENGTH for key in VISITOR_SIGNING_KEYS):

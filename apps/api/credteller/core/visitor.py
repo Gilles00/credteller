@@ -53,4 +53,4 @@ def visitor_address(request: HttpRequest) -> str:
         if address:
             return address
         log.warning("visitor_not_believed")
-    return _readable(request.META.get(settings.VISITOR_ADDRESS_META, "").strip()) or UNKNOWN
+    return _readable((request.META.get(settings.VISITOR_ADDRESS_META) or "").strip()) or UNKNOWN

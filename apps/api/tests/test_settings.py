@@ -28,7 +28,7 @@ def load(monkeypatch: pytest.MonkeyPatch, **changes: str) -> object:
 def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None:
     prod = load(monkeypatch)
     assert prod.DEBUG is False  # type: ignore[attr-defined]
-    assert prod.VISITOR_ADDRESS_META == "HTTP_X_FORWARDED_FOR"  # type: ignore[attr-defined]
+    assert prod.VISITOR_ADDRESS_META == "REMOTE_ADDR"  # type: ignore[attr-defined]
     assert prod.VISITOR_SIGNING_KEYS == ["v" * 32]  # type: ignore[attr-defined]
     assert prod.JOB_SIGNING_KEYS == ["j" * 32]  # type: ignore[attr-defined]
     options = prod.DATABASES["default"]["OPTIONS"]  # type: ignore[attr-defined]

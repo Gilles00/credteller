@@ -83,3 +83,9 @@ def test_without_keys_no_app_is_believed(monkeypatch: pytest.MonkeyPatch) -> Non
 )
 def test_one_text_for_each_visitor(address: str, counted_as: str) -> None:
     assert visitor_address(RequestFactory().get("/", REMOTE_ADDR=address)) == counted_as
+
+
+def test_a_request_without_any_address_is_an_answer_not_a_crash() -> None:
+    request = RequestFactory().get("/")
+    request.META["REMOTE_ADDR"] = None  # What Vercel's runtime fills in when it was told no address.
+    assert visitor_address(request) == UNKNOWN
