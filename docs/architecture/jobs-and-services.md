@@ -25,6 +25,8 @@ sequenceDiagram
   CredTeller (an SMS, an email) can't be undone, so that needs its own protection against going out twice.
 - The call is signed (HMAC over the time, a one-time value and the body: [jobs.md](../contracts/jobs.md)), works for 5 minutes and only once. `/internal/` can't
   be reached through the apps.
+- Only the clock has calls made. The database refuses anyone else who puts one in the list of calls (`net.http_request_queue`), or changes it.
+- A piece whose kind of work was taken away while it waited goes to the list of failures, and holds nothing up.
 - Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
 - Each try writes when it started and ended, and what kind of error it was, never its words (`private.job_run`). `private.late_jobs()` names the
   work that didn't go well for too long. A job that didn't run tells the staff (M0.9).

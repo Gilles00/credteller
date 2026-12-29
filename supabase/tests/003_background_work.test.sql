@@ -3,9 +3,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(75);
+select plan(81);
 
-grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker to postgres with set true;
+grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text
 language plpgsql as $$
 declare
@@ -33,8 +33,27 @@ create function pg_temp.time_passes() returns void
 language sql as $$ update pgmq.q_nightly set vt = clock_timestamp() - interval '1 second' $$;
 delete from pgmq.q_nightly;
 
+-- Nobody makes temporary things, or has a call made.
+select is_empty(
+  $$select r from unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
+    where has_database_privilege(r, current_database(), 'temporary, create')$$,
+  'no role of the API makes anything of its own');
+select is_empty(
+  $$select r || ': ' || s from unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker',
+      'credteller_api']) r, unnest(array[
+      'select net.http_post(''https://example.com'')',
+      'insert into net.http_request_queue (method, url, timeout_milliseconds) values (''GET'', ''https://example.com'', 1)
+         returning id',
+      'update net.http_request_queue set url = ''https://example.com'' returning id',
+      'delete from net.http_request_queue returning id',
+      'truncate net.http_request_queue']) s
+    where pg_temp.as_role(r, s) is distinct from '42501'$$,
+  'nor has a call made, changed or taken away');
+
 -- A caller's own type with a well-known name is never used with the functions' rights, also not inside pgmq. First of
--- all, because Postgres remembers the types of a function that was already used on this connection.
+-- all, because Postgres remembers the types of a function that was already used on this connection. Outside this test the
+-- worker can't even make one.
+grant temporary on database postgres to ct_worker;
 create function pg_temp.with_own_types(p_sql pg_catalog.text[]) returns pg_catalog.text
 language plpgsql as $$
 declare
@@ -66,6 +85,7 @@ select is(pg_temp.with_own_types(array[format('select private.fail_work(%s, ''Va
     format('select private.finish_work(%s)', max(id)), 'select private.clean_up()',
     $$select private.use_call('6f1e1c1e-0000-4000-8000-0000000000aa')$$]),
   'false 55000  true ', 'nor in the other functions') from private.job_run;
+revoke temporary on database postgres from ct_worker;
 delete from pgmq.q_nightly;
 delete from private.job_run;
 
@@ -182,6 +202,20 @@ do $$ begin perform private.put_work('clean_up', '{"n": 3}'); end $$;
 select is(pg_temp.work($$select data ->> 'n' from private.take_work('nightly')$$), '3',
   'after five that broke off, the next piece gets its turn');
 select is((select error from private.failed_work), 'BrokenOff', 'and the broken one is in the list of failures');
+
+-- A kind of work that was taken away while a piece of it waited.
+delete from private.failed_work;
+insert into private.job (name, queue) values ('gone', 'nightly');
+do $$ begin
+  perform private.put_work('gone', '{"n": 4}');
+  perform private.put_work('clean_up', '{"n": 5}');
+end $$;
+delete from private.job where name = 'gone';
+select is(pg_temp.work($$select data ->> 'n' from private.take_work('nightly')$$), '5', 'it does not hold up the next piece');
+select is((select concat_ws(' ', job, data ->> 'n', error) from private.failed_work), 'gone 4 NoSuchJob',
+  'and is in the list of failures');
+select is((select count(*)::int from pgmq.q_nightly where message ->> 'job' = 'gone'), 0, 'not in the queue');
+select is(pg_temp.fail('0'), 'false', 'a run that never was cannot fail');
 
 -- A signed call works once.
 select is(pg_temp.work($$select private.use_call('6f1e1c1e-0000-4000-8000-0000000000ab')$$), 'true', 'the first time');

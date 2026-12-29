@@ -27,7 +27,9 @@ language sql as $$
 $$;
 
 -- A caller's own type with a well-known name is never used with the function's rights. First of all, because
--- Postgres remembers the types of a function that was already used on this connection.
+-- Postgres remembers the types of a function that was already used on this connection. Outside this test they can't even
+-- make one.
+grant temporary on database postgres to ct_public, ct_lender;
 create function pg_temp.with_own_types(p_role pg_catalog.text, p_sql pg_catalog.text) returns pg_catalog.text
 language plpgsql as $$
 declare
@@ -53,6 +55,7 @@ select is(pg_temp.with_own_types('ct_public', $$select private.count_request('ow
 select pg_temp.i_am('6f1e1c1e-0000-4000-8000-00000000000e', '6f1e1c1e-0000-4000-8000-000000000001');
 select is(pg_temp.with_own_types('ct_lender', $$select state from private.remember_request(
   '6f1e1c1e-0000-4000-8000-0000000000fe', '\x0000000000000000000000000000000000000000000000000000000000000000')$$), 'new', 'nor a lender''s');
+revoke temporary on database postgres from ct_public, ct_lender;
 
 -- Nobody opens the tables.
 select is(pg_temp.as_role(r, 'select count(*) from private.rate_limit'), '42501', r || ' cannot read the counts')

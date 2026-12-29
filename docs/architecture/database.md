@@ -67,6 +67,7 @@ grant select, insert on app.follow_up to ct_lender;
   was paid for (R17), receipt numbers and IDs (F20).
 - Such a function is `security definer`, has `set search_path = ''`, names everything in full, types too (`pg_catalog.uuid`),
   checks the caller itself, and can be run only by the role that needs it.
+- The API's roles make nothing in the database, also no temporary tables, functions or types.
 
 ## The register
 

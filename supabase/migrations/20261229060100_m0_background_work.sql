@@ -3,6 +3,24 @@
 -- does it as ct_worker and takes it out of the queue, in one transaction. Nobody reads these tables; the API reaches
 -- them only through the functions below.
 
+-- The API's roles make no temporary tables, functions or types, so they get no place to make anything at all.
+revoke temporary on database postgres from public;
+
+-- Only the clock, which works as postgres, has calls made. pg_net gives everyone rights on its queue, and belongs to
+-- Supabase, so that we can't take them back. This refuses instead. pg_net's own worker is postgres too.
+create function private.only_the_clock_calls() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if current_user <> 'postgres' then
+    raise exception using errcode = '42501', message = 'ONLY_THE_CLOCK_CALLS';
+  end if;
+  return null;
+end;
+$$;
+create trigger only_the_clock_calls before insert or update or delete or truncate on net.http_request_queue
+  for each statement execute function private.only_the_clock_calls();
+
 -- Every kind of work there is. The API has one Python function for each (credteller/core/jobs.py), and a test compares.
 create table private.job (
   name text primary key check (name ~ '^[a-z][a-z_]{0,39}$'),
@@ -31,7 +49,7 @@ alter table private.job_run enable row level security, force row level security;
 -- What didn't work 5 times. It stays until a person has looked at it.
 create table private.failed_work (
   id bigint primary key generated always as identity,
-  job text not null references private.job (name),
+  job text not null, -- also one that no longer exists
   company_id uuid,
   actor_id uuid,
   data jsonb not null,
@@ -112,6 +130,11 @@ begin
     -- The try before this one never said how it ended: the API was stopped in the middle.
     update private.job_run r set ended_at = pg_catalog.clock_timestamp(), error = 'BrokenOff'
     where r.queue = p_queue and r.msg_id = v_message.msg_id and r.ended_at is null;
+    -- Its kind of work was taken away while it waited. It may not hold up what comes after it.
+    if not exists (select 1 from private.job j where j.name = v_message.message ->> 'job') then
+      perform private.give_up(p_queue, v_message.msg_id, 'NoSuchJob');
+      continue;
+    end if;
     if v_message.read_ct > 5 then
       perform private.give_up(p_queue, v_message.msg_id, 'BrokenOff');
       continue;
@@ -157,6 +180,12 @@ declare
   v_run private.job_run;
   v_error pg_catalog.text := case when p_error ~ '^[A-Za-z][A-Za-z0-9_]{0,79}$' then p_error else 'Error' end;
 begin
+  select * into v_run from private.job_run r where r.id = p_run_id;
+  if not found then
+    return false;
+  end if;
+  -- First the piece and then its run, in the same order as take_work, so that the two never wait for each other.
+  execute pg_catalog.format('select 1 from pgmq.%I where msg_id = $1 for update', 'q_' || v_run.queue) using v_run.msg_id;
   update private.job_run r set ended_at = pg_catalog.clock_timestamp(), error = v_error
   where r.id = p_run_id and r.ended_at is null returning * into v_run;
   if v_run.id is null then

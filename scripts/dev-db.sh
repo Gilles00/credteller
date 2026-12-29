@@ -21,7 +21,8 @@ start() {
     pg_new "$DIR"
     sql -U supabase_admin -c "comment on database postgres is 'credteller-dev'" -c "create schema local_dev" \
       -c "create table local_dev.applied (name text primary key, checksum text not null)"
-  elif ! running; then
+  elif ! running || [[ $(sql -U supabase_admin -At -c "show shared_preload_libraries") != *pg_cron* ]]; then
+    stop # one that was started before the clock was part of it
     pg_start "$DIR"
     pg_prepare
   fi

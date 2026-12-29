@@ -1,5 +1,5 @@
--- The part of pg_net that CredTeller uses, with the same names and the same rights. The real one takes calls out of this
--- table and makes them. Here they stay in it, for a test to read.
+-- The part of pg_net that CredTeller uses, with the same names, the same owner (supabase_admin) and at least the rights that
+-- the real one gives. The real one takes calls out of this table and makes them. Here they stay in it, for a test to read.
 create schema net;
 create table net.http_request_queue (
   id bigserial,
