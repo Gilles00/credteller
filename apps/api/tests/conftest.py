@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
+from email.message import Message
+from typing import Any
 
 import psycopg
 import pytest
 from django.conf import settings
+from django.test import override_settings
 from psycopg import sql
+
+from credteller.core import problems
+from credteller.settings.env import Sentry
 
 ADMIN_URL = os.environ.get("TEST_ADMIN_DATABASE_URL", "")
 
@@ -54,3 +62,49 @@ def database(_api_password: str, django_db_blocker: pytest.FixtureRequest) -> It
 def admin_db() -> Iterator[psycopg.Connection[tuple[object, ...]]]:
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
         yield admin
+
+
+class FakeSentry:
+    """Stands in for the connection to Sentry."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict[str, Any]] = []
+        self.status = 200
+        self.headers = Message()
+        self.fails: Exception | None = None
+        self.takes = 0.0
+        self.when_asked: Callable[[], None] = lambda: None
+
+    def __call__(self, host: str, *, timeout: float) -> FakeSentry:
+        assert timeout <= 2
+        self.host = host
+        return self
+
+    def request(self, method: str, url: str, *, body: bytes, headers: dict[str, str]) -> None:
+        self.when_asked()
+        time.sleep(self.takes)
+        if self.fails:
+            raise self.fails
+        self.requests.append({"to": f"{method} {self.host}{url}", "body": body, "headers": headers})
+
+    def getresponse(self) -> FakeSentry:
+        return self
+
+    def close(self) -> None:
+        pass
+
+    def message(self) -> dict[str, Any]:
+        head, item, message = self.requests[-1]["body"].split(b"\n")
+        assert json.loads(item) == {"type": "event"}
+        found: dict[str, Any] = json.loads(message)
+        assert json.loads(head) == {"event_id": found["event_id"]}
+        return found
+
+
+@pytest.fixture
+def fake_sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeSentry]:
+    fake = FakeSentry()
+    monkeypatch.setattr(problems, "HTTPSConnection", fake)
+    monkeypatch.setattr(problems, "_memory", problems._Memory())
+    with override_settings(SENTRY=Sentry(key="a" * 32, host="o1.ingest.us.sentry.io", project="7")):
+        yield fake

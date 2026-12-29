@@ -21,6 +21,7 @@ from django.test import Client
 from credteller.core import jobs
 from credteller.core.db import execute
 from credteller.core.limits import Limit
+from tests.conftest import FakeSentry
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("database", "_empty")]
 
@@ -157,8 +158,6 @@ def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
     admin_db: Admin, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     tries = []
-    told: list[tuple[str, dict[str, str]]] = []
-    monkeypatch.setattr(jobs, "tell", lambda _exc, event, **more: told.append((event, more)))
 
     def half(piece: jobs.Piece) -> None:
         tries.append(piece.data)
@@ -173,7 +172,6 @@ def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
     assert one(admin_db, "select error from private.job_run") == "ValueError"
     log = capsys.readouterr().out
     assert "job_failed" in log
-    assert told == [("job_failed", {"job": "clean_up", "level": "warning"})]
     assert "Nakato" not in log
     assert call() == (200, {"done": 0, "failed": 0}), "not before a minute has gone by"
     admin_db.execute("update pgmq.q_nightly set vt = clock_timestamp()")
@@ -181,6 +179,24 @@ def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
     assert one(admin_db, "select count(*)::int from private.job_call") == 4
     assert tries == [{"n": 1}, {"n": 1}]
     assert one(admin_db, WAITING) == 0
+
+
+def test_work_that_fails_is_told_without_anything_private(
+    admin_db: Admin, monkeypatch: pytest.MonkeyPatch, fake_sentry: FakeSentry
+) -> None:
+    def broken(_piece: jobs.Piece) -> None:
+        execute("select %s::int", ("Nakato CM93022103XYZK",))  # Postgres quotes it in its error.
+
+    monkeypatch.setitem(jobs.HANDLERS, "clean_up", broken)
+    put(admin_db)
+    assert call() == (200, {"done": 0, "failed": 1})
+    [request] = fake_sentry.requests
+    assert "Nakato" not in str(request)
+    assert "CM93022103XYZK" not in str(request)
+    message = fake_sentry.message()
+    assert (message["level"], message["transaction"]) == ("warning", "clean_up")
+    assert (message["tags"]["event"], message["tags"]["job"]) == ("job_failed", "clean_up")
+    assert [value["type"] for value in message["exception"]["values"]] == ["InvalidTextRepresentation", "DataError"]
 
 
 def test_one_piece_that_fails_does_not_stop_the_others(admin_db: Admin, monkeypatch: pytest.MonkeyPatch) -> None:

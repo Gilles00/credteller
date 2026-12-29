@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -54,7 +54,7 @@ class Env:
 class Sentry:
     """A project at Sentry. The key can only send errors, never read them."""
 
-    key: str
+    key: str = field(repr=False)
     host: str
     project: str
 

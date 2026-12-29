@@ -14,6 +14,9 @@ from django.http.response import HttpResponseBase
 
 from credteller.core.errors import ApiError, problem_response
 
+# A longer number is too large whatever it says, and Python refuses to read one of thousands of digits.
+MOST_DIGITS = 12
+
 log = structlog.get_logger("credteller.request")
 
 Handler = Callable[[HttpRequest], HttpResponseBase]
@@ -77,6 +80,6 @@ class RequestGuardMiddleware:
         length = request.META.get("CONTENT_LENGTH") or "0"
         if not (length.isascii() and length.isdigit()):
             return problem_response(ApiError("BAD_REQUEST"))
-        if int(length) > settings.API_MAX_BODY_BYTES:
+        if len(length) > MOST_DIGITS or int(length) > settings.API_MAX_BODY_BYTES:
             return problem_response(ApiError("TOO_LARGE"))
         return self.get_response(request)

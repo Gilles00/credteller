@@ -11,6 +11,7 @@ from typing import Any
 
 import structlog
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
 from django.db import DatabaseError
 from django.http import Http404, HttpResponse, UnreadablePostError
 from psycopg_pool import PoolTimeout
@@ -84,6 +85,8 @@ def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
             return ApiError("NOT_FOUND")
         case exceptions.MethodNotAllowed():
             return ApiError("METHOD_NOT_ALLOWED")
+        case RequestDataTooBig():
+            return ApiError("TOO_LARGE")
         case exceptions.Throttled():
             return ApiError("TOO_MANY_REQUESTS")
         case (
@@ -91,6 +94,7 @@ def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
             | exceptions.UnsupportedMediaType()
             | exceptions.NotAcceptable()
             | UnreadablePostError()
+            | SuspiciousOperation()  # Django's word for a request that nobody sends by accident.
         ):
             return ApiError("BAD_REQUEST")
         case DatabaseError() | PoolTimeout():

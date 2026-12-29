@@ -8,35 +8,60 @@ from a thread that Vercel stops.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import sys
 import threading
 import time
 import traceback
 import uuid
 from datetime import UTC, datetime
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPSConnection
 from pathlib import Path
 from typing import Any
 
 import structlog
 from django.conf import settings
+from django.db import DatabaseError, InterfaceError, OperationalError
+from django.db import connection as db
+from psycopg_pool import PoolTimeout
 
+from credteller.core.db import Caller, execute, request_transaction
 from credteller.settings.env import Sentry
 
 log = structlog.get_logger("credteller.problems")
 
-TIMEOUT_SECONDS = 2
-# The free plan has 5,000 a month. The same problem is told once in this time by each running copy of the API.
-SAME_AGAIN_SECONDS = 300
+DEADLINE_SECONDS = 2
 WAIT_SECONDS = 60
+LONGEST_WAIT_SECONDS = 3600
+# The free plan has 5,000 a month. All copies of the API together tell the same problem twice an hour, and 150 in a day.
+# Each copy also counts by itself, for when the database is what is broken.
+SAME_AGAIN_SECONDS = 3600
+SAME_MOST = 2
+DAY_SECONDS = 86_400
+MOST_A_DAY = 150
+MOST_A_DAY_EACH = 20
 MOST_REMEMBERED = 200
 MOST_CAUSES = 5
 MOST_FRAMES = 50  # Sentry takes no more.
 
 _lock = threading.Lock()
-_told: dict[tuple[str, ...], float] = {}
-_quiet_until = 0.0
+_COUNT = "select private.count_request(%s, 'address', %s, %s, %s)"
+
+
+class _Memory:
+    """What this running copy of the API told, and until when it is quiet."""
+
+    def __init__(self) -> None:
+        self.told: dict[str, float] = {}
+        self.quiet_until = 0.0
+        self.no_count_until = 0.0
+        self.day_ends = 0.0
+        self.today = 0
+
+
+_memory = _Memory()
 
 
 def _file(path: str) -> tuple[str, bool]:
@@ -88,44 +113,90 @@ def _message(exc: BaseException, event: str, *, route: str | None, job: str | No
     }
 
 
-def _is_new(message: dict[str, Any]) -> bool:
-    """False when this copy of the API told the same a short time ago, or has to be quiet."""
+def _same(message: dict[str, Any]) -> str:
+    """One code for each problem: what happened, and the way through our own code that led to it."""
     last = message["exception"]["values"][-1]
-    place = (last.get("stacktrace") or {"frames": [{}]})["frames"][-1]
-    same = (last["type"], str(place.get("filename")), str(place.get("lineno")), message["transaction"])
+    frames = last.get("stacktrace", {}).get("frames", [])
+    way = [(frame["filename"], frame["lineno"]) for frame in frames if frame["in_app"]]
+    parts = (message["tags"]["event"], last["type"], message["transaction"], way)
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def _is_new(same: str) -> bool:
+    """False when this copy told the same a short time ago, told a lot today, or has to be quiet."""
     now = time.monotonic()
     with _lock:
-        if now < _quiet_until or now < _told.get(same, 0.0):
+        if now >= _memory.day_ends:
+            _memory.day_ends, _memory.today = now + DAY_SECONDS, 0
+        if now < _memory.quiet_until or now < _memory.told.get(same, 0.0) or _memory.today >= MOST_A_DAY_EACH:
             return False
-        if len(_told) >= MOST_REMEMBERED:
-            _told.clear()
-        _told[same] = now + SAME_AGAIN_SECONDS
+        if len(_memory.told) >= MOST_REMEMBERED:
+            _memory.told.clear()
+        _memory.told[same] = now + SAME_AGAIN_SECONDS
+        _memory.today += 1
     return True
 
 
-def _be_quiet(seconds: int) -> None:
-    global _quiet_until  # noqa: PLW0603 - one for each running copy, as is what it told
+def _others_told_enough(same: str) -> bool:
+    """Counts for all copies together, in the database. One that is away makes only the first problem wait for it."""
+    if time.monotonic() < _memory.no_count_until:
+        return False
+    try:
+        with request_transaction(Caller()):
+            if execute(_COUNT, ("problem", SAME_MOST, SAME_AGAIN_SECONDS, same)) != [(0,)]:
+                return True
+            return execute(_COUNT, ("problems", MOST_A_DAY, DAY_SECONDS, "all")) != [(0,)]
+    except DatabaseError, PoolTimeout:
+        _memory.no_count_until = time.monotonic() + WAIT_SECONDS
+        return False
+
+
+def _not_sent(same: str, wait: int) -> None:
+    """Quiet for a while, and then the same problem may try again."""
     with _lock:
-        _quiet_until = time.monotonic() + seconds
+        _memory.quiet_until = time.monotonic() + min(wait, LONGEST_WAIT_SECONDS)
+        _memory.told.pop(same, None)
 
 
-def _send(message: dict[str, Any], to: Sentry) -> None:
+def _post(message: dict[str, Any], to: Sentry) -> tuple[int, str]:
     parts = ({"event_id": message["event_id"]}, {"type": "event"}, message)
     body = "\n".join(json.dumps(part) for part in parts).encode()
     headers = {
         "Content-Type": "application/x-sentry-envelope",
         "X-Sentry-Auth": f"Sentry sentry_version=7, sentry_client=credteller/1.0, sentry_key={to.key}",
     }
-    connection = HTTPSConnection(to.host, timeout=TIMEOUT_SECONDS)
+    connection = HTTPSConnection(to.host, timeout=DEADLINE_SECONDS)
     try:
         connection.request("POST", f"/api/{to.project}/envelope/", body=body, headers=headers)
         answer = connection.getresponse()
-        if answer.status != 200:  # noqa: PLR2004 - what Sentry says when it has it
-            wait = answer.headers.get("Retry-After", "")
-            _be_quiet(int(wait) if wait.isascii() and wait.isdigit() else WAIT_SECONDS)
-            log.warning("problem_not_sent", status=answer.status)
+        return answer.status, answer.headers.get("Retry-After", "")
     finally:
         connection.close()
+
+
+def _send(message: dict[str, Any], to: Sentry, same: str) -> None:
+    """Waits for Sentry until the deadline and no longer. A socket's own limit counts again for each step."""
+    results: list[tuple[int, str] | Exception] = []
+
+    def post() -> None:
+        try:
+            results.append(_post(message, to))
+        except Exception as problem:  # noqa: BLE001 - told below, by the thread that waits
+            results.append(problem)
+
+    thread = threading.Thread(target=post, daemon=True)
+    thread.start()
+    thread.join(DEADLINE_SECONDS)
+    match results[0] if results else TimeoutError():
+        case (200, _):
+            return
+        case (status, wait):
+            seconds = int(wait) if re.fullmatch(r"[0-9]{1,9}", wait) else WAIT_SECONDS
+            _not_sent(same, seconds)
+            log.warning("problem_not_sent", status=status)
+        case problem:
+            _not_sent(same, WAIT_SECONDS)
+            log.warning("problem_not_sent", error=type(problem).__name__)
 
 
 def tell(
@@ -133,17 +204,23 @@ def tell(
 ) -> None:
     """Never raises, and never takes long: an answer to a lender matters more than a message to us.
 
-    Call it after the transaction, so that no row stays locked while Sentry answers.
+    Call it after the transaction: then no row stays locked, and no connection to the database is held, while Sentry
+    answers.
     """
     if settings.SENTRY is None:
         return
     try:
         message = _message(exc, event, route=route, job=job, level=level)
-        if _is_new(message):
-            _send(message, settings.SENTRY)
-    except (OSError, HTTPException) as problem:
-        _be_quiet(WAIT_SECONDS)
-        log.warning("problem_not_sent", error=type(problem).__name__)
+        same = _same(message)
+        if not _is_new(same):
+            return
+        # A database that is away can't count, and trying would make someone wait even longer.
+        away = isinstance(exc, OperationalError | InterfaceError | PoolTimeout)
+        if not away and _others_told_enough(same):
+            return
+        if not db.in_atomic_block:
+            db.close()  # Back to the pool.
+        _send(message, settings.SENTRY, same)
     except Exception as problem:  # noqa: BLE001 - a mistake in here must not become the lender's
         log.error("problem_not_sent", error=type(problem).__name__)
 

@@ -2,24 +2,28 @@
 
 from __future__ import annotations
 
-import json
+import io
+import logging
+import time
 from collections.abc import Iterator
-from email.message import Message
 from typing import Any
 
+import psycopg
 import pytest
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, OperationalError, connections
 from django.test import Client, override_settings
 from django.urls import path
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.core import problems
+from credteller.core.db import execute
 from credteller.core.errors import ApiError
 from credteller.core.limits import HEALTH
+from credteller.core.logging import KindOnly
 from credteller.core.views import Access, ApiView
-from credteller.settings.env import Sentry
+from tests.conftest import FakeSentry
 
 NIN = "CM93022103XYZK"
 PHONE = "0772123456"
@@ -50,49 +54,18 @@ class Broken(ApiView):
 urlpatterns = [path("v1/broken/<str:person>", Broken.as_view())]
 
 
-class FakeSentry:
-    """Stands in for the connection to Sentry."""
-
-    def __init__(self) -> None:
-        self.requests: list[dict[str, Any]] = []
-        self.status = 200
-        self.headers = Message()
-        self.fails: Exception | None = None
-
-    def __call__(self, host: str, *, timeout: float) -> FakeSentry:
-        assert timeout <= 2
-        self.host = host
-        return self
-
-    def request(self, method: str, url: str, *, body: bytes, headers: dict[str, str]) -> None:
-        if self.fails:
-            raise self.fails
-        self.requests.append({"to": f"{method} {self.host}{url}", "body": body, "headers": headers})
-
-    def getresponse(self) -> FakeSentry:
-        return self
-
-    def close(self) -> None:
-        pass
-
-    def message(self) -> dict[str, Any]:
-        head, item, message = self.requests[-1]["body"].split(b"\n")
-        assert json.loads(item) == {"type": "event"}
-        found: dict[str, Any] = json.loads(message)
-        assert json.loads(head) == {"event_id": found["event_id"]}
-        return found
+@pytest.fixture(autouse=True)
+def _broken(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(Broken, "_count_visitor", lambda *_: None)
+    with override_settings(ROOT_URLCONF=__name__):
+        yield
 
 
 @pytest.fixture
-def sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeSentry]:
-    fake = FakeSentry()
-    monkeypatch.setattr(problems, "HTTPSConnection", fake)
-    monkeypatch.setattr(problems, "_told", {})
-    monkeypatch.setattr(problems, "_quiet_until", 0.0)
-    monkeypatch.setattr(Broken, "_count_visitor", lambda *_: None)
-    to = Sentry(key="a" * 32, host="o1.ingest.us.sentry.io", project="7")
-    with override_settings(SENTRY=to, ROOT_URLCONF=__name__):
-        yield fake
+def sentry(fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> FakeSentry:
+    """Without a database. The tests that count together with other copies use fake_sentry itself."""
+    monkeypatch.setattr(problems, "_others_told_enough", lambda _: False)
+    return fake_sentry
 
 
 def go_wrong(kind: str = "mistake") -> Any:
@@ -147,36 +120,156 @@ def test_an_answer_that_we_give_on_purpose_is_no_problem(sentry: FakeSentry) -> 
     assert sentry.requests == []
 
 
-def test_an_error_outside_a_view_is_told_too(sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_error_outside_a_view_is_told_too(
+    sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     def broken(*_: object) -> None:
         raise RuntimeError(NIN)
 
+    [ours] = [handler for handler in logging.getLogger().handlers if isinstance(handler.formatter, KindOnly)]
+    written = io.StringIO()
+    monkeypatch.setattr(ours, "stream", written)
     monkeypatch.setattr("credteller.core.headers.problem_response", broken)
     client = Client(raise_request_exception=False)
     assert client.get("/v1/health", headers={"host": "evil.example"}).status_code == 500
     assert NIN not in str(sentry.requests)
     assert sentry.message()["tags"]["event"] == "unhandled_error"
+    assert written.getvalue() == "ERROR django.request RuntimeError\n", "a library's own words stay out of the log"
+    assert NIN not in capsys.readouterr().out
 
 
-def test_the_same_problem_is_told_once_in_a_while(sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_same_problem_is_told_once_in_a_while(sentry: FakeSentry) -> None:
     go_wrong()
     go_wrong()
     assert len(sentry.requests) == 1
     go_wrong("database")
     assert len(sentry.requests) == 2, "another problem doesn't wait for the first"
-    monkeypatch.setattr(problems, "SAME_AGAIN_SECONDS", 0)
-    problems._told.clear()
-    go_wrong()
-    go_wrong()
-    assert len(sentry.requests) == 4
 
 
-def test_when_sentry_says_wait_we_are_quiet(sentry: FakeSentry) -> None:
+def test_work_that_is_given_up_is_told_after_the_same_work_failed(sentry: FakeSentry) -> None:
+    for event in ("job_failed", "job_failed", "job_given_up"):
+        problems.tell(ValueError(), event, job="clean_up")
+    assert len(sentry.requests) == 2
+    assert sentry.message()["tags"]["event"] == "job_given_up"
+
+
+def test_two_queries_that_fail_are_two_problems(sentry: FakeSentry) -> None:
+    """Both end at the same line, the one that runs every query."""
+
+    def run() -> None:
+        raise DatabaseError
+
+    def loans() -> None:
+        run()
+
+    def borrowers() -> None:
+        run()
+
+    for query in (loans, borrowers):
+        with pytest.raises(DatabaseError) as error:
+            query()
+        problems.tell(error.value, "database_error")
+    assert len(sentry.requests) == 2
+
+
+def test_one_copy_tells_no_more_than_its_share_of_a_day(sentry: FakeSentry) -> None:
+    for number in range(problems.MOST_A_DAY_EACH + 5):
+        problems.tell(ValueError(), "unhandled_error", route=str(number))
+    assert len(sentry.requests) == problems.MOST_A_DAY_EACH
+
+
+@pytest.mark.parametrize(
+    ("asked", "least", "most"), [("2700", 2600, 2700), ("999999999", 3500, 3600), ("9" * 400, 50, 60), ("", 50, 60)]
+)
+def test_when_sentry_says_wait_we_are_quiet(sentry: FakeSentry, asked: str, least: int, most: int) -> None:
     sentry.status = 429
-    sentry.headers["Retry-After"] = "2700"
+    sentry.headers["Retry-After"] = asked
     assert go_wrong().status_code == 500
     assert go_wrong("database").status_code == 503
     assert len(sentry.requests) == 1
+    assert least < problems._memory.quiet_until - time.monotonic() <= most
+
+
+def test_what_did_not_arrive_may_be_told_again(sentry: FakeSentry) -> None:
+    sentry.fails = TimeoutError()
+    go_wrong()
+    sentry.fails = None
+    problems._memory.quiet_until = 0.0
+    go_wrong()
+    assert len(sentry.requests) == 1
+
+
+def test_nobody_waits_for_a_slow_sentry(sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(problems, "DEADLINE_SECONDS", 0.2)
+    sentry.takes = 3
+    started = time.monotonic()
+    assert go_wrong().status_code == 500
+    assert time.monotonic() - started < 1.5
+
+
+@pytest.mark.parametrize(
+    ("asked", "headers", "status"),
+    [
+        (("GET", "/v1/health?" + "a&" * 1001), {}, 400),
+        (("POST", "/internal/jobs/nightly?" + "a&" * 1001), {}, 400),
+        (("GET", "/v1/health"), {"content-length": "9" * 5000}, 413),
+    ],
+)
+def test_a_stranger_cannot_make_us_tell_something(
+    sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch, asked: tuple[str, str], headers: dict[str, str], status: int
+) -> None:
+    monkeypatch.setattr(ApiView, "_count_visitor", lambda *_: None)
+    with override_settings(ROOT_URLCONF="credteller.urls"):
+        assert Client().generic(*asked, headers=headers).status_code == status
+    assert sentry.requests == []
+
+
+@pytest.mark.database
+@pytest.mark.usefixtures("database")
+def test_all_copies_together_stay_below_the_plan(
+    fake_sentry: FakeSentry, admin_db: psycopg.Connection[tuple[object, ...]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin_db.execute("truncate private.rate_limit")
+
+    def another_copy() -> None:
+        monkeypatch.setattr(problems, "_memory", problems._Memory())
+
+    for _ in range(4):
+        another_copy()
+        go_wrong()
+    assert len(fake_sentry.requests) == problems.SAME_MOST
+    monkeypatch.setattr(problems, "MOST_A_DAY", 5)
+    for number in range(9):
+        another_copy()
+        problems.tell(ValueError(), "unhandled_error", route=str(number))
+    assert len(fake_sentry.requests) == 5
+    admin_db.execute("truncate private.rate_limit")
+
+
+def test_a_database_that_is_away_is_asked_once(fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = []
+
+    def away(*_: object) -> None:
+        asked.append(1)
+        raise OperationalError
+
+    monkeypatch.setattr(problems, "request_transaction", away)
+    for route in ("one", "two"):
+        problems.tell(ValueError(), "unhandled_error", route=route)
+    problems.tell(OperationalError(), "database_error")
+    assert (len(asked), len(fake_sentry.requests)) == (1, 3)
+
+
+@pytest.mark.database
+@pytest.mark.usefixtures("database")
+def test_no_connection_to_the_database_is_held_while_sentry_answers(fake_sentry: FakeSentry) -> None:
+    held: list[bool] = []
+    fake_sentry.when_asked = lambda: held.append(main.connection is not None)
+    main = connections["default"]
+    execute("select 1")
+    assert main.connection is not None
+    problems.tell(ValueError(), "unhandled_error", route="held")
+    assert held == [False]
 
 
 @pytest.mark.parametrize("fails", [TimeoutError("slow"), ConnectionRefusedError(), RuntimeError("our own mistake")])
