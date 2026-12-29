@@ -36,6 +36,7 @@ Every one is the newest stable release that is 7 days old.
 | pytest · Ruff · mypy · Bandit · pip-audit | 9.2.0 · 0.17.7 · 2.4.1 · 1.9.4 · 2.10.1 |
 | Node.js · pnpm · Turborepo | 26 (long support) · 12.29.0 · 2.11.16 |
 | TypeScript · Next.js · React · Tailwind CSS | 7.0.2 · 16.5.2 · 19.3.1 · 4.3.5 |
+| Icons (lucide-react) | 1.94.0 — ISC licence, the Lucide set Figma uses |
 | Vitest · Playwright · ESLint · Prettier | 5.1.2 · 1.66.0 · 10.17.0 · 3.10.3 |
 | Postgres · Supabase CLI · Vercel CLI | 17 · 3.6.0 · 69.2.0 |
 
@@ -52,4 +53,3 @@ The lockfiles are the truth; this table is a photograph. One exception: `typescr
 | PDFs | `reportlab` | M4 |
 | Data in the apps, with and without internet | `@tanstack/react-query`, `idb`, `serwist` | M1, M8 |
 | Reading and writing Excel | `python-calamine`, `openpyxl` | M4, M13 |
-| Icons, as in Figma | `lucide-react` | M0.5 |
