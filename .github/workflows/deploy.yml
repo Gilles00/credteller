@@ -111,12 +111,14 @@ jobs:
       # Staging and production are separate Vercel projects, and each uses its project's main address (--prod). Vercel
       # builds it, because only Vercel can read this environment's sensitive values. The build stops when one is
       # missing or weak (credteller/settings/prod.py), and then the version that is running stays. A version that is built but
-      # doesn't work is replaced by the one before (scripts/live.mjs), and the apps after it are not deployed.
+      # doesn't work is replaced by the one before, when that one works (scripts/live.mjs), and the run stops.
       - name: Build and deploy on Vercel
         run: |
           [ -n "$VERCEL_PROJECT_ID" ] || { echo "::error::The Vercel project's id is missing"; exit 1; }
           before="$(node scripts/live.mjs now)"
-          made="$(.github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod --env APP_VERSION="$GITHUB_SHA")"
+          # Vercel can put a version live and still end with an error, when the connection is lost. So `check` looks either way.
+          made="$(.github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod --env APP_VERSION="$GITHUB_SHA")" ||
+            echo "::warning::Vercel ended with an error"
           node scripts/live.mjs check "$made" "$before"
 
   check:
