@@ -24,9 +24,18 @@ test('the app passes a request on with a signed address, also when the visitor w
   try {
     const answer = await request.post('/api/v1/things?page=2', {
       data: { amount: 5000 },
-      headers: { 'X-CredTeller-Visitor': 'forged', 'X-Forwarded-For': '203.0.113.9', 'Idempotency-Key': 'k' },
+      headers: {
+        'X-CredTeller-Visitor': 'forged',
+        x_credteller_visitor: 'forged',
+        x_forwarded_for: '192.0.2.1',
+        'X-Forwarded-For': '203.0.113.9',
+        'Idempotency-Key': 'k',
+      },
     });
     expect(answer.headers()['content-security-policy']).toBe("default-src 'none'");
+    expect(JSON.stringify(answer.headers())).not.toContain('credteller');
+    expect((await request.get('/_next/image?url=%2Fapi%2Fv1%2Fpicture&w=64&q=75')).status()).toBe(400);
+    expect(received).toHaveLength(1);
     // A strange way to write the same address must not carry the visitor's own header to the API either.
     for (const path of ['/api//v1/things', '/api/v%31/things', '/API/v1/things', '/api/v1/../v1/things']) {
       await request.get(path, { headers: { 'X-CredTeller-Visitor': 'forged' } });
@@ -37,5 +46,6 @@ test('the app passes a request on with a signed address, also when the visitor w
   expect(received[0]).toMatchObject({ url: '/v1/things?page=2', body: '{"amount":5000}' });
   expect(received[0]?.headers['idempotency-key']).toBe('k');
   expect(received[0]?.headers['x-credteller-visitor']).toMatch(/^\d{10};203\.0\.113\.9;[0-9a-f]{64}$/);
+  for (const { headers } of received) expect(Object.keys(headers).join()).not.toContain('_');
   for (const { headers } of received) expect(headers['x-credteller-visitor']).not.toBe('forged');
 });

@@ -25,6 +25,12 @@ describe('the visitor’s address', () => {
     expect(both.get(HEADER)).toContain(';203.0.113.9;');
   });
 
+  it('can not be covered by a name with an underscore', () => {
+    const names = ['x_credteller_visitor', 'X-CredTeller_Visitor', 'x_forwarded_for'];
+    const headers = new Headers([...names.map((name): [string, string] => [name, 'forged']), ['Accept', '*/*']]);
+    expect([...withVisitor(headers, environment, now).keys()]).toEqual(['accept']);
+  });
+
   it('is left out when it is not one address', () => {
     for (const value of ['', 'nothing', '203.0.113.9, 192.0.2.1', '203.0.113.9;192.0.2.1']) {
       expect(withVisitor(new Headers({ 'X-Forwarded-For': value }), environment, now).has(HEADER)).toBe(false);

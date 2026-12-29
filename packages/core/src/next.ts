@@ -21,6 +21,8 @@ export function apiRewrites(environment: Readonly<Record<string, string | undefi
 export const sharedConfig = {
   transpilePackages: ['@credteller/core', '@credteller/ui'],
   poweredByHeader: false,
+  // Next fetches the pictures that it makes smaller by itself. Only the app's own files, never an address of the API.
+  images: { localPatterns: [{ pathname: '/_next/static/**' }] },
   reactStrictMode: true,
   // AGENTS.md is ours: without these two lines `next dev` writes its own rules into it.
   agentRules: false,

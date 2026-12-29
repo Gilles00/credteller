@@ -65,7 +65,7 @@ class ApiView(APIView):
     def caller(self, _request: Request) -> Caller:
         if self.access is Access.PUBLIC:
             return Caller()
-        raise ApiError("NOT_SIGNED_IN")  # M1 reads the session here.
+        raise ApiError("NOT_SIGNED_IN")  # M1 reads the session here, and checks role, plan and branch before once().
 
     def _count_visitor(self, request: HttpRequest) -> None:
         try:
@@ -94,6 +94,9 @@ class ApiView(APIView):
             handler = getattr(self, method, None) if method in self.http_method_names else None
             if handler is None:
                 raise MethodNotAllowed(drf_request.method or "")
+            # All of the body, before the first query: from then on this request holds one of the few connections to the
+            # database, and a phone that sends slowly must not keep it from others.
+            _ = request.body
             self._count_visitor(request)
             self.initial(drf_request, *args, **kwargs)
             response = self._answer(drf_request, handler)

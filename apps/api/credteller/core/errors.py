@@ -12,7 +12,7 @@ from typing import Any
 import structlog
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import DatabaseError
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, UnreadablePostError
 from psycopg_pool import PoolTimeout
 from rest_framework import exceptions
 from rest_framework.response import Response
@@ -84,7 +84,12 @@ def _as_api_error(exc: Exception) -> ApiError:
             return ApiError("METHOD_NOT_ALLOWED")
         case exceptions.Throttled():
             return ApiError("TOO_MANY_REQUESTS")
-        case exceptions.ParseError() | exceptions.UnsupportedMediaType() | exceptions.NotAcceptable():
+        case (
+            exceptions.ParseError()
+            | exceptions.UnsupportedMediaType()
+            | exceptions.NotAcceptable()
+            | UnreadablePostError()
+        ):
             return ApiError("BAD_REQUEST")
         case DatabaseError() | PoolTimeout():
             # The class only: a database message can quote a person's data.

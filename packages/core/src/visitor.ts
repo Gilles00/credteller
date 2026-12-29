@@ -24,6 +24,8 @@ export function checkVisitorKey(environment: Environment): void {
 export function withVisitor(headers: Headers, environment: Environment, now = Date.now()): Headers {
   const result = new Headers(headers);
   result.delete(HEADER);
+  // Python's web servers read `x_a` and `x-a` as one name, so a name like that could pass for one of ours.
+  for (const name of [...result.keys()]) if (name.includes('_')) result.delete(name);
   const key = environment[NAME]?.trim() ?? '';
   const address = headers.get('x-forwarded-for')?.trim() ?? '';
   if (key === '' || isIP(address) === 0) return result;

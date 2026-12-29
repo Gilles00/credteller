@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from collections import Counter
 from collections.abc import Iterator
@@ -116,6 +117,38 @@ def test_fifty_requests_with_one_key_at_the_same_moment_change_one_row(admin_db:
     assert rows(admin_db) == 1
     assert Counter(json.dumps(answer) for answer in answers) == {json.dumps(answers[0]): 50}
     assert answers[0][0] == 201
+
+
+class Phone(io.BytesIO):
+    """A body as it comes in from a phone. Says whether the request already held a connection to the database."""
+
+    def __init__(self, body: bytes, *, breaks_off: bool = False) -> None:
+        super().__init__(body)
+        self.breaks_off = breaks_off
+        self.held: list[bool] = []
+
+    def read(self, *args: Any) -> bytes:
+        self.held.append(connection.connection is not None)
+        if self.breaks_off:
+            raise OSError("the phone is gone")
+        return super().read(*args)
+
+
+@pytest.mark.parametrize(("breaks_off", "status"), [(False, 201), (True, 400)])
+def test_a_slow_body_never_holds_a_connection(breaks_off: bool, status: int, admin_db: Admin) -> None:
+    body = b'{"amount": 5000}'
+    phone = Phone(body, breaks_off=breaks_off)
+    request = RequestFactory().post(
+        "/pay",
+        body,
+        content_type="application/json",
+        headers={"Idempotency-Key": str(uuid4())},
+        **{"wsgi.input": phone},  # type: ignore[arg-type]
+    )
+    assert PayView.as_view()(request).status_code == status
+    assert phone.held
+    assert not any(phone.held)
+    assert rows(admin_db) == (status == 201)
 
 
 def test_two_keys_are_two_repayments(admin_db: Admin) -> None:

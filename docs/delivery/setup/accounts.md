@@ -144,7 +144,8 @@ Protection** as it is (previews are behind Vercel's sign-in, the project's own a
 production's secrets. Use the addresses that Vercel really gave you.
 
 **The firewall:** in each of the three **web** projects, **Firewall → Configure → New Rule**: *if* the path starts with `/`, *then* rate limit,
-fixed window, 60 seconds, 600 requests, counted by IP address, and answer with 429. The free plan allows
+fixed window, 60 seconds, 3000 requests, counted by IP address, and answer with 429. It counts every page and picture, and a phone company puts
+many people behind one address, so it stays far above the limits of the API. The free plan allows
 [one such rule in each project](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting), and that is enough. **Not in the API's
 project:** all visitors reach it through the apps, from Vercel's own addresses, so a rule there would stop everyone at once. The API counts by
 itself. To change the key of the visitor's address: put the new one next to the old one in the API, then in the apps, then take the old one out.
