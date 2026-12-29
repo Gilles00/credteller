@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { tellFromServer } from './problems-server.ts';
-import { problemFrom, tellFromBrowser } from './problems.ts';
+import { type AppName, problemFrom, tellFromBrowser } from './problems.ts';
 
 const PRIVATE = ['Nakato', 'CM93022103XYZK', '0772123456'];
 
@@ -20,6 +20,7 @@ const CHROME = `TypeError: WORDS
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('what is taken from an error', () => {
@@ -47,6 +48,14 @@ describe('what is taken from an error', () => {
     expect(problemFrom(server, 'web', 'server').places).toEqual([
       { file: '.next/server/chunks/ssr/a_@edge_1.js', line: 2, column: 7 },
     ]);
+  });
+
+  it('keeps every place in Safari, also when a word of the error is in one', () => {
+    const stack =
+      'a@https://app.example.test/_next/static/chunks/a.js:1:2\nb@https://app.example.test/_next/static/chunks/b.js:1:3';
+    for (const words of ['chunks', 'static', 'a']) {
+      expect(problemFrom(broken(stack, words), 'web', 'browser').places).toHaveLength(2);
+    }
   });
 
   it('is never something that the error says, also when it looks like a place', () => {
@@ -106,6 +115,7 @@ describe('the browser', () => {
     const { page, sent } = open();
     page.dispatchEvent(error(broken('TypeError: WORDS\n    at chrome-extension://abc/content.js:1:1')));
     page.dispatchEvent(error(null));
+    page.dispatchEvent(error(Object.assign(broken(CHROME), { digest: '4129652200' })));
     expect(sent).not.toHaveBeenCalled();
   });
 });
@@ -127,6 +137,29 @@ describe('the server', () => {
     expect([...given.keys()]).toEqual(['content-type', 'x-credteller-visitor']);
     expect(given.get('x-credteller-visitor')).toMatch(/^\d+;203\.0\.113\.9;[0-9a-f]{64}$/);
     expect(options?.body).toBe(JSON.stringify(problemFrom(broken(CHROME), 'console', 'server')));
+  });
+
+  it.each(['web', 'lender', 'console'])('of %s hands the work to Vercel before anything else', async (app) => {
+    const sent = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+    const handed: Promise<unknown>[] = [];
+    vi.stubGlobal('fetch', sent);
+    vi.stubGlobal(Symbol.for('@next/request-context'), {
+      get: () => ({ waitUntil: (work: Promise<unknown>) => handed.push(work) }),
+    });
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    vi.stubEnv('API_ORIGIN', 'https://api.example.test');
+    const file = new URL(`../../../apps/${app}/instrumentation.ts`, import.meta.url).pathname;
+    const { onRequestError } = (await import(/* @vite-ignore */ file)) as {
+      onRequestError: (error: unknown, request: { headers: Record<string, string> }) => Promise<void>;
+    };
+    const work = onRequestError(broken(CHROME), { headers: {} });
+    expect(handed, 'at once, and not after the first wait').toHaveLength(1);
+    await handed[0];
+    expect(sent.mock.calls[0]?.[1]?.body).toBe(JSON.stringify(problemFrom(broken(CHROME), app as AppName, 'server')));
+    await work;
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
+    await onRequestError(broken(CHROME), { headers: {} });
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   it('never makes it worse', async () => {

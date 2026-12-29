@@ -8,7 +8,7 @@ const DEADLINE_MS = 2000;
 type Environment = Readonly<Record<string, string | undefined>>;
 type RequestHeaders = Readonly<Record<string, string | string[] | undefined>>;
 
-/** For `onRequestError` in an app's `instrumentation.ts`. Never throws. */
+/** Used by request-errors.ts. Never throws. */
 export async function tellFromServer(
   app: AppName,
   error: unknown,

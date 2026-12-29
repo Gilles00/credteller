@@ -18,7 +18,7 @@ const MOST_PLACES = 20;
 const LONGEST_FILE = 200;
 const MOST_FROM_ONE_PAGE = 5;
 
-function text(error: unknown, name: 'name' | 'message' | 'stack'): string {
+function text(error: unknown, name: 'name' | 'message' | 'stack' | 'digest'): string {
   if (typeof error !== 'object' || error === null) return '';
   const value: unknown = Reflect.get(error, name);
   return typeof value === 'string' ? value : '';
@@ -27,10 +27,12 @@ function text(error: unknown, name: 'name' | 'message' | 'stack'): string {
 export function problemFrom(error: unknown, app: AppName, side: Problem['side']): Problem {
   const name = text(error, 'name');
   const places: { file: string; line: number; column: number }[] = [];
-  // Chrome and Node.js begin a stack with the error's words.
+  // Chrome and Node.js begin a stack with the kind of error and its words. Safari and Firefox don't: there the same words
+  // further on belong to a place.
   const words = text(error, 'message');
   const stack = text(error, 'stack');
-  const start = words === '' ? -1 : stack.indexOf(words);
+  const at = words === '' ? -1 : stack.indexOf(words);
+  const start = at > 0 && /[@/\n]/.test(stack.slice(0, at)) ? -1 : at;
   for (const row of (start < 0 ? stack : stack.slice(start + words.length)).split('\n')) {
     const found = PLACE.exec(row.trim().replaceAll('%5B', '[').replaceAll('%5D', ']').replaceAll('%40', '@'));
     if (!found) continue;
@@ -49,6 +51,8 @@ export function tellFromBrowser(app: AppName): void {
   const told = new Set<string>();
   const tell = (error: unknown): void => {
     try {
+      // React's stand-in for an error on the server, which told it already.
+      if (text(error, 'digest') !== '') return;
       const problem = problemFrom(error, app, 'browser');
       const body = JSON.stringify(problem);
       // Without a place of ours it is an extension of the browser, or nothing that we could find.
