@@ -64,7 +64,7 @@ def _broken(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 @pytest.fixture
 def sentry(fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> FakeSentry:
     """Without a database. The tests that count together with other copies use fake_sentry itself."""
-    monkeypatch.setattr(problems, "_others_told_enough", lambda _: False)
+    monkeypatch.setattr(problems, "_others_told_enough", lambda *_: False)
     return fake_sentry
 
 
@@ -173,9 +173,9 @@ def test_two_queries_that_fail_are_two_problems(sentry: FakeSentry) -> None:
 
 
 def test_one_copy_tells_no_more_than_its_share_of_a_day(sentry: FakeSentry) -> None:
-    for number in range(problems.MOST_A_DAY_EACH + 5):
+    for number in range(problems.FROM_API.each + 5):
         problems.tell(ValueError(), "unhandled_error", route=str(number))
-    assert len(sentry.requests) == problems.MOST_A_DAY_EACH
+    assert len(sentry.requests) == problems.FROM_API.each
 
 
 @pytest.mark.parametrize(
@@ -238,7 +238,7 @@ def test_all_copies_together_stay_below_the_plan(
         another_copy()
         go_wrong()
     assert len(fake_sentry.requests) == problems.SAME_MOST
-    monkeypatch.setattr(problems, "MOST_A_DAY", 5)
+    monkeypatch.setattr(problems, "FROM_API", problems.Allowance("problems", together=5, each=20))
     for number in range(9):
         another_copy()
         problems.tell(ValueError(), "unhandled_error", route=str(number))
@@ -267,7 +267,7 @@ def test_what_did_not_arrive_uses_up_nothing(
 ) -> None:
     admin_db.execute("truncate private.rate_limit")
     fake_sentry.fails = TimeoutError()
-    for _ in range(problems.MOST_A_DAY_EACH + 5):
+    for _ in range(problems.FROM_API.each + 5):
         problems._memory.quiet_until = 0.0
         problems.tell(ValueError(), "unhandled_error", route="again")
     fake_sentry.fails = None
@@ -275,7 +275,7 @@ def test_what_did_not_arrive_uses_up_nothing(
     problems.tell(ValueError(), "unhandled_error", route="again")
     problems.tell(ValueError(), "job_given_up", job="clean_up")
     assert len(fake_sentry.requests) == 2
-    assert problems._memory.today == 2
+    assert problems._memory.today == {problems.FROM_API: 2}
     assert not problems._memory.counted
     admin_db.execute("truncate private.rate_limit")
 
@@ -283,10 +283,10 @@ def test_what_did_not_arrive_uses_up_nothing(
 def test_what_other_copies_told_takes_nothing_from_this_ones_share(
     fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(problems, "_others_told_enough", lambda _: True)
-    for number in range(problems.MOST_A_DAY_EACH + 5):
+    monkeypatch.setattr(problems, "_others_told_enough", lambda *_: True)
+    for number in range(problems.FROM_API.each + 5):
         problems.tell(ValueError(), "unhandled_error", route=str(number))
-    monkeypatch.setattr(problems, "_others_told_enough", lambda _: False)
+    monkeypatch.setattr(problems, "_others_told_enough", lambda *_: False)
     problems.tell(ValueError(), "job_given_up", job="clean_up")
     assert len(fake_sentry.requests) == 1
 

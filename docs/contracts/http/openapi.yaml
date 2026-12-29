@@ -31,6 +31,36 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+  /problems:
+    post:
+      operationId: tellProblem
+      tags: [system]
+      summary: An app tells that something broke in it
+      description: >-
+        Only from the apps' own code, never typed by a person. It takes these fields and refuses every other one, so that
+        an error's own words, an address or something that was typed can't come along. The server passes it on to the
+        service for errors, or drops it when the same was told a short time ago; the answer is the same.
+      security: []
+      x-safe-twice: The same problem is passed on at most twice an hour, and nothing is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppProblem' }
+      responses:
+        '204':
+          description: Heard
+        '400':
+          description: Not JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 components:
   parameters:
     # For every address that changes something. Where an answer can't be kept, x-safe-twice says why sending it twice
@@ -63,6 +93,32 @@ components:
         environment: { type: string }
         version: { type: string, description: The Git commit that is running }
         database: { type: string, enum: [ok, unavailable] }
+    AppProblem:
+      type: object
+      additionalProperties: false
+      required: [app, side, kind, places]
+      properties:
+        app: { type: string, enum: [web, lender, console] }
+        side: { type: string, enum: [browser, server] }
+        kind:
+          type: string
+          description: The name of the kind of error, such as TypeError. Never its words
+          pattern: '^[A-Za-z]{1,40}$'
+        places:
+          type: array
+          description: Where in the app's own built files, the place that broke first
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [file, line, column]
+            properties:
+              file:
+                type: string
+                maxLength: 200
+                pattern: '^\.next/(static|server)/[A-Za-z0-9_~./\[\]-]+\.js$'
+              line: { type: integer, minimum: 1, maximum: 10000000 }
+              column: { type: integer, minimum: 1, maximum: 100000000 }
     ErrorCode:
       type: string
       description: Screens choose their words from the code. A client treats a code it doesn't know as INTERNAL.
