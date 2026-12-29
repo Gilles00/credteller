@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  A[Codespace<br/>feature branch] -->|pull request| B[Checks<br/>+ a preview]
+  A[Codespace<br/>feature branch] -->|pull request| B[Checks]
   B -->|ci-ok, merged| C[develop]
   C -->|by itself| D[Staging]
   D -->|release pull request,<br/>Gordon merges| E[main]
@@ -19,7 +19,7 @@ the pipeline, because a table changed by hand stops the next deployment.
 |---|---|---|---|
 | For | Building | Trying the next release, showing it | Real lenders |
 | Branch | Any, with a pull request | `develop` | `main` |
-| Web apps and API | Codespace, and a Vercel preview of the apps for each pull request | Four Vercel projects of its own | Four Vercel projects of its own |
+| Web apps and API | Codespace, and a Vercel preview of the apps when you ask for one | Four Vercel projects of its own | Four Vercel projects of its own |
 | Database | On the Codespace, and `credteller-dev` on Supabase | `credteller-staging`, on Supabase | `credteller-production`, on Supabase |
 | New migrations | `pnpm db:start` by the developer | By the pipeline | By the pipeline |
 | Plans | Free | Free | Paid, from M14 |
@@ -31,7 +31,12 @@ the pipeline, because a table changed by hand stops the next deployment.
 Production is made at launch (M14). Until then a merge to `main` runs the checks, and the deployment says that production "isn't set up
 yet". M10 adds `sandbox` for makers of loan software: the code of production with made-up people.
 
-**A preview of an app talks to staging's API.** So a pull request that changes the API and a screen together is tried in the Codespace, and on
+**For a preview of the apps, push the commit to a branch called `preview/…`:** `git push origin HEAD:preview/m4-3`. Other branches get none, because
+Vercel's free plan gives 100 deployments a day for the whole account, previews and staging together. A merge to `develop` takes four of them, and each
+push to a preview branch up to three. So put documents in the same pull request as their code. When the day's number is used up, a deployment stops with
+"Resource is limited", and the version before stays live: run the failed jobs again when there is room. Delete the branch when you have seen enough.
+
+**A preview talks to staging's API.** So a pull request that changes the API and a screen together is tried in the Codespace, and on
 staging after the merge. The API has no previews of its own: a preview would need a database that is open to every branch.
 
 ## What happens to a pull request
