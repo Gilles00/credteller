@@ -8,7 +8,7 @@ test('the app opens with no errors and can be used by everyone', async ({ page }
   });
   page.on('pageerror', (error) => problems.push(error.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'CredTeller staff' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(problems).toEqual([]);
 });

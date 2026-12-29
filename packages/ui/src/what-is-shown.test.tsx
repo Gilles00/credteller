@@ -174,7 +174,7 @@ describe('DataTable', () => {
 describe('List', () => {
   it('makes a row with an address one link, with an arrow at the end', () => {
     const out = html(<List items={[{ key: 'a', title: 'Top up your SMS', href: '/sms' }]} />);
-    expect(out).toMatch(/<a href="\/sms"[^>]*>.*Top up your SMS.*<svg/);
+    expect(out).toMatch(/<a [^>]*href="\/sms"[^>]*>.*Top up your SMS.*<svg/);
   });
 
   it('shows a tag in place of the arrow, and no link without an address', () => {

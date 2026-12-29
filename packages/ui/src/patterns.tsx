@@ -4,6 +4,7 @@ import { CircleAlert, Lock, type LucideIcon } from 'lucide-react';
 import type { SubmitEventHandler, ReactNode } from 'react';
 
 import { Banner } from './banner.tsx';
+import { Brand } from './brand.tsx';
 import { Button } from './button.tsx';
 import { cn } from './cn.ts';
 import { Dialog } from './dialog.tsx';
@@ -194,14 +195,8 @@ export function CardPage({ title, children, action, back, footer, onSubmit }: Ca
     'flex flex-1 flex-col lg:my-auto lg:w-110 lg:flex-none lg:gap-4 lg:rounded-xl lg:border lg:border-border-default lg:bg-surface-card lg:p-8';
   return (
     <main className="flex min-h-dvh flex-col bg-surface-card text-text-primary lg:items-center lg:bg-surface-page lg:p-8">
-      <div className="hidden items-center gap-2 self-start lg:flex">
-        <span
-          aria-hidden
-          className="ct-label-default flex size-8 items-center justify-center rounded-sm bg-surface-brand text-text-on-brand"
-        >
-          C
-        </span>
-        <span className="ct-heading-h4">CredTeller</span>
+      <div className="hidden self-start lg:block">
+        <Brand />
       </div>
       {onSubmit ? (
         <form onSubmit={onSubmit} className={card}>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from './cn.ts';
 import { Icon } from './icon.tsx';
+import { Link } from './link.tsx';
 
 // Figma's list on a phone (Loans, Borrowers, More, the first day): a title, one quiet line, and a tag or an arrow at the
 // end, with a thin line between two rows. A row with an address is a link over its whole height.
@@ -41,9 +42,9 @@ export function List({ label, items, className }: ListProps): ReactNode {
         return (
           <li key={key} className="border-b border-border-default last:border-0">
             {href ? (
-              <a href={href} className={cn(ROW, 'rounded-sm')}>
+              <Link href={href} className={cn(ROW, 'rounded-sm')}>
                 {inside}
-              </a>
+              </Link>
             ) : (
               <div className={ROW}>{inside}</div>
             )}
