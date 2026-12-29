@@ -109,7 +109,15 @@ In the organisation `CredTeller` make a project **`credteller-staging`**, region
    comment on database postgres is 'credteller-staging';
    ```
 
-4. **Connect → Session pooler**: copy the address (port 5432) and put the password in it. This is `DATABASE_ADMIN_URL` in step 5.
+4. **SQL Editor**, once the first deployment has gone through: tell the clock where the API is, and give it the key of `JOB_SIGNING_KEYS` in step 4.
+   Without them no background work is done, and `cron.job_run_details` says so:
+
+   ```sql
+   select vault.create_secret('https://credteller-api-staging.vercel.app', 'api_origin');
+   select vault.create_secret('<the key>', 'job_signing_key');
+   ```
+
+5. **Connect → Session pooler**: copy the address (port 5432) and put the password in it. This is `DATABASE_ADMIN_URL` in step 5.
 
 A free project sleeps after about a week with little use. Then a deployment stops with an error, and **Resume project** in Supabase's
 dashboard wakes it, with everything still in it.
@@ -136,6 +144,7 @@ Protection** as it is (previews are behind Vercel's sign-in, the project's own a
 | api | `DATABASE_URL` (Sensitive) | See below | Production |
 | api | `DJANGO_SECRET_KEY` (Sensitive) | `openssl rand -base64 60` | Production |
 | api | `VISITOR_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32` | Production |
+| api | `JOB_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32`, another one than the line above | Production |
 | web, lender, console | `VISITOR_SIGNING_KEY` (Sensitive) | The same value | Production **and Preview** |
 | api | `DJANGO_ALLOWED_HOSTS` | `credteller-api-staging.vercel.app` | Production |
 | web, lender, console | `API_ORIGIN` | `https://credteller-api-staging.vercel.app` | Production **and Preview** |

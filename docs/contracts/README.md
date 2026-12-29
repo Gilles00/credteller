@@ -5,6 +5,7 @@ What the parts say to each other. **Change the contract first, then the code, in
 | File | What it fixes | From |
 |---|---|---|
 | [http/openapi.yaml](http/openapi.yaml) | Every address of the API: who may use it, what it takes, what it answers, its errors | M0 |
+| [jobs.md](jobs.md) | How the database's clock calls the API when background work waits | M0 |
 | `money/examples.json` | Loans with every amount worked out. Python, TypeScript and later Dart must give the same | M4 |
 | `offline/queue.md` | What waits on a phone, and how it is sent | M8 |
 | `public-api/openapi.yaml` | The part for lenders' own software ([08](../mvp-spec/08-api-and-spreadsheet-upload.md)) | M10 |

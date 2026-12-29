@@ -20,7 +20,8 @@ The lender app keeps working in a place with no signal (R15). It installs from t
 3. **What the lender does** goes into a queue on the phone first, always, also with internet. Each entry has an id made on the
    phone, what was typed, and the version of the row that the user saw.
 4. **Sending** goes in order, one at a time for each loan. The server keeps the id with the result in the same transaction, so
-   sending again gives the same answer and changes nothing.
+   sending again gives the same answer and changes nothing. It keeps them for **30 days**. So the app never sends an entry that is older than that by
+   itself: it asks the user to look whether it is there already (M8).
 5. **When two people changed the same thing:** repayments never fight, because each is a new row; the same amount on the same
    day asks the owner (F49). For details of a person, the server refuses an old version and the user chooses.
 6. **"Sent" shows only after the server said so.** Before that it says "Waiting", with the number that is waiting.

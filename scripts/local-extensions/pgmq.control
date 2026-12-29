@@ -1,0 +1,5 @@
+comment = 'The queue. Its SQL comes from its makers: scripts/local-postgres.sh'
+default_version = '1.5.1'
+schema = 'pgmq'
+relocatable = false
+superuser = false
