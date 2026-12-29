@@ -89,6 +89,13 @@ its checks pass; when several merges come close together, GitHub leaves out thos
 
 After going back, revert the pull request too. Otherwise the next release brings the problem back.
 
+**Then make a version live by hand, once.** After an Instant Rollback Vercel builds new versions, but no longer puts them on the project's address. When the
+repaired version is built: Vercel → the project → Deployments → that version → **Promote**. From then on it goes by itself again. Practised on staging's
+website on 29 December 2026: back in 3.5 seconds, forward in 3.2.
+
+**A version keeps the settings it was made with.** After a new password for `credteller_api` the API's version before still has the old one, and can't reach
+the database. So deploy twice after a new password: from then on going back works.
+
 ## Fixing a red check
 
 Read its log, and run the same command in the Codespace. Fix the cause. Never skip a test, lower a limit or add an exception to make
