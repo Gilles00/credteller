@@ -109,8 +109,9 @@ select is(pg_temp.as_role('ct_worker', $$select private.count_request('t', 'user
   'background work has nothing here');
 select results_eq(
   $$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'private'::regnamespace
-    and has_function_privilege('ct_public', p.oid, 'execute')$$,
-  array['count_request'], 'counting is all that a visitor can do in this schema');
+    and has_function_privilege('ct_public', p.oid, 'execute') order by 1$$,
+  array['count_request', 'work_health'],
+  'counting, and asking if background work goes well, is all that a visitor can do in this schema');
 
 -- The same request twice.
 create function pg_temp.ask(p_role text, p_body text) returns text

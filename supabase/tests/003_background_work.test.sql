@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(81);
+select plan(91);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text
@@ -232,6 +232,43 @@ insert into private.job_run (job, queue, msg_id, try) values ('clean_up', 'night
 select is(pg_temp.work('select job from private.late_jobs()'), 'clean_up', 'nor one that is still busy');
 update private.job_run set ended_at = now() where try = 2;
 select is(pg_temp.work('select count(*) from private.late_jobs()'), '0', 'one that went well does');
+
+-- What everyone may know about it: two times yes or no, and nothing else.
+create function pg_temp.health() returns text language plpgsql as $$
+declare v text;
+begin
+  set local role ct_public;
+  select h::text into v from private.work_health() h;
+  reset role;
+  return v;
+end;
+$$;
+delete from private.failed_work; -- left by the tests above
+select is(pg_temp.health(), '(f,f)', 'all is well');
+update private.job_run set ended_at = now() - interval '27 hours' where error is null;
+select is(pg_temp.health(), '(t,f)', 'a night without the work shows');
+insert into private.failed_work (job, company_id, data, error, put_at)
+values ('clean_up', '6f1e1c1e-0000-4000-8000-000000000001', '{"n": 1}', 'Broken', now());
+select is(pg_temp.health(), '(t,t)', 'and so does work that was given up');
+update private.job_run set ended_at = now() where error is null;
+select is(pg_temp.health(), '(f,t)', 'also when all the work of the clock is on time');
+update private.failed_work set seen_at = now();
+select is(pg_temp.health(), '(f,f)', 'until a person has looked at it');
+insert into private.failed_work (job, data, error, put_at) values ('clean_up', '{}', 'Broken', now());
+select is(pg_temp.health(), '(f,t)', 'and what fails after that shows again');
+delete from private.failed_work;
+delete from pgmq.q_nightly;
+do $$ begin perform private.put_work('clean_up'); end $$;
+update pgmq.q_nightly set vt = now() - interval '59 minutes';
+select is(pg_temp.health(), '(f,f)', 'work may wait for a while');
+update pgmq.q_nightly set vt = now() - interval '61 minutes';
+select is(pg_temp.health(), '(t,f)', 'work that nobody takes shows, whatever the clock says');
+update pgmq.q_nightly set vt = now() + interval '1 hour', enqueued_at = now() - interval '3 hours';
+select is(pg_temp.health(), '(f,f)', 'work that is tried again later does not');
+select is_empty(
+  $$select r from unnest(array['ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker']) r
+    where has_function_privilege(r, 'private.work_health()', 'execute')$$,
+  'only the public address asks for it');
 
 -- Cleaning up.
 delete from pgmq.q_nightly;
