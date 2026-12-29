@@ -136,6 +136,9 @@ On your free Hobby account import the GitHub repository **four times**, changing
 The first build may fail, because the settings are still missing. In each project: **Functions** region Dublin, and leave **Deployment
 Protection** as it is (previews are behind Vercel's sign-in, the project's own address is open).
 
+In each project, **Settings → Environment Variables**: "Automatically expose System Environment Variables" **off**. With it Vercel adds public variables with the
+commit's words and author, and an app refuses to be built with a public variable that it doesn't know.
+
 **Environment variables:**
 
 | Project | Name | Value | For |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 from typing import Any
 
@@ -10,6 +11,11 @@ from django.test import RequestFactory
 
 from credteller.wsgi import application
 from tests.conftest import FakeSentry
+
+
+def test_vercel_can_see_what_kind_of_app_it_is() -> None:
+    # Vercel counts what the app takes before it starts it: two is WSGI. It crashed on names that only mypy knew.
+    assert list(inspect.signature(application).parameters) == ["environ", "start_response"]
 
 
 def ask(content_type: str = "", query: str = "a=1", path: str = "/v1/nothing") -> tuple[int, dict[str, str], bytes]:
