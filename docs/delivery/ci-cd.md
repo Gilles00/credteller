@@ -59,6 +59,8 @@ are in the Security tab, which only we see. Nobody outside can start a check wit
    working. Then Supabase's security advisor.
 3. **The API**, built by Vercel. A missing or weak setting stops the build.
 4. **The three web apps.**
+   Right after each of these four the pipeline looks whether the new version is live and works (`scripts/live.mjs`). If it doesn't work, the version
+   before is put back within about a minute, and the run stops: the apps after it stay as they were.
 5. **The check:** each app opens, reaches the API and the database, and says that it runs this commit in this environment.
 
 An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.

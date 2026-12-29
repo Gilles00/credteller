@@ -95,6 +95,7 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars[format('VERCEL_PROJECT_ID_{0}', matrix.app)] }}
+      APP: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,11 +110,14 @@ jobs:
       - run: pnpm install --frozen-lockfile --dir .github/deploy-tools
       # Staging and production are separate Vercel projects, and each uses its project's main address (--prod). Vercel
       # builds it, because only Vercel can read this environment's sensitive values. The build stops when one is
-      # missing or weak (credteller/settings/prod.py), and then the version that is running stays.
+      # missing or weak (credteller/settings/prod.py), and then the version that is running stays. A version that is built but
+      # doesn't work is replaced by the one before (scripts/live.mjs), and the apps after it are not deployed.
       - name: Build and deploy on Vercel
         run: |
           [ -n "$VERCEL_PROJECT_ID" ] || { echo "::error::The Vercel project's id is missing"; exit 1; }
-          .github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod --env APP_VERSION="$GITHUB_SHA"
+          before="$(node scripts/live.mjs now)"
+          made="$(.github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod --env APP_VERSION="$GITHUB_SHA")"
+          node scripts/live.mjs check "$made" "$before"
 
   check:
     needs: apps
