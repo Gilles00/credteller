@@ -7,12 +7,13 @@
 revoke temporary on database postgres from public;
 
 -- Only the clock, which works as postgres, has calls made. pg_net gives everyone rights on its queue, and belongs to
--- Supabase, so that we can't take them back. This refuses instead. pg_net's own worker is postgres too.
+-- Supabase, so that we can't take them back. This refuses instead. pg_net's own worker is postgres too. It asks who signed
+-- in and which role they chose, and not current_user: in some versions net.http_post runs with the rights of its owner.
 create function private.only_the_clock_calls() returns trigger
 language plpgsql set search_path = ''
 as $$
 begin
-  if current_user <> 'postgres' then
+  if session_user <> 'postgres' or pg_catalog.current_setting('role') not in ('none', 'postgres') then
     raise exception using errcode = '42501', message = 'ONLY_THE_CLOCK_CALLS';
   end if;
   return null;
