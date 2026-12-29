@@ -82,6 +82,7 @@ nowhere else.
 | `SUPABASE_ACCESS_TOKEN` | In CredTeller's own Supabase account: first a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens the whole account |
 | `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
 | `FIGMA_TOKEN` | Figma → Settings → Security → Personal access tokens | Reading files is enough. It is sent as the header `X-Figma-Token` |
+| `SENTRY_TOKEN` | Sentry → Loomatic Systems → Settings → Developer Settings → Custom Integrations → `credteller-agent` → Tokens | Project and Team: Read & Write. Issue & Event and Organization: Read. It reaches every project there, so touch only `credteller-api` |
 
 Those for Supabase and Vercel can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
 
