@@ -7,19 +7,17 @@ signature the app's word counts for nothing: the request is counted under the ad
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import ipaddress
-import time
 
 import structlog
 from django.conf import settings
 from django.http import HttpRequest
 
+from credteller.core.signing import is_fresh, is_signed
+
 log = structlog.get_logger("credteller.visitor")
 
 HEADER = "HTTP_X_CREDTELLER_VISITOR"
-MAX_AGE_SECONDS = 300
 UNKNOWN = "unknown"  # All requests without a readable address share one count, so having none is no way around it.
 
 
@@ -40,15 +38,12 @@ def _signed(value: str) -> str | None:
     """The address in the app's header, `<seconds>;<address>;<signature>`, or None when it can't be believed."""
     try:
         seconds, address, signature = value.split(";")
-        age = abs(time.time() - int(seconds))
-    except ValueError, OverflowError:
+    except ValueError:
         return None
     message = f"credteller-visitor;{seconds};{address}".encode()
-    good = [
-        hmac.compare_digest(hmac.new(key.encode(), message, hashlib.sha256).hexdigest().encode(), signature.encode())
-        for key in settings.VISITOR_SIGNING_KEYS
-    ]
-    return _readable(address) if any(good) and age <= MAX_AGE_SECONDS else None
+    if not is_signed(message, signature, settings.VISITOR_SIGNING_KEYS) or not is_fresh(seconds):
+        return None
+    return _readable(address)
 
 
 def visitor_address(request: HttpRequest) -> str:

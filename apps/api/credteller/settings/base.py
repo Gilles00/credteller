@@ -79,5 +79,7 @@ APP_VERSION = "dev"
 # (credteller/core/visitor.py). Without keys no app is believed.
 VISITOR_ADDRESS_META = "REMOTE_ADDR"
 VISITOR_SIGNING_KEYS: list[str] = []
+# The keys with which the clock signs its calls (credteller/core/jobs.py). Without keys no call is answered.
+JOB_SIGNING_KEYS: list[str] = []
 
 LOGGING_CONFIG = None  # credteller.core.logging sets logging up once.

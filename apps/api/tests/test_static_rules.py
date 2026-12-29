@@ -8,7 +8,10 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
+from django.test import RequestFactory
 from django.urls import URLPattern, URLResolver, get_resolver
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.request import Request
 
 from credteller.core.limits import HEALTH, Limit
 from credteller.core.views import Access, ApiView
@@ -103,6 +106,15 @@ def test_every_endpoint_says_who_may_open_it() -> None:
         assert isinstance(view.access, Access), route
     # The full list of what anyone can open. A new public endpoint is added here on purpose, in review.
     assert {route for route, view in views if view.access is Access.PUBLIC} == {"v1/health"}
+    # Nothing under v1, because the apps pass that on.
+    assert {route for route, view in views if view.access is Access.CLOCK} == {"internal/jobs/<slug:queue>"}
+
+
+def test_an_endpoint_for_the_clock_stays_closed_until_it_checks_the_signature() -> None:
+    parts = {"access": Access.CLOCK, "limit": HEALTH, "safe_twice": "x", "post": lambda *_: None}
+    view = type("Unchecked", (ApiView,), parts)
+    with pytest.raises(PermissionDenied):
+        view().check_permissions(Request(RequestFactory().post("/")))
 
 
 def test_an_endpoint_that_says_nothing_is_refused() -> None:
