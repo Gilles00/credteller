@@ -11,11 +11,14 @@ from typing import Any
 
 import structlog
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
 from django.db import DatabaseError
 from django.http import Http404, HttpResponse, UnreadablePostError
 from psycopg_pool import PoolTimeout
 from rest_framework import exceptions
 from rest_framework.response import Response
+
+from credteller.core.problems import tell
 
 log = structlog.get_logger("credteller.error")
 
@@ -59,7 +62,7 @@ class ApiError(exceptions.APIException):
             self.body["fields"] = dict(fields)
 
 
-def _as_api_error(exc: Exception) -> ApiError:
+def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
     match exc:
         case ApiError():
             return exc
@@ -82,6 +85,8 @@ def _as_api_error(exc: Exception) -> ApiError:
             return ApiError("NOT_FOUND")
         case exceptions.MethodNotAllowed():
             return ApiError("METHOD_NOT_ALLOWED")
+        case RequestDataTooBig():
+            return ApiError("TOO_LARGE")
         case exceptions.Throttled():
             return ApiError("TOO_MANY_REQUESTS")
         case (
@@ -89,19 +94,23 @@ def _as_api_error(exc: Exception) -> ApiError:
             | exceptions.UnsupportedMediaType()
             | exceptions.NotAcceptable()
             | UnreadablePostError()
+            | SuspiciousOperation()  # Django's word for a request that nobody sends by accident.
         ):
             return ApiError("BAD_REQUEST")
         case DatabaseError() | PoolTimeout():
             # The class only: a database message can quote a person's data.
             log.error("database_error", error=type(exc).__name__, cause=type(exc.__cause__).__name__)
+            tell(exc, "database_error", route=route)
             return ApiError("UNAVAILABLE")
         case _:
             log.error("unhandled_error", error=type(exc).__name__)
+            tell(exc, "unhandled_error", route=route)
             return ApiError("INTERNAL")
 
 
-def exception_handler(exc: Exception, _context: Mapping[str, Any]) -> Response:
-    error = _as_api_error(exc)
+def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
+    match = getattr(context.get("request"), "resolver_match", None)
+    error = _as_api_error(exc, match.route if match else None)
     return Response(
         error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
     )

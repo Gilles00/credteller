@@ -24,6 +24,7 @@ from rest_framework.response import Response
 from credteller.core.db import execute, system_task, system_transaction
 from credteller.core.errors import ApiError
 from credteller.core.limits import Limit
+from credteller.core.problems import tell
 from credteller.core.signing import is_fresh, is_signed
 from credteller.core.views import Access, ApiView
 
@@ -83,7 +84,9 @@ def _do(run_id: int, job: str, company_id: UUID | None, actor_id: UUID | None, d
         kind = type(exc.__cause__ if isinstance(exc, DatabaseError) and exc.__cause__ else exc).__name__
         with system_transaction():
             [(given_up,)] = execute(_FAIL, (run_id, kind))
-        log.error("job_given_up" if given_up else "job_failed", job=job, error=kind)
+        event = "job_given_up" if given_up else "job_failed"
+        log.error(event, job=job, error=kind)
+        tell(exc, event, job=job, level="error" if given_up else "warning")
         return False
     return True
 

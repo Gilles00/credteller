@@ -13,9 +13,11 @@ GOOD = {
     "DATABASE_URL": "postgresql://credteller_api.abcdefghijklmnopqrst:pw@pooler.supabase.test:6543/postgres",
 }
 
+SENTRY = f"https://{'a' * 32}@o1.ingest.us.sentry.io/7"
+
 
 def load(monkeypatch: pytest.MonkeyPatch, **changes: str) -> object:
-    for name in GOOD:
+    for name in (*GOOD, "SENTRY_DSN"):
         monkeypatch.delenv(name, raising=False)
     for name, value in {**GOOD, **changes}.items():
         monkeypatch.setenv(name, value)
@@ -45,6 +47,10 @@ def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None
         ({"JOB_SIGNING_KEYS": ""}, "JOB_SIGNING_KEYS must have"),
         ({"JOB_SIGNING_KEYS": "j" * 32 + ",short"}, "JOB_SIGNING_KEYS must have"),
         ({"JOB_SIGNING_KEYS": "j" * 32 + "," + "v" * 32}, "must not have a key of VISITOR_SIGNING_KEYS"),
+        ({"APP_ENV": "production"}, "SENTRY_DSN is not set"),
+        ({"SENTRY_DSN": SENTRY.replace(".us.", ".de.")}, "in the US"),
+        ({"SENTRY_DSN": SENTRY.replace("https", "http")}, "in the US"),
+        ({"SENTRY_DSN": SENTRY.replace("sentry.io", "sentry.io.evil.test")}, "in the US"),
         ({"APP_ENV": "prod"}, "APP_ENV must be"),
         ({"APP_ENV": "preview"}, "APP_ENV must be"),
         ({"DATABASE_URL": GOOD["DATABASE_URL"] + "?sslmode=disable"}, "weaker sslmode"),
@@ -58,3 +64,10 @@ def test_a_weak_setting_stops_the_deployment(
     with pytest.raises(ImproperlyConfigured, match=problem) as error:
         load(monkeypatch, **changes)
     assert ":pw@" not in str(error.value)
+    assert "a" * 32 not in str(error.value)
+
+
+def test_where_errors_are_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert load(monkeypatch).SENTRY is None  # type: ignore[attr-defined]
+    to = load(monkeypatch, APP_ENV="production", SENTRY_DSN=SENTRY).SENTRY  # type: ignore[attr-defined]
+    assert (to.key, to.host, to.project) == ("a" * 32, "o1.ingest.us.sentry.io", "7")

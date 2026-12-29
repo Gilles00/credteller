@@ -1,7 +1,7 @@
 """Settings on Vercel: staging and production, each its own Vercel project. Values come only from Vercel's variables."""
 
 from credteller.settings.base import *  # noqa: F403
-from credteller.settings.env import Env, database_from_url
+from credteller.settings.env import Env, database_from_url, sentry_from_url
 
 MIN_KEY_LENGTH = 32
 
@@ -35,5 +35,10 @@ if not JOB_SIGNING_KEYS or any(len(key) < MIN_KEY_LENGTH for key in JOB_SIGNING_
     env.problem(f"JOB_SIGNING_KEYS must have keys of at least {MIN_KEY_LENGTH} characters")
 if set(JOB_SIGNING_KEYS) & set(VISITOR_SIGNING_KEYS):
     env.problem("JOB_SIGNING_KEYS must not have a key of VISITOR_SIGNING_KEYS")
+
+# Staging works without it, so that a first deployment can come before the account. Real lenders need us to know.
+SENTRY = sentry_from_url(env, "SENTRY_DSN")
+if SENTRY is None and APP_ENV == "production":
+    env.problem("SENTRY_DSN is not set")
 
 env.check()
