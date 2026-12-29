@@ -16,7 +16,9 @@ export function originFrom(environment: Readonly<Record<string, string | undefin
 }
 
 // Next puts every NEXT_PUBLIC_ variable into the page, where anyone can read it. Only these may exist.
-const PUBLIC_NAMES: readonly string[] = [];
+const PUBLIC_NAMES: readonly string[] = [
+  'NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG', // Vercel always adds it, for its own statistics, which we don't use.
+];
 
 /** Stops the app when a variable that everyone could read isn't on the list. */
 export function refuseUnknownPublicNames(environment: Readonly<Record<string, string | undefined>>): void {
