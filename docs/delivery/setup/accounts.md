@@ -224,7 +224,7 @@ Not now. When the first real lender is near:
 
 | Company | Milestone | Now |
 |---|---|---|
-| [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. Make an organisation `credteller` and choose **US** for its data: it can't move later. In it a project `credteller-api` (Python, Django). **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
+| [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. The organisation is Loomatic Systems, with its data in the **US**: it can't move later. In it a project `credteller-api` (Python, Django). In the project's own **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. Touch no other project. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
 | [HetrixTools](https://hetrixtools.com/), for the outside check | M14.5, with the domain: it refuses `vercel.app` addresses | The free plan; the account is there. Every minute, from three places: the three apps, and the API's `/v1/health`, `/v1/health/late` and `/v1/health/failed`. Only the answer 200 counts as up. Each place asks each time, so this needs Vercel's paid plan. Sign in at least once every 90 days, or it stops |
 | Email (Q20) | M1, and only for staging. In development emails are shown on a page | A free plan, for example [Brevo's 300 a day](https://help.brevo.com/hc/en-us/articles/208580669) |
 | Pesapal's demo keys (Q30) | M7 | You have a demo account |
