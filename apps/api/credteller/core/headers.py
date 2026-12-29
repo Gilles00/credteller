@@ -17,6 +17,9 @@ from credteller.core.errors import ApiError, problem_response
 # A longer number is too large whatever it says, and Python refuses to read one of thousands of digits.
 MOST_DIGITS = 12
 
+# Set by credteller/wsgi.py. No visitor can: their headers all start with HTTP_.
+UNREADABLE = "credteller.unreadable"
+
 log = structlog.get_logger("credteller.request")
 
 Handler = Callable[[HttpRequest], HttpResponseBase]
@@ -67,12 +70,14 @@ class ApiHeadersMiddleware:
 
 
 class RequestGuardMiddleware:
-    """Refuses an unknown host name and a body that is too large, before any view runs."""
+    """Refuses what can't be read, an unknown host name and a body that is too large, before any view runs."""
 
     def __init__(self, get_response: Handler) -> None:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponseBase:
+        if request.META.get(UNREADABLE):
+            return problem_response(ApiError("BAD_REQUEST"))
         try:
             request.get_host()
         except DisallowedHost:
