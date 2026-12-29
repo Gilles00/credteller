@@ -5,7 +5,7 @@
 @import '../../../design/tokens/tokens.css';
 
 /* Tailwind looks only in the app's own folder by itself: without this line the components have no styles. */
-@source './*.tsx';
+@source './*.{ts,tsx}';
 
 :root {
   /* The font files come with the app; nothing is asked from Google. */

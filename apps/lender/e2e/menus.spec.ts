@@ -88,12 +88,27 @@ test('every page of the menu opens and is marked in it', async ({ page }) => {
   await page.goto('/');
   for (const name of await menu(page)) {
     await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
-    const current = page.locator('nav a[aria-current=page]:visible');
-    await expect(current).toHaveText(name);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      isPhone(page) && name === 'Check' ? 'Check' : name,
-    );
+    if (isPhone(page) && name === 'Check') {
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check borrower');
+      await expect(page.getByRole('navigation')).toHaveCount(0);
+      await page.getByRole('link', { name: 'Back' }).click();
+      await expect(page).toHaveURL('/');
+    } else {
+      await expect(page.locator('nav a[aria-current=page]:visible')).toHaveText(name);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    }
   }
+});
+
+test('a page under More has an arrow back to it, and Borrowers keeps the bar with More marked', async ({ page }) => {
+  test.skip(!isPhone(page), 'More is for a phone');
+  await page.goto('/defaulters');
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL('/more');
+  await page.getByRole('link', { name: 'Borrowers' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Borrowers' })).toBeVisible();
+  await expect(page.locator('nav a[aria-current=page]:visible')).toHaveText('More');
 });
 
 test('a page that the role doesn’t open says so, also with its address, and shows a way on', async ({ page }) => {

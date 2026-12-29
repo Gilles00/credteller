@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { cn } from './cn.ts';
 import { Icon, type IconSize } from './icon.tsx';
-import type { ButtonVariant } from './button.tsx';
+import type { ButtonVariant } from './button-classes.ts';
 
 // A button with only a symbol. It has no visible words, so it always carries a name for a screen reader.
 const BASE =

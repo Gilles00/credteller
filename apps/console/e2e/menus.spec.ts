@@ -70,6 +70,14 @@ test('someone who is both has a sidebar with two groups', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Sales', exact: true }).getByRole('link')).toHaveCount(5);
 });
 
+test('a page under More has an arrow back to it', async ({ page }) => {
+  test.skip(!isPhone(page), 'More is for a phone');
+  await page.goto('/audit-log');
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL('/more');
+});
+
 test('a sales rep starts at Today and can’t open a staff page with its address', async ({ page }) => {
   await signInAs(page, 'sales-rep');
   await page.goto('/');

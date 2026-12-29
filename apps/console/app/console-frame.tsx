@@ -16,13 +16,14 @@ export interface ConsoleFrameProps extends Partial<
 
 /** The menus around a page of the console. In place of a page that the role doesn't open, it says so. */
 export function ConsoleFrame({ me, page, title, children, ...props }: ConsoleFrameProps): ReactNode {
-  const { tag, side, bar, first } = menusFor(me);
+  const { tag, side, bar, more, first } = menusFor(me);
   return (
     <Frame
       tag={<Tag>{tag}</Tag>}
       menu={side}
       bar={bar.map((item) => ({ ...item, label: item.short ?? item.label }))}
       current={page.href}
+      back={more.includes(page) ? { href: '/more', label: 'Back' } : undefined}
       card={
         <SideCard title={`${me.name} · ${me.role}`}>
           {tag === 'Sales' ? me.towns.join(', ') : 'NINs masked · views logged'}

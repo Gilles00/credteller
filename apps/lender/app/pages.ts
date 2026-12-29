@@ -119,6 +119,15 @@ export function menusFor(me: Me): Menus {
   return { side: mine(menus.side), bar: [...bar, 'more'], more: mine(menus.more).filter((id) => !bar.includes(id)) };
 }
 
+/**
+ * Where the arrow of this page leads on a phone. A page that has one there has no bottom bar, as Figma draws Defaulters,
+ * Reports and the others under More, and Check borrower. Borrowers keeps the bar, with More marked.
+ */
+export function wayBack(me: Me, id: PageId): string | undefined {
+  if (id === 'check' || id === 'register' || id === 'notifications') return firstPage(me).href;
+  return id === 'borrowers' || menusFor(me).bar.includes(id) ? undefined : PAGES.more.href;
+}
+
 /** The first page of this person, where they land after signing in. */
 export function firstPage(me: Me): Page {
   return PAGES[menusFor(me).bar[0] ?? 'more'];

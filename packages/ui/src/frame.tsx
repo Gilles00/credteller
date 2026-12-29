@@ -31,6 +31,8 @@ export interface FrameProps {
   bar: readonly MenuLink[];
   /** The address of the menu item that this page belongs to. */
   current?: string | undefined;
+  /** The same for the bottom bar, when it is another one there: More. */
+  barCurrent?: string | undefined;
   /** At the bottom of the sidebar: a `SideCard`. */
   card?: ReactNode;
   /** The title on a phone: "Home", "LN-0143". */
@@ -51,7 +53,7 @@ export interface FrameProps {
 }
 
 export function Frame(props: FrameProps): ReactNode {
-  const { tag, menu, bar, current, card, title, back, section, heading = title, detail } = props;
+  const { tag, menu, bar, current, barCurrent = current, card, title, back, section, heading = title, detail } = props;
   return (
     <div className="flex min-h-dvh flex-col bg-surface-card text-text-primary md:max-lg:mx-auto md:max-lg:max-w-160 lg:flex-row lg:bg-surface-page">
       <Sidebar tag={tag} menu={menu} current={current} card={card} />
@@ -82,7 +84,7 @@ export function Frame(props: FrameProps): ReactNode {
           </div>
           {props.children}
         </main>
-        {back ? null : <BottomBar items={bar} current={current} />}
+        {back ? null : <BottomBar items={bar} current={barCurrent} />}
       </div>
     </div>
   );

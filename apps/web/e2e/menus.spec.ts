@@ -7,7 +7,9 @@ test('the header leads to the pages that Figma draws in it', async ({ page }) =>
   await page.goto('/borrowers');
   const header = page.getByRole('navigation').getByRole('link');
   const names = await header.evaluateAll((links) =>
-    links.filter((link) => link.checkVisibility()).map((link) => link.ariaLabel ?? link.textContent),
+    links
+      .filter((link) => link.checkVisibility())
+      .map((link) => link.ariaLabel ?? (link as HTMLElement).innerText.replace(/^C\n/, '')),
   );
   expect(names.join(', ')).toBe(
     isPhone(page) ? 'CredTeller, For borrowers, Sign in' : 'CredTeller, For lenders, For borrowers, Help, Sign in',

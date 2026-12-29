@@ -5,7 +5,7 @@ import { changes } from '@credteller/core/access';
 import { BranchChip, Frame, Icon, Link, NotYourRole, SideCard, buttonClasses, type FrameProps } from '@credteller/ui';
 
 import type { Me } from './me.ts';
-import { PAGES, canOpen, firstPage, menusFor, type PageId } from './pages.ts';
+import { PAGES, canOpen, firstPage, menusFor, wayBack, type PageId } from './pages.ts';
 
 export interface LenderFrameProps extends Partial<Pick<FrameProps, 'title' | 'back' | 'heading' | 'detail'>> {
   me: Me;
@@ -20,6 +20,7 @@ export function LenderFrame({ me, page, title, children, ...props }: LenderFrame
   const { href, label, short } = PAGES[page];
   const allowed = canOpen(me, page);
   const first = firstPage(me);
+  const back = allowed ? wayBack(me, page) : undefined;
   // Who can keep the records up to date sees how they are; the others see who is signed in.
   const card = canOpen(me, 'disputes') ? (
     <SideCard tone={me.records.tone} title={me.records.title}>
@@ -35,9 +36,11 @@ export function LenderFrame({ me, page, title, children, ...props }: LenderFrame
       menu={[{ items: menus.side.map((id) => PAGES[id]) }]}
       bar={menus.bar.map((id) => ({ ...PAGES[id], label: PAGES[id].short ?? PAGES[id].label }))}
       current={href}
+      barCurrent={menus.bar.includes(page) ? href : PAGES.more.href}
+      back={back ? { href: back, label: 'Back' } : undefined}
       card={card}
       section={label}
-      title={title ?? short ?? label}
+      title={title ?? (back ? label : (short ?? label))}
       heading={label}
       phoneTools={page === 'home' && me.plan === 'loan-management' ? <HomeTools me={me} /> : null}
       tools={<Tools me={me} />}

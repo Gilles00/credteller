@@ -13,7 +13,7 @@ export function SiteFrame({ current, children }: { current: string; children: Re
     <div className="flex min-h-dvh flex-col bg-surface-card text-text-primary">
       <header className="border-b border-border-default px-4 py-3 lg:px-8 lg:py-5">
         <nav aria-label="Menu" className={cn(WIDTH, 'flex items-center gap-2 lg:gap-8')}>
-          <Link href="/" aria-label="CredTeller" className="mr-auto flex min-h-11 items-center rounded-sm">
+          <Link href="/" className="mr-auto flex min-h-11 items-center rounded-sm">
             <Brand />
           </Link>
           {PAGES.filter((page) => page.in.includes('header')).map(({ href, label }) => (

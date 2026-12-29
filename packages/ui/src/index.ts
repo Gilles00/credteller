@@ -1,6 +1,7 @@
 export { Banner, type BannerProps, type BannerTone } from './banner.tsx';
 export { Brand } from './brand.tsx';
-export { Button, buttonClasses, type ButtonProps, type ButtonSize, type ButtonVariant } from './button.tsx';
+export { buttonClasses, type ButtonSize, type ButtonVariant } from './button-classes.ts';
+export { Button, type ButtonProps } from './button.tsx';
 export { Card, type CardProps } from './card.tsx';
 export { Checkbox, type CheckboxProps } from './checkbox.tsx';
 export { cn } from './cn.ts';
