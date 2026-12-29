@@ -16,21 +16,22 @@ alter table private.rate_limit enable row level security, force row level securi
 
 -- Counts one request and says how many seconds to wait: 0 when it may go on. Counting and deciding are one statement,
 -- so many requests at the same moment can't all be the last one that is allowed. User and lender come from the
--- session that the API checked, never from the call.
+-- session that the API checked, never from the call. Call it in a short transaction of its own, before the work: an
+-- error in the same transaction would undo the count.
 create function private.count_request(
   p_name text, p_counted_by text, p_most integer, p_seconds integer, p_address text default null
 ) returns integer
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_now timestamptz := pg_catalog.clock_timestamp();
-  v_subject text := case p_counted_by
-    when 'address' then p_address
-    when 'user' then private.actor_id()::text
-    when 'lender' then private.company_id()::text
+  v_now pg_catalog.timestamptz := pg_catalog.clock_timestamp();
+  v_subject pg_catalog.text := case p_counted_by
+    when 'address' then nullif(p_address, '')
+    when 'user' then private.actor_id()::pg_catalog.text
+    when 'lender' then private.company_id()::pg_catalog.text
   end;
-  v_hits integer;
-  v_ends_at timestamptz;
+  v_hits pg_catalog.int4;
+  v_ends_at pg_catalog.timestamptz;
 begin
   if v_subject is null or p_name is null or coalesce(p_most, 0) < 1 or coalesce(p_seconds, 0) < 1 then
     raise exception using errcode = '22023', message = 'NOTHING_TO_COUNT';
@@ -45,7 +46,7 @@ begin
   if v_hits <= p_most then
     return 0;
   end if;
-  return greatest(1, pg_catalog.ceil(extract(epoch from v_ends_at - v_now))::integer);
+  return greatest(1, pg_catalog.ceil(extract(epoch from v_ends_at - v_now))::pg_catalog.int4);
 end;
 $$;
 
@@ -71,8 +72,8 @@ returns table (state text, status smallint, answer text)
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_actor uuid := private.actor_id();
-  v_company uuid := private.company_id();
+  v_actor pg_catalog.uuid := private.actor_id();
+  v_company pg_catalog.uuid := private.company_id();
   v_row private.idempotency_key;
 begin
   if v_actor is null then
@@ -82,7 +83,7 @@ begin
   values (v_actor, p_key, v_company, p_request)
   on conflict do nothing;
   if found then
-    return query select 'new'::text, null::smallint, null::text;
+    return query select 'new'::pg_catalog.text, null::pg_catalog.int2, null::pg_catalog.text;
     return;
   end if;
   select * into v_row from private.idempotency_key k where k.actor_id = v_actor and k.key = p_key;
@@ -90,9 +91,9 @@ begin
     if v_row.status is null then
       raise exception using errcode = '55000', message = 'NO_ANSWER_WAS_KEPT';
     end if;
-    return query select 'same'::text, v_row.status, v_row.answer;
+    return query select 'same'::pg_catalog.text, v_row.status, v_row.answer;
   else
-    return query select 'other'::text, null::smallint, null::text;
+    return query select 'other'::pg_catalog.text, null::pg_catalog.int2, null::pg_catalog.text;
   end if;
 end;
 $$;
@@ -102,6 +103,9 @@ create function private.remember_answer(p_key uuid, p_status smallint, p_answer 
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  if p_status is null then
+    raise exception using errcode = '22023', message = 'NO_STATUS';
+  end if;
   update private.idempotency_key k set status = p_status, answer = p_answer
   where k.actor_id = private.actor_id() and k.key = p_key and k.status is null;
   if not found then

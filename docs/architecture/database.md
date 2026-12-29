@@ -65,8 +65,8 @@ grant select, insert on app.follow_up to ct_lender;
 - **SQL functions** only where a request must reach further than its own lender, or where two requests at the same moment must
   not both win: the network check with its counting (R8, R12), sending to the register (R15), counting SMS (R26), adding what
   was paid for (R17), receipt numbers and IDs (F20).
-- Such a function is `security definer`, has `set search_path = ''`, names everything in full, checks the caller itself, and
-  can be run only by the role that needs it.
+- Such a function is `security definer`, has `set search_path = ''`, names everything in full, types too (`pg_catalog.uuid`),
+  checks the caller itself, and can be run only by the role that needs it.
 
 ## The register
 
