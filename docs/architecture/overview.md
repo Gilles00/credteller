@@ -108,6 +108,17 @@ libraries.
 
 ## Region
 
-`dub1` on Vercel and `eu-west-1` on Supabase (both Ireland), until M0.10 measures it from a phone in Uganda.
+`dub1` on Vercel and `eu-west-1` on Supabase (both Ireland). Measured from a phone in Uganda on 29 December 2026 (M0.10), the middle and the slowest time of 12:
+
+| | MTN, 5G | Airtel |
+|---|---|---|
+| Dublin, an empty answer | 456 ms, 493 ms | 450 ms, 561 ms |
+| Paris, an empty answer | 437 ms, 446 ms | 445 ms, 664 ms |
+| Frankfurt, an empty answer | 445 ms, 592 ms | 458 ms, 679 ms |
+| Dublin, with the API and the database | 492 ms, 755 ms | 623 ms, 922 ms |
+
+No city is really faster: each request enters Vercel's network in Cape Town, and goes to Europe from there. So Dublin stays. Most of the time is the way there and back,
+so a screen asks the API once and not several times in a row. A cheap phone on slow 3G is measured in M14.3.
+
 The two must be in the same city, because each request goes to the database several times. **The region of a Supabase project
-can't be changed later,** so measure on staging before `credteller-production` is made (M14).
+can't be changed later,** so `credteller-production` is made in `eu-west-1` too (M14).
