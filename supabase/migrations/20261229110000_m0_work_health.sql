@@ -2,6 +2,7 @@
 
 -- A person has looked at it. The row stays, and no longer holds up the alarm for what fails after it.
 alter table private.failed_work add column seen_at timestamptz;
+create index on private.failed_work (id) where seen_at is null; -- so that everyone's question stays cheap
 
 -- Everyone may know the answer, so it is two times yes or no: never which work, whose, how much or what went wrong.
 -- Late: the clock's work didn't go well for too long, or a piece could be taken for an hour and nobody did. A piece that

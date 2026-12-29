@@ -34,7 +34,8 @@ sequenceDiagram
 - A piece holds ids and numbers, never a name, a phone number or a NIN. The database adds the lender and the person of the session itself.
 
 **A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
-`HANDLERS` (`credteller/core/jobs.py`), and the right to put it in for the one function that causes it.
+`HANDLERS` (`credteller/core/jobs.py`), and the right to put it in for the one function that causes it. Work that someone who isn't signed in can cause
+gets its own queue and a limit on how much may wait: more than about 1,200 pieces in one queue take over an hour, which counts as late.
 
 | Milestone | Work it brings |
 |---|---|

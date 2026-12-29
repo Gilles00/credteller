@@ -20,7 +20,7 @@ file, where a reviewer sees both.
 
 | Role | Who | Can reach |
 |---|---|---|
-| `ct_public` | Not signed in | Only the few functions for signing in, plans and the website |
+| `ct_public` | Not signed in | Only the few functions for signing in, plans and the website, for counting requests, and for whether background work goes well |
 | `ct_lender` | A lender's user | Rows of their own lender |
 | `ct_borrower` | A borrower on their own page | Their own record, through functions |
 | `ct_staff` | CredTeller staff and sales reps | What their role allows; never a lender's private papers |
