@@ -41,7 +41,7 @@ def _signed(value: str) -> str | None:
     try:
         seconds, address, signature = value.split(";")
         age = abs(time.time() - int(seconds))
-    except ValueError:
+    except ValueError, OverflowError:
         return None
     message = f"credteller-visitor;{seconds};{address}".encode()
     good = [

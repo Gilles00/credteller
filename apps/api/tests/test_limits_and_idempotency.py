@@ -11,13 +11,13 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from django.db import connection
+from django.db import OperationalError, connection
 from django.test import Client, RequestFactory
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from credteller.core import health
+from credteller.core import health, views
 from credteller.core.db import Caller, Role, execute
 from credteller.core.errors import ApiError
 from credteller.core.limits import Limit
@@ -51,7 +51,11 @@ class PayView(ApiView):
         )
         if request.data["amount"] == 13:
             raise ApiError("VALIDATION_FAILED")
+        if request.data["amount"] == 14:
+            return Response({"a mistake": "in the endpoint"}, status=422)
         return Response({"receipt": number}, status=201)
+
+    put = post
 
 
 PayView.permission_classes = [AllowAny]  # M1 opens endpoints to people who are signed in.
@@ -76,9 +80,11 @@ def _probe(admin_db: Admin) -> Iterator[None]:
     admin_db.execute("truncate private.rate_limit, private.idempotency_key")
 
 
-def pay(body: dict[str, Any], key: str | None, view: type[ApiView] = PayView, path: str = "/pay") -> tuple[int, Any]:
+def pay(
+    body: dict[str, Any], key: str | None, view: type[ApiView] = PayView, path: str = "/pay", method: str = "POST"
+) -> tuple[int, Any]:
     headers = {} if key is None else {"Idempotency-Key": key}
-    request = RequestFactory().post(path, json.dumps(body), content_type="application/json", headers=headers)
+    request = RequestFactory().generic(method, path, json.dumps(body), content_type="application/json", headers=headers)
     response = view.as_view()(request)
     response.render()  # type: ignore[attr-defined]
     return response.status_code, json.loads(response.content)
@@ -120,7 +126,11 @@ def test_two_keys_are_two_repayments(admin_db: Admin) -> None:
 def test_a_key_belongs_to_one_request(admin_db: Admin) -> None:
     key = str(uuid4())
     assert pay({"amount": 5000}, key)[0] == 201
-    for status, answer in (pay({"amount": 9000}, key), pay({"amount": 5000}, key, path="/pay?loan=2")):
+    for status, answer in (
+        pay({"amount": 9000}, key),
+        pay({"amount": 5000}, key, path="/pay?loan=2"),
+        pay({"amount": 5000}, key, method="PUT"),
+    ):
         assert (status, answer["code"]) == (409, "CONFLICT")
     assert rows(admin_db) == 1
 
@@ -129,7 +139,20 @@ def test_a_request_that_failed_can_be_sent_again_with_the_same_key(admin_db: Adm
     key = str(uuid4())
     assert pay({"amount": 13}, key)[0] == 422
     assert rows(admin_db) == 0
-    assert pay({"amount": 14}, key)[0] == 201
+    assert pay({"amount": 15}, key)[0] == 201
+
+
+def test_an_error_that_is_returned_and_not_raised_saves_nothing(admin_db: Admin) -> None:
+    key = str(uuid4())
+    assert pay({"amount": 14}, key)[0] == 500
+    assert rows(admin_db) == 0
+    assert pay({"amount": 15}, key)[0] == 201
+
+
+def test_a_key_in_capitals_is_the_same_key(admin_db: Admin) -> None:
+    key = str(uuid4())
+    assert pay({"amount": 5000}, key.upper()) == pay({"amount": 5000}, key)
+    assert rows(admin_db) == 1
 
 
 def test_another_person_with_the_same_key_gets_nothing_of_the_first(admin_db: Admin) -> None:
@@ -160,6 +183,27 @@ def test_each_count_stops_a_request_even_when_the_ones_before_failed(counted: st
 
     Limited.permission_classes = [AllowAny]
     assert [pay({"amount": 13}, str(uuid4()), Limited)[0] for _ in range(4)] == [422, 422, 429, 429]
+
+
+def test_users_of_one_lender_share_its_count_and_another_lender_has_its_own() -> None:
+    shared = Limit("test-shared", per_address=100, per_user=100, per_lender=2)
+    lenders = [as_(someone()), as_(someone()), as_(someone()), as_(someone(uuid4()))]
+    for view in lenders:
+        view.limit = shared
+    assert [pay({"amount": 5000}, str(uuid4()), view)[0] for view in lenders] == [201, 201, 429, 201]
+
+
+def test_without_a_count_only_an_endpoint_that_needs_no_database_goes_on(
+    client: Client, monkeypatch: pytest.MonkeyPatch, admin_db: Admin
+) -> None:
+    def refuse(*_: object) -> None:
+        raise OperationalError("no connection")
+
+    monkeypatch.setattr(views, "count_visitor", refuse)
+    status, answer = pay({"amount": 5000}, str(uuid4()))
+    assert (status, answer["code"]) == (503, "UNAVAILABLE")
+    assert rows(admin_db) == 0
+    assert client.get("/v1/health").json()["status"] == "ok"
 
 
 def test_many_at_the_same_moment_are_counted_one_by_one(monkeypatch: pytest.MonkeyPatch) -> None:

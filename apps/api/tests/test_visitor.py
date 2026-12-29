@@ -49,6 +49,8 @@ def test_a_header_that_no_app_signed_is_not_believed() -> None:
     seconds, _, signature = good.split(";")
     for bad in (
         "203.0.113.9",
+        "9" * 400 + ";203.0.113.9;x",
+        "9" * 5000 + ";203.0.113.9;x",
         ";;",
         "x;203.0.113.9;y",
         f"{seconds};203.0.113.10;{signature}",

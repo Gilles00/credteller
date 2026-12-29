@@ -128,6 +128,12 @@ def test_an_endpoint_without_a_limit_is_refused() -> None:
         type("NotByLender", (ApiView,), {"access": Access.LENDER, "limit": Limit("x", per_address=9, per_user=3)})
 
 
+def test_an_endpoint_for_people_who_are_signed_in_uses_the_database() -> None:
+    limit = Limit("x", per_address=9, per_user=3, per_lender=3)
+    with pytest.raises(TypeError, match="needs the database"):
+        type("Uncounted", (ApiView,), {"access": Access.LENDER, "limit": limit, "uses_database": False})
+
+
 @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
 def test_a_public_endpoint_that_changes_something_says_why_twice_is_safe(method: str) -> None:
     parts = {"access": Access.PUBLIC, "limit": HEALTH, method: lambda *_: None}

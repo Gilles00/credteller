@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { checkVisitorKey, withVisitor } from './visitor.ts';
@@ -33,6 +35,15 @@ describe('the visitor’s address', () => {
     const headers = new Headers({ 'X-Forwarded-For': '2001:db8::1', 'Idempotency-Key': 'k' });
     expect(withVisitor(headers, environment, now).get('Idempotency-Key')).toBe('k');
     expect(headers.has(HEADER)).toBe(false);
+  });
+});
+
+describe('the three apps', () => {
+  it('have the same proxy, so what the lender app’s browser test proves is true for all', () => {
+    const proxy = (app: string) => readFileSync(new URL(`../../../apps/${app}/proxy.ts`, import.meta.url), 'utf8');
+    expect(proxy('lender')).toContain('withVisitor(request.headers');
+    expect(proxy('web')).toBe(proxy('lender'));
+    expect(proxy('console')).toBe(proxy('lender'));
   });
 });
 

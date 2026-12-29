@@ -55,8 +55,10 @@ class ApiView(APIView):
             raise TypeError(f"{cls.__name__} must name its limit: limit = Limit(…)")
         if (signed_in and limit.per_user is None) or (cls.access is Access.LENDER and limit.per_lender is None):
             raise TypeError(f"{cls.__name__} must count each user too, and each lender when lenders open it")
+        if signed_in and not cls.uses_database:
+            raise TypeError(f"{cls.__name__} needs the database: without it nobody knows who is signed in")
         changes = any(hasattr(cls, method) for method in CHANGES)
-        if changes and not cls.safe_twice and not (signed_in and cls.uses_database):
+        if changes and not cls.safe_twice and not signed_in:
             raise TypeError(f"{cls.__name__} can't keep its answers: say in safe_twice why sending twice does no harm")
         cls.permission_classes = [AllowAny] if cls.access is Access.PUBLIC else [DenyAll]
 

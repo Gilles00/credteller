@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
+from http import HTTPStatus
 from uuid import UUID
 
 from django.http import HttpRequest
@@ -46,6 +47,9 @@ def once(request: HttpRequest, work: Callable[[], Response]) -> Response:
     if state == "same":
         return Response(None if answer is None else json.loads(answer), status=status)
     response = work()
+    if response.status_code >= HTTPStatus.BAD_REQUEST:
+        # Returned, an error would be saved together with half of the work. Raised, it undoes everything.
+        raise RuntimeError("an endpoint raises its errors, and never returns them")
     text = None if response.data is None else JSONRenderer().render(response.data).decode()
     execute(_REMEMBER_ANSWER, (key, response.status_code, text))
     return response
