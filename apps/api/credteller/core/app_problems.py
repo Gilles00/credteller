@@ -2,42 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
-
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from credteller.core.fields import NOT_ONE, OnlyTheseFields, ShortList
 from credteller.core.limits import Limit, address_code
 from credteller.core.problems import tell_from_app
 from credteller.core.views import TOO_MANY, Access, ApiView
 from credteller.core.visitor import visitor_address
 
 FILE = r"\A\.next/(static|server)/[A-Za-z0-9_~@./\[\]-]+\.js\Z"
-
-
-class OnlyTheseFields(serializers.Serializer[dict[str, Any]]):
-    """Refuses a field that it doesn't know. Otherwise an app could send something private, and nobody would notice."""
-
-    def to_internal_value(self, data: Any) -> Any:
-        if isinstance(data, Mapping) and set(data) - set(self.fields):
-            raise serializers.ValidationError({"unknown": ["Only the fields of the contract."]})
-        return super().to_internal_value(data)
-
-
-class ShortList(serializers.ListField):
-    """Counts first. Django REST framework looks at every item before it says that there are too many."""
-
-    def to_internal_value(self, data: Any) -> Any:
-        if isinstance(data, list) and self.max_length is not None and len(data) > self.max_length:
-            raise serializers.ValidationError(["Too many."])
-        return super().to_internal_value(data)
-
-
-# Without these words the answer repeats what was sent.
-NOT_ONE = {"invalid_choice": "Not one of the choices."}
 
 
 class PlaceSerializer(OnlyTheseFields):

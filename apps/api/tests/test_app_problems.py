@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from django.db import OperationalError
 from django.test import Client
 
 from credteller.core import app_problems, problems
+from credteller.core.parsers import PlainJsonParser
 from tests.conftest import FakeSentry
 
 CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "contracts" / "http" / "openapi.yaml"
@@ -144,6 +146,22 @@ def test_without_a_count_only_the_api_goes_on(fake_sentry: FakeSentry, monkeypat
     assert fake_sentry.requests == []
     problems.tell(ValueError(), "unhandled_error")
     assert len(fake_sentry.requests) == 1
+    # The database is back.
+    monkeypatch.setattr(problems, "_others_told_enough", lambda *_: False)
+    tell({**GOOD, "kind": "TypeError"})
+    assert len(fake_sentry.requests) == 2, "what was refused may be told now"
+
+
+def test_only_utf_8_is_read(sentry: FakeSentry) -> None:
+    body = json.dumps({**GOOD, "kind": "é"}, ensure_ascii=False).encode()
+    slow = b'"-' + b"a" * 16_000 + b'"'
+    for charset, sent in (("latin-1", body), ("punycode", slow), ("utf-16", body)):
+        content_type = f"application/json; charset={charset}"
+        # `post` would write the body again in that encoding.
+        response = Client().generic("POST", "/v1/problems", sent, content_type=content_type)
+        assert response.status_code == 422, "read, and then refused for what it says"
+    read = PlainJsonParser().parse(io.BytesIO('"é"'.encode()), None, {"encoding": "latin-1"})
+    assert read == "é"
 
 
 def test_what_is_no_problem_at_all_is_refused(sentry: FakeSentry) -> None:
@@ -191,7 +209,7 @@ def test_a_visitor_is_stopped_and_the_apps_have_their_own_count(
 @pytest.mark.database
 @pytest.mark.usefixtures("database")
 def test_one_visitor_cannot_use_up_what_the_apps_may_tell(
-    fake_sentry: FakeSentry, admin_db: psycopg.Connection[tuple[object, ...]]
+    fake_sentry: FakeSentry, admin_db: psycopg.Connection[tuple[object, ...]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     admin_db.execute("truncate private.rate_limit")
 
@@ -202,6 +220,13 @@ def test_one_visitor_cannot_use_up_what_the_apps_may_tell(
     for number in range(8):
         another(number, "203.0.113.9")
     assert len(fake_sentry.requests) == problems.FROM_APPS.visitor
-    another(20, "198.51.100.7")
+    # Refused for that visitor only. Another one who meets the same is heard, in this copy and in a new one.
+    another(5, "198.51.100.7")
     assert len(fake_sentry.requests) == problems.FROM_APPS.visitor + 1
+    for _ in range(3):
+        monkeypatch.setattr(problems, "_memory", problems._Memory())
+        another(6, "203.0.113.9")
+    monkeypatch.setattr(problems, "_memory", problems._Memory())
+    another(6, "198.51.100.7")
+    assert len(fake_sentry.requests) == problems.FROM_APPS.visitor + 2
     admin_db.execute("truncate private.rate_limit")

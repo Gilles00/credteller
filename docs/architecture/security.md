@@ -23,7 +23,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A false payment notice** | We always ask Pesapal ourselves, and compare amount, currency and reference | M7 |
 | **Paying once, getting twice** | Each payment, check, repayment and SMS has one id and is counted once, with the row locked | M4 to M9 |
 | **A dangerous file** | Type by content, size, a clean copy, random names, private buckets, links that end | M2 |
-| **A body that breaks the code behind it**: nested without end, half characters, a list of a million | One reader for all JSON refuses it before any code sees it (`credteller/core/parsers.py`). An endpoint for something small says how small (`most_bytes`) | Now |
+| **A body that breaks the code behind it**: nested without end, half characters, another encoding, a very long list | One reader for all JSON refuses the first two and reads only UTF-8 (`credteller/core/parsers.py`). A list is a `ShortList`, which counts before it looks (`credteller/core/fields.py`), and an endpoint for something small says how small (`most_bytes`) | Now, a rule for review |
 | **A formula in a spreadsheet** | Written as text in what we make, never run in what we read | M10, M13 |
 | **The server opening an address someone gave it** (SSRF) | The API never opens an address that a user typed. Map links are only shown | Now, a rule for review |
 | **A secret in the code** | Gitleaks reads every commit; GitHub refuses a push with a known kind of key; only names of settings are in the repository; development needs no secret at all | Now |

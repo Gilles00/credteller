@@ -182,23 +182,42 @@ def _take_a_share(allowance: Allowance) -> bool:
     return True
 
 
+class _NotNowError(Exception):
+    """Undoes the counts of a problem that isn't told after all."""
+
+
 def _others_told_enough(same: str, allowance: Allowance, visitor: str | None) -> bool:
-    """Counts for all copies together, in the database. One that is away makes only the first problem wait for it."""
+    """Counts for all copies together, in the database. One that is away makes only the first problem wait for it.
+
+    A problem that is refused for another reason than being told already leaves no mark: neither in the database nor in
+    this copy. Otherwise a visitor who is over their share could keep it from being told by anyone else.
+    """
     if same in _memory.counted:
         return False
-    if time.monotonic() < _memory.no_count_until:
-        return not allowance.alone
-    try:
-        with request_transaction(Caller()):
-            if execute(_COUNT, ("problem", SAME_MOST, SAME_AGAIN_SECONDS, same)) != [(0,)]:
-                return True
-            by_one = (allowance.name + "_by_one", allowance.visitor, DAY_SECONDS, visitor)
-            if visitor is not None and execute(_COUNT, by_one) != [(0,)]:
-                return True
-            return execute(_COUNT, (allowance.name, allowance.together, DAY_SECONDS, "all")) != [(0,)]
-    except DatabaseError, PoolTimeout:
-        _memory.no_count_until = time.monotonic() + WAIT_SECONDS
-        return not allowance.alone
+    if time.monotonic() >= _memory.no_count_until:
+        try:
+            with request_transaction(Caller()):
+                if execute(_COUNT, ("problem", SAME_MOST, SAME_AGAIN_SECONDS, same)) != [(0,)]:
+                    return True
+                by_one = (allowance.name + "_by_one", allowance.visitor, DAY_SECONDS, visitor)
+                if visitor is not None and execute(_COUNT, by_one) != [(0,)]:
+                    raise _NotNowError
+                if execute(_COUNT, (allowance.name, allowance.together, DAY_SECONDS, "all")) != [(0,)]:
+                    raise _NotNowError
+                return False
+        except _NotNowError:
+            _forget(same)
+            return True
+        except DatabaseError, PoolTimeout:
+            _memory.no_count_until = time.monotonic() + WAIT_SECONDS
+    if not allowance.alone:
+        _forget(same)
+    return not allowance.alone
+
+
+def _forget(same: str) -> None:
+    with _lock:
+        _memory.told.pop(same, None)
 
 
 def _not_sent(same: str, allowance: Allowance, wait: int, *, for_all: bool = False) -> None:

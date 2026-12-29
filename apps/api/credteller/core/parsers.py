@@ -43,7 +43,8 @@ def _refuse_unless(fine: bool) -> None:
 class PlainJsonParser(JSONParser):
     def parse(self, stream: Any, media_type: Any = None, parser_context: Any = None) -> Any:
         try:
-            data = super().parse(stream, media_type, parser_context)
+            # The contract says UTF-8. Whoever sends could otherwise choose an encoding that takes minutes to read.
+            data = super().parse(stream, media_type, {**(parser_context or {}), "encoding": "utf-8"})
         except RecursionError as exc:
             raise ParseError from exc
         check(data)
