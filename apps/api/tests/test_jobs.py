@@ -211,14 +211,16 @@ def test_a_failure_waits_for_the_piece_before_it_holds_the_run(admin_db: Admin) 
         with ThreadPoolExecutor(1) as pool:
             failed = pool.submit(failing.execute, "select private.fail_work(%s, 'X')", (run,))
             waits = "select wait_event_type = 'Lock' from pg_stat_activity where pid = %s"
-            for _ in range(100):
-                if admin_db.execute(waits, (failing.info.backend_pid,)).fetchone() == (True,):
-                    break
-                time.sleep(0.05)
-            else:
-                pytest.fail("it doesn't wait for the piece")
-            admin_db.execute("select 1 from private.job_run for update nowait")
-            holder.rollback()
+            try:
+                for _ in range(100):
+                    if admin_db.execute(waits, (failing.info.backend_pid,)).fetchone() == (True,):
+                        break
+                    time.sleep(0.05)
+                else:
+                    pytest.fail("it doesn't wait for the piece")
+                admin_db.execute("select 1 from private.job_run for update nowait")
+            finally:
+                holder.rollback()  # Also when the test fails: the pool waits for its thread.
             failed.result(timeout=10)
 
 
