@@ -6,7 +6,7 @@ An answer never carries a stack trace, SQL or an exception's own words. Those go
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import structlog
@@ -114,6 +114,11 @@ def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
     return Response(
         error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
     )
+
+
+def outside_a_view(code: str) -> Callable[..., HttpResponse]:
+    """What Django calls for an error that no view answered, in place of its own page (credteller/urls.py)."""
+    return lambda _request, *_args, **_kwargs: problem_response(ApiError(code))
 
 
 def problem_response(error: ApiError) -> HttpResponse:

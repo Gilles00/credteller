@@ -18,7 +18,7 @@ class Handler(WSGIHandler):
 
     def __call__(self, environ: WSGIEnvironment, start_response: StartResponse) -> HttpResponseBase:
         try:
-            self.request_class(environ)  # Reads the headers only, and the body not yet.
+            self.request_class(environ.copy())  # A copy, because it writes in what it gets. The body isn't read yet.
         except Exception:  # noqa: BLE001 - whatever is wrong with it, RequestGuardMiddleware refuses it
             environ |= {UNREADABLE: True, "PATH_INFO": "/", "SCRIPT_NAME": "", "CONTENT_TYPE": "", "QUERY_STRING": ""}
         return super().__call__(environ, start_response)
