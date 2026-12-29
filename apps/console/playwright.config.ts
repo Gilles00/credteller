@@ -22,13 +22,13 @@ export default defineConfig({
       command: 'pnpm exec next start --port 3102',
       url: origin,
       reuseExistingServer: false,
-      env: { API_ORIGIN, SHOW_COMPONENTS: 'yes' },
+      env: { API_ORIGIN, SHOW_COMPONENTS: 'yes', MADE_UP_USERS: 'yes' },
     },
     {
       command: 'pnpm exec next start --port 3103',
       url: HIDDEN_ORIGIN,
       reuseExistingServer: false,
-      env: { API_ORIGIN, SHOW_COMPONENTS: '' },
+      env: { API_ORIGIN, SHOW_COMPONENTS: '', MADE_UP_USERS: '' },
     },
   ],
 });

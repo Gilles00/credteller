@@ -17,6 +17,6 @@ export default defineConfig({
     command: 'pnpm exec next start --port 3101',
     url: origin,
     reuseExistingServer: false,
-    env: { API_ORIGIN: process.env.API_ORIGIN ?? 'http://127.0.0.1:8000' },
+    env: { API_ORIGIN: process.env.API_ORIGIN ?? 'http://127.0.0.1:8000', MADE_UP_USERS: 'yes' },
   },
 });
