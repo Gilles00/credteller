@@ -131,6 +131,12 @@ test('the new version stays when the pipeline is not let in', async () => {
   }
 });
 
+test('the version before stays when the pipeline is not let in after going back', async () => {
+  const w = world({ newVersion: bad(500), oldVersion: bad(429) });
+  await assert.rejects(w.check(), /The version before is live again\. The pipeline isn't let in/);
+  assert.deepEqual([w.promoted, w.live], [['old'], 'old']);
+});
+
 test('what somebody made live by hand meanwhile stays', async () => {
   const w = world({ newVersion: bad(500) });
   VERSIONS.hand = 'app-hand-team.vercel.app';

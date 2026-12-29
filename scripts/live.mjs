@@ -139,8 +139,10 @@ export async function check({ hub, app, sha, target, made, before, request = fet
 
   const notBack = await makeLive({ hub, address, id: beforeId, time });
   if (notBack) throw stop(`The version before is NOT back, put it back by hand: ${notBack.what}.`);
-  if (!(await until(() => problem({ app, address, target, request }), time)))
-    throw stop('The version before is live again, and works.');
+  const still = await until(() => problem({ app, address, target, request }), time);
+  if (!still) throw stop('The version before is live again, and works.');
+  if (still.unsure)
+    throw stop("The version before is live again. The pipeline isn't let in to see whether it works: look yourself.");
   const notForward = await makeLive({ hub, address, id: version.id, time });
   throw stop(
     notForward
