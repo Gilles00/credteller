@@ -124,7 +124,9 @@ dashboard wakes it, with everything still in it.
 
 ## 4. Vercel, for staging (M0.10)
 
-On your free Hobby account import the GitHub repository **four times**, changing only the name and the root directory:
+On your free Hobby account make **four projects**, with these names and root directories. Connect web, lender and console to the GitHub repository
+(**Settings → Git**), for a preview with each pull request, with Vercel's comments off and **Git Fork Protection** on. The API stays unconnected: it has no
+previews. `develop` and `main` are deployed by the pipeline only (`git.deploymentEnabled` in `apps/*/vercel.json`).
 
 | Project | Root directory | Gives |
 |---|---|---|
