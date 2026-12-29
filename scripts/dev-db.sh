@@ -23,6 +23,7 @@ start() {
       -c "create table local_dev.applied (name text primary key, checksum text not null)"
   elif ! running; then
     pg_start "$DIR"
+    pg_prepare
   fi
   local file name now before
   for file in $(migrations "$ROOT"); do

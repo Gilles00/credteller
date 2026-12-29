@@ -11,5 +11,5 @@ RUN set -eux; \
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google.asc] https://dl.google.com/linux/chrome/deb/ stable main" \
       > /etc/apt/sources.list.d/google-chrome.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends postgresql-17 postgresql-17-pgtap google-chrome-stable; \
+    apt-get install -y --no-install-recommends postgresql-17 postgresql-17-cron postgresql-17-pgtap google-chrome-stable; \
     rm -rf /var/lib/apt/lists/*
