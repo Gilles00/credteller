@@ -73,17 +73,17 @@ def signed_call(request: HttpRequest, queue: str) -> UUID | None:
         return None
 
 
-def _do(piece: Piece) -> bool:
+def _do(run_id: int, job: str, company_id: UUID | None, actor_id: UUID | None, data: str) -> bool:
     try:
         with system_transaction():
-            HANDLERS[piece.job](piece)
-            execute(_FINISH, (piece.run_id,))
+            HANDLERS[job](Piece(run_id, job, company_id, actor_id, json.loads(data)))
+            execute(_FINISH, (run_id,))
     except Exception as exc:  # noqa: BLE001 - one piece that fails doesn't stop the others, and comes back by itself
         # The kind only: an error's own words can quote a person's data.
         kind = type(exc.__cause__ if isinstance(exc, DatabaseError) and exc.__cause__ else exc).__name__
         with system_transaction():
-            [(given_up,)] = execute(_FAIL, (piece.run_id, kind))
-        log.error("job_given_up" if given_up else "job_failed", job=piece.job, error=kind)
+            [(given_up,)] = execute(_FAIL, (run_id, kind))
+        log.error("job_given_up" if given_up else "job_failed", job=job, error=kind)
         return False
     return True
 
@@ -103,8 +103,7 @@ def answer_call(call: UUID, queue: str) -> dict[str, int]:
             taken = execute(_TAKE, (queue,))
         if not taken:
             break
-        [(run_id, job, company_id, actor_id, data)] = taken
-        count["done" if _do(Piece(run_id, job, company_id, actor_id, json.loads(data))) else "failed"] += 1
+        count["done" if _do(*taken[0]) else "failed"] += 1
     return count
 
 
@@ -112,15 +111,22 @@ class JobsView(ApiView):
     access = Access.CLOCK
     limit = Limit("jobs", per_address=60)
     safe_twice = "a signed call works once"
+    signed: UUID | None = None
     call: UUID
 
-    def check_permissions(self, request: Request) -> None:
-        # Everything that is wrong gets the same answer, so that a stranger learns nothing.
+    def _count_visitor(self, request: HttpRequest) -> None:
+        # Only calls that nobody signed count. Otherwise a stranger who shares an address with the clock could use up
+        # its limit, and stop all work. A signed call works once, which is limit enough.
         queue = self.kwargs["queue"]
-        call = signed_call(request._request, queue) if queue in QUEUES else None
-        if call is None:
+        self.signed = signed_call(request, queue) if queue in QUEUES else None
+        if self.signed is None:
+            super()._count_visitor(request)
+
+    def check_permissions(self, _request: Request) -> None:
+        # Everything that is wrong gets the same answer, so that a stranger learns nothing.
+        if self.signed is None:
             raise ApiError("NOT_FOUND")
-        self.call = call
+        self.call = self.signed
 
     @extend_schema(exclude=True)  # Its contract is docs/contracts/jobs.md: no app ever calls it.
     def post(self, _request: Request, queue: str) -> Response:

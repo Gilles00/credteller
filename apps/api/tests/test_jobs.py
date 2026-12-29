@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -19,10 +20,12 @@ from django.test import Client
 
 from credteller.core import jobs
 from credteller.core.db import execute
+from credteller.core.limits import Limit
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("database", "_empty")]
 
 Admin = psycopg.Connection[tuple[object, ...]]
+ADMIN_URL = os.environ.get("TEST_ADMIN_DATABASE_URL", "")
 URL = "/internal/jobs/nightly"
 BODY = '{"queue": "nightly"}'
 
@@ -59,6 +62,17 @@ def put(admin_db: Admin, pieces: int = 1) -> None:
 def one(admin_db: Admin, sql: str) -> object:
     [(value,)] = admin_db.execute(sql).fetchall()  # type: ignore[arg-type]
     return value
+
+
+def together(times: int, header: str | None = None) -> list[tuple[int, Any]]:
+    def send(_: int) -> tuple[int, Any]:
+        try:
+            return call(header)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(times) as pool:
+        return list(pool.map(send, range(times)))
 
 
 WAITING = "select count(*)::int from pgmq.q_nightly"
@@ -125,6 +139,20 @@ def test_a_call_works_once(admin_db: Admin) -> None:
     assert (one(admin_db, WAITING), one(admin_db, RUNS)) == (1, 0)
 
 
+def test_the_same_call_at_the_same_moment_is_answered_once(admin_db: Admin) -> None:
+    put(admin_db, 3)
+    header = signed()
+    assert sorted(status for status, _ in together(6, header)) == [200, 404, 404, 404, 404, 404]
+    assert (one(admin_db, WAITING), one(admin_db, RUNS)) == (0, 3)
+
+
+def test_a_stranger_cannot_use_up_the_limit_of_the_clock(admin_db: Admin, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs.JobsView, "limit", Limit("jobs", per_address=2))
+    put(admin_db)
+    assert [call("")[0] for _ in range(4)] == [404, 404, 429, 429]
+    assert call() == (200, {"done": 1, "failed": 0})
+
+
 def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
     admin_db: Admin, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -134,14 +162,16 @@ def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
         tries.append(piece.data)
         execute("select private.use_call(%s)", (uuid4(),))  # Something that it changes.
         if len(tries) == 1:
-            raise ValueError("NIN CM12345678ABCD is wrong")
+            raise ValueError("Nakato Grace is wrong")  # Words that the log's own search for numbers doesn't take out.
 
     monkeypatch.setitem(jobs.HANDLERS, "clean_up", half)
     put(admin_db)
     assert call() == (200, {"done": 0, "failed": 1})
     assert one(admin_db, "select count(*)::int from private.job_call") == 1  # The call's own, and not the work's.
     assert one(admin_db, "select error from private.job_run") == "ValueError"
-    assert "CM12345678ABCD" not in capsys.readouterr().out
+    log = capsys.readouterr().out
+    assert "job_failed" in log
+    assert "Nakato" not in log
     assert call() == (200, {"done": 0, "failed": 0}), "not before a minute has gone by"
     admin_db.execute("update pgmq.q_nightly set vt = clock_timestamp()")
     assert call() == (200, {"done": 1, "failed": 0})
@@ -159,6 +189,13 @@ def test_one_piece_that_fails_does_not_stop_the_others(admin_db: Admin, monkeypa
     put(admin_db, 3)
     assert call() == (200, {"done": 2, "failed": 1})
     assert one(admin_db, "select error from private.job_run where error is not null") == "DivisionByZero"
+
+
+def test_data_that_cannot_be_read_does_not_stop_the_others(admin_db: Admin) -> None:
+    admin_db.execute("select private.put_work('clean_up', jsonb_build_object('n', repeat('9', 5000)::numeric))")
+    put(admin_db, 2)
+    assert call() == (200, {"done": 2, "failed": 1})
+    assert one(admin_db, "select error from private.job_run where error is not null") == "ValueError"
 
 
 def test_a_piece_that_took_too_long_is_undone(admin_db: Admin, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -188,15 +225,7 @@ def test_a_call_does_twenty_pieces_and_starts_nothing_late(admin_db: Admin, monk
 
 def test_calls_at_the_same_moment_share_the_work(admin_db: Admin) -> None:
     put(admin_db, 12)
-
-    def send(_: int) -> tuple[int, Any]:
-        try:
-            return call()
-        finally:
-            connection.close()
-
-    with ThreadPoolExecutor(4) as pool:
-        answers = list(pool.map(send, range(4)))
+    answers = together(4)
     assert {status for status, _ in answers} == {200}
     assert (sum(body["done"] for _, body in answers), sum(body["failed"] for _, body in answers)) == (12, 0)
     assert (one(admin_db, WAITING), one(admin_db, RUNS)) == (0, 12)
@@ -206,7 +235,7 @@ def test_a_failure_waits_for_the_piece_before_it_holds_the_run(admin_db: Admin) 
     """The same order as taking a piece. The other way round, the two would wait for each other."""
     put(admin_db)
     run = one(admin_db, "select run_id from private.take_work('nightly')")
-    with psycopg.connect(admin_db.info.dsn) as holder, psycopg.connect(admin_db.info.dsn) as failing:
+    with psycopg.connect(ADMIN_URL) as holder, psycopg.connect(ADMIN_URL) as failing:
         holder.execute("select 1 from pgmq.q_nightly for update")
         with ThreadPoolExecutor(1) as pool:
             failed = pool.submit(failing.execute, "select private.fail_work(%s, 'X')", (run,))

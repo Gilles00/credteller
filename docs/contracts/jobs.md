@@ -25,6 +25,8 @@ A call is good for 5 minutes, and once. It never holds the key, or anything abou
 |---|---|
 | 200 `{"done": 3, "failed": 0}` | How many pieces this call did, and how many went wrong. Those come back by themselves |
 | 404 `NOT_FOUND` | No signature, a wrong one, one that is too old or was used before, or a queue that doesn't exist. All the same, so that a stranger learns nothing |
-| 429 `TOO_MANY_REQUESTS` | Too many calls from one address |
+| 429 `TOO_MANY_REQUESTS` | Too many calls without a good signature from one address. A signed one is never counted |
+
+The address itself is no secret: another method than POST gets 405, like everywhere.
 
 Nobody has to send a call again: the clock looks every minute, and calls for as long as work waits.
