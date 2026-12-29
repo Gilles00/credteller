@@ -35,8 +35,10 @@ OK = (200, {"status": "ok"})
 TROUBLE = (503, {"status": "trouble"})
 
 
-def test_all_is_well() -> None:
+def test_all_is_well(admin_db: Admin) -> None:
     assert ask() == {"late": OK, "failed": OK}
+    # A count of their own, so that they never use up the one of /v1/health.
+    assert admin_db.execute("select distinct name from private.rate_limit").fetchall() == [("work_health",)]
 
 
 def test_work_that_nobody_takes_raises_only_its_own_alarm(admin_db: Admin) -> None:
@@ -64,5 +66,5 @@ def test_a_database_error_is_never_all_is_well(monkeypatch: pytest.MonkeyPatch, 
     monkeypatch.setattr(health, "execute", refuse)
     for name in ("late", "failed"):
         answer = Client(raise_request_exception=False).get(f"/v1/health/{name}")
-        assert answer.status_code in {500, 503}
+        assert answer.status_code == 503
         assert "pgmq" not in answer.content.decode()

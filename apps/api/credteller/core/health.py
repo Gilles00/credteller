@@ -58,7 +58,7 @@ def _work_health(*, trouble: bool) -> Response:
 
 
 # Two addresses, because an outside check tells only that something changed: with one, work that failed would hide that
-# the clock has stopped. A database that can't be reached is a 503 too, or a 500: never "ok".
+# the clock has stopped. A database that can't be reached is a 503 too, and never "ok".
 _ANSWERS = {200: WorkHealthSerializer, 429: TOO_MANY, 503: WorkHealthSerializer}
 
 
