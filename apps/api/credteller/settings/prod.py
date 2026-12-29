@@ -29,5 +29,11 @@ VISITOR_ADDRESS_META = "HTTP_X_FORWARDED_FOR"
 VISITOR_SIGNING_KEYS = env.items("VISITOR_SIGNING_KEYS")
 if not VISITOR_SIGNING_KEYS or any(len(key) < MIN_KEY_LENGTH for key in VISITOR_SIGNING_KEYS):
     env.problem(f"VISITOR_SIGNING_KEYS must have keys of at least {MIN_KEY_LENGTH} characters")
+# The same key as job_signing_key in Supabase's vault, and never one of the apps'. Two while it is being changed.
+JOB_SIGNING_KEYS = env.items("JOB_SIGNING_KEYS")
+if not JOB_SIGNING_KEYS or any(len(key) < MIN_KEY_LENGTH for key in JOB_SIGNING_KEYS):
+    env.problem(f"JOB_SIGNING_KEYS must have keys of at least {MIN_KEY_LENGTH} characters")
+if set(JOB_SIGNING_KEYS) & set(VISITOR_SIGNING_KEYS):
+    env.problem("JOB_SIGNING_KEYS must not have a key of VISITOR_SIGNING_KEYS")
 
 env.check()
