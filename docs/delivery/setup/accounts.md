@@ -91,7 +91,7 @@ Then make the Codespace: [cloud-development.md](cloud-development.md). It has it
 
 ## 3. Supabase, for staging (M0.10)
 
-> CredTeller has a Supabase account of its own, apart from Veryheard's. It may have
+> CredTeller has a Supabase account of its own. It may have
 > [two free projects at work at one time](https://supabase.com/pricing): `credteller-dev` is the first, and `credteller-staging` takes the second.
 
 `credteller-dev`, in the same organisation, is for **development**. It is never renamed or used as staging: `credteller-staging` is a project of

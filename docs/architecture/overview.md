@@ -108,6 +108,6 @@ libraries.
 
 ## Region
 
-`dub1` on Vercel and `eu-west-1` on Supabase (both Ireland), as for Veryheard, until M0.10 measures it from a phone in Uganda.
+`dub1` on Vercel and `eu-west-1` on Supabase (both Ireland), until M0.10 measures it from a phone in Uganda.
 The two must be in the same city, because each request goes to the database several times. **The region of a Supabase project
 can't be changed later,** so measure on staging before `credteller-production` is made (M14).
