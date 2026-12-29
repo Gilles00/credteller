@@ -1,5 +1,6 @@
 from django.urls import path
 
+from credteller.core.errors import outside_a_view
 from credteller.core.health import HealthView
 from credteller.core.jobs import JobsView
 
@@ -8,3 +9,8 @@ urlpatterns = [
     # Outside v1, which is all that the apps pass on: only the clock calls this.
     path("internal/jobs/<slug:queue>", JobsView.as_view(), name="jobs"),
 ]
+
+handler400 = outside_a_view("BAD_REQUEST")
+handler403 = outside_a_view("NOT_ALLOWED")
+handler404 = outside_a_view("NOT_FOUND")
+handler500 = outside_a_view("INTERNAL")
