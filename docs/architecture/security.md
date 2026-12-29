@@ -23,6 +23,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A false payment notice** | We always ask Pesapal ourselves, and compare amount, currency and reference | M7 |
 | **Paying once, getting twice** | Each payment, check, repayment and SMS has one id and is counted once, with the row locked | M4 to M9 |
 | **A dangerous file** | Type by content, size, a clean copy, random names, private buckets, links that end | M2 |
+| **A body that breaks the code behind it**: nested without end, half characters, another encoding, a very long list | One reader for all JSON refuses the first two and reads only UTF-8 (`credteller/core/parsers.py`). A list is a `ShortList`, which counts before it looks (`credteller/core/fields.py`), and an endpoint for something small says how small (`most_bytes`) | Now, a rule for review |
 | **A formula in a spreadsheet** | Written as text in what we make, never run in what we read | M10, M13 |
 | **The server opening an address someone gave it** (SSRF) | The API never opens an address that a user typed. Map links are only shown | Now, a rule for review |
 | **A secret in the code** | Gitleaks reads every commit; GitHub refuses a push with a known kind of key; only names of settings are in the repository; development needs no secret at all | Now |
@@ -31,9 +32,10 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A package with a hole, or a hijacked one** | [dependencies.md](dependencies.md) | Now |
 | **The pipeline itself** | Actions pinned to a commit, the least rights in each job, no secret in a pull request's run, `zizmor`, and Gordon's **Approve** before production | Now |
 | **A coding agent that is misled** by words on a page, in a package or in an issue, or makes a mistake | Until launch: its keys reach CredTeller's own repositories and Supabase organisation, end after 90 days, and everyone in the data is made up. Vercel's key reaches Gordon's other projects there too: the rule in `AGENTS.md` is all that stops that. Before real people come in, the keys are taken back | Now, M14 |
+| **Private words in an error report** at another company | Each message is made from a fixed list of fields: never an error's own words, a value, an address or a body. A test names every field. What an app tells is refused when it has any other field. That stops accidents: someone who wants to can still write words in the shape of a file's name, but only words they already know | Now |
 | **A staff member looking around** | NINs are hidden; showing one needs a right and a reason and is written down; staff have no way to a lender's private papers | M2, M11 |
 | **Losing the data** | Daily copies, one kept with another company, and a practice of putting one back | M14 |
-| **A flood of requests** | Vercel's firewall, limits in the API, a 5-second stop on each query, "attack mode" by hand | M0.7, M14 |
+| **A flood of requests** | Vercel's firewall, limits in the API, a 5-second stop on each query, "attack mode" by hand | Now; the firewall M0.10, M14 |
 
 ## Which check runs when
 
@@ -50,7 +52,10 @@ attacks on systems like this come from people who have an account, so the rules 
 | Secret | Lives in | Changed |
 |---|---|---|
 | Password of `credteller_api` | Vercel, for each environment (Sensitive). Made with `pnpm db:role-password`, so that Supabase never sees it | Every 6 months, or when someone leaves |
-| `DJANGO_SECRET_KEY`, keys for codes and job signatures | Vercel (Sensitive) | Every year; two work at the same time during the change |
+| `DJANGO_SECRET_KEY`, keys for codes | Vercel (Sensitive) | Every year; two work at the same time during the change |
+| `VISITOR_SIGNING_KEYS` of the API, `VISITOR_SIGNING_KEY` of the apps | Vercel (Sensitive), the same value | Every year; two work at the same time during the change |
+| `JOB_SIGNING_KEYS` of the API, `job_signing_key` of the clock | Vercel (Sensitive) and Supabase's vault, the same value | Every year; two work at the same time during the change |
+| `SENTRY_DSN` of the API. It can only send errors, never read them | Vercel (Sensitive) | When someone misuses it |
 | Pesapal, SMS and email keys | Vercel (Sensitive) | Every year |
 | Key for NINs | Supabase's vault | Only with a plan: every NIN's code must be made again |
 | The coding agents' keys for GitHub, Supabase and Vercel | Gordon's Codespaces secrets, until launch | Every 90 days, with an end date |

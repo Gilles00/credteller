@@ -22,8 +22,22 @@ describe('settings', () => {
     }).toThrow('NEXT_PUBLIC_DATABASE_URL');
   });
 
+  it('lets only the one public variable through that Vercel always adds', () => {
+    const names = { NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG: '{}' };
+    expect(() => {
+      refuseUnknownPublicNames(names);
+    }).not.toThrow();
+    expect(() => {
+      refuseUnknownPublicNames({ ...names, NEXT_PUBLIC_VERCEL_GIT_COMMIT_AUTHOR_NAME: 'x' });
+    }).toThrow(/: NEXT_PUBLIC_VERCEL_GIT_COMMIT_AUTHOR_NAME$/);
+  });
+
+  it('stops a build for an API on the internet without the key for the visitor’s address', () => {
+    expect(() => apiRewrites({ API_ORIGIN: 'https://api.example.test' })).toThrow('VISITOR_SIGNING_KEY');
+  });
+
   it('passes only /api/v1 on to the API', () => {
-    expect(apiRewrites({ API_ORIGIN: 'https://api.example.test' })).toEqual([
+    expect(apiRewrites({ API_ORIGIN: 'https://api.example.test', VISITOR_SIGNING_KEY: 'k'.repeat(32) })).toEqual([
       { source: '/api/v1/:path*', destination: 'https://api.example.test/v1/:path*' },
     ]);
   });

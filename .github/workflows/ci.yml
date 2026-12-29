@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -77,16 +77,21 @@ jobs:
 
   api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    # A merge runs every test: what is deployed is the whole commit, and not only what this merge changed. GitHub also skips a
+    # deployment when any job before it was skipped.
+    if: github.event_name == 'push' || needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
+      # Linux may give this port to any outgoing connection, and then the database can't start.
+      - name: Keep the database's port free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54322
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
@@ -124,7 +129,7 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -136,7 +141,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -169,7 +174,7 @@ jobs:
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # only needed if an organisation owns the repository
       - name: Known vulnerabilities in every lockfile
         if: '!cancelled()'
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         with:
           scan-args: |-
             --recursive
@@ -188,10 +193,13 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Everything that ran passed
+      - name: Everything that ran passed, and for a merge everything ran
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped") and .changes.result == "success"'
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "$RESULTS" | jq -e --arg event "$EVENT" '.changes.result == "success" and
+            all(.[]; .result == "success" or (.result == "skipped" and $event == "pull_request"))'
 
   staging:
     needs: ci-ok

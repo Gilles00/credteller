@@ -6,6 +6,8 @@ files in supabase/migrations own the database (docs/architecture/database.md).
 
 from pathlib import Path
 
+from credteller.settings.env import Sentry
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 DEBUG = False
@@ -55,7 +57,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["credteller.core.permissions.DenyAll"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_PARSER_CLASSES": ["credteller.core.parsers.PlainJsonParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "credteller.core.errors.exception_handler",
     "DEFAULT_METADATA_CLASS": None,
@@ -74,5 +76,14 @@ SPECTACULAR_SETTINGS = {
 # Which environment this is: development, test, staging or production. Shown by GET /v1/health.
 APP_ENV = "development"
 APP_VERSION = "dev"
+
+# Where the address of whoever calls the API stands, and the keys with which the apps sign their visitor's address
+# (credteller/core/visitor.py). Without keys no app is believed.
+VISITOR_ADDRESS_META = "REMOTE_ADDR"
+VISITOR_SIGNING_KEYS: list[str] = []
+# The keys with which the clock signs its calls (credteller/core/jobs.py). Without keys no call is answered.
+JOB_SIGNING_KEYS: list[str] = []
+# Where errors are told (credteller/core/problems.py). None: only in the log.
+SENTRY: Sentry | None = None
 
 LOGGING_CONFIG = None  # credteller.core.logging sets logging up once.

@@ -70,19 +70,20 @@ Then, in the **Settings** of `credteller` (the agent does this in M0.1):
 
 **Check:** the Actions page is green for `develop`. Staging says "isn't set up yet"; that is right.
 
-## 2. Three keys for the agents, and your cloud computer
+## 2. Four keys for the agents, and your cloud computer
 
-Claude Code, Codex and OpenCode share these keys, so each can work on GitHub, Supabase and Vercel without asking you. Make each on its own
+Claude Code, Codex and OpenCode share these keys, so each can work on GitHub, Supabase, Vercel and Figma without asking you. Make each on its own
 website, with an end date of 90 days. Put it in GitHub → your **Settings → Codespaces → New secret**, for the repository `credteller` only, and
 nowhere else.
 
 | Name of the secret | Where you make it | What to choose |
 |---|---|---|
 | `GH_TOKEN` | GitHub → Settings → Developer settings → Personal access tokens → Fine-grained | **Only** `credteller` and `credteller-spec`. Read and write: Actions, Administration, Contents, Environments, Pull requests, Secrets, Variables, Workflows. Read: Code scanning alerts, Commit statuses, Dependabot alerts, Secret scanning alerts |
-| `SUPABASE_ACCESS_TOKEN` | First a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens Veryheard too |
+| `SUPABASE_ACCESS_TOKEN` | In CredTeller's own Supabase account: first a new organisation `CredTeller`, on the Free plan. Then [your access tokens](https://supabase.com/dashboard/account/tokens) | All projects in the organisation **`CredTeller` only**, with every permission. Not `supabase login`: that key opens the whole account |
 | `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
+| `FIGMA_TOKEN` | Figma → Settings → Security → Personal access tokens | Reading files is enough. It is sent as the header `X-Figma-Token` |
 
-The last two can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
+Those for Supabase and Vercel can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
 
 Then make the Codespace: [cloud-development.md](cloud-development.md). It has its own database, and one command puts the three agents on it.
 
@@ -90,10 +91,13 @@ Then make the Codespace: [cloud-development.md](cloud-development.md). It has it
 
 ## 3. Supabase, for staging (M0.10)
 
-> You can have [two free projects at work at one time](https://supabase.com/pricing), in all your organisations together. On 23 December 2026
-> `veryheard-dev` and `veryheard-staging` were both running, so pause one of them first.
+> CredTeller has a Supabase account of its own. It may have
+> [two free projects at work at one time](https://supabase.com/pricing): `credteller-dev` is the first, and `credteller-staging` takes the second.
 
-Pausing is for Gordon: the agent's key doesn't open Veryheard. In the organisation `CredTeller` make a project **`credteller-staging`**, region
+`credteller-dev`, in the same organisation, is for **development**. It is never renamed or used as staging: `credteller-staging` is a project of
+its own.
+
+In the organisation `CredTeller` make a project **`credteller-staging`**, region
 **West EU (Ireland)**, with a random password that is written only to a file that Git ignores. In the project:
 
 1. **Settings → Data API**: turn it **off**. **Authentication → Sign In / Providers**: turn off new sign-ups, and every provider.
@@ -105,14 +109,24 @@ Pausing is for Gordon: the agent's key doesn't open Veryheard. In the organisati
    comment on database postgres is 'credteller-staging';
    ```
 
-4. **Connect → Session pooler**: copy the address (port 5432) and put the password in it. This is `DATABASE_ADMIN_URL` in step 5.
+4. **SQL Editor**, once the first deployment has gone through: tell the clock where the API is, and give it the key of `JOB_SIGNING_KEYS` in step 4.
+   Without them no background work is done, and `cron.job_run_details` says so:
+
+   ```sql
+   select vault.create_secret('https://credteller-api-staging.vercel.app', 'api_origin');
+   select vault.create_secret('<the key>', 'job_signing_key');
+   ```
+
+5. **Connect → Session pooler**: copy the address (port 5432) and put the password in it. This is `DATABASE_ADMIN_URL` in step 5.
 
 A free project sleeps after about a week with little use. Then a deployment stops with an error, and **Resume project** in Supabase's
 dashboard wakes it, with everything still in it.
 
 ## 4. Vercel, for staging (M0.10)
 
-On your free Hobby account import the GitHub repository **four times**, changing only the name and the root directory:
+On your free Hobby account make **four projects**, with these names and root directories. Connect web, lender and console to the GitHub repository
+(**Settings → Git**), for a preview with each pull request, with Vercel's comments off and **Git Fork Protection** on. The API stays unconnected: it has no
+previews. `develop` and `main` are deployed by the pipeline only (`git.deploymentEnabled` in `apps/*/vercel.json`).
 
 | Project | Root directory | Gives |
 |---|---|---|
@@ -124,6 +138,9 @@ On your free Hobby account import the GitHub repository **four times**, changing
 The first build may fail, because the settings are still missing. In each project: **Functions** region Dublin, and leave **Deployment
 Protection** as it is (previews are behind Vercel's sign-in, the project's own address is open).
 
+In each project, **Settings → Environment Variables**: "Automatically expose System Environment Variables" **off**. With it Vercel adds public variables with the
+commit's words and author, and an app refuses to be built with a public variable that it doesn't know.
+
 **Environment variables:**
 
 | Project | Name | Value | For |
@@ -131,11 +148,22 @@ Protection** as it is (previews are behind Vercel's sign-in, the project's own a
 | api | `APP_ENV` | `staging` | Production |
 | api | `DATABASE_URL` (Sensitive) | See below | Production |
 | api | `DJANGO_SECRET_KEY` (Sensitive) | `openssl rand -base64 60` | Production |
+| api | `VISITOR_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32` | Production |
+| api | `JOB_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32`, another one than the line above | Production |
+| api | `SENTRY_DSN` (Sensitive) | See step 8. Staging starts without it, production doesn't | Production |
+| web, lender, console | `VISITOR_SIGNING_KEY` (Sensitive) | The same value | Production **and Preview** |
 | api | `DJANGO_ALLOWED_HOSTS` | `credteller-api-staging.vercel.app` | Production |
 | web, lender, console | `API_ORIGIN` | `https://credteller-api-staging.vercel.app` | Production **and Preview** |
 
 "Production" here is Vercel's word for a project's main address. Staging and production are separate projects, so staging can never read
 production's secrets. Use the addresses that Vercel really gave you.
+
+**The firewall:** in each of the three **web** projects, **Firewall → Configure → New Rule**: *if* the path starts with `/`, *then* rate limit,
+fixed window, 60 seconds, 3000 requests, counted by IP address, and answer with 429. It counts every page and picture, and a phone company puts
+many people behind one address, so it stays far above the limits of the API. The free plan allows
+[one such rule in each project](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting), and that is enough. **Not in the API's
+project:** all visitors reach it through the apps, from Vercel's own addresses, so a rule there would stop everyone at once. The API counts by
+itself. To change the key of the visitor's address: put the new one next to the old one in the API, then in the apps, then take the old one out.
 
 **`DATABASE_URL`:** the first deployment makes the database user `credteller_api`, which has no password yet. So do step 5, let the pipeline
 run once (the API step fails), then run `pnpm db:role-password` in the Codespace. It makes a password and a line for Supabase's
@@ -196,6 +224,8 @@ Not now. When the first real lender is near:
 
 | Company | Milestone | Now |
 |---|---|---|
+| [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. Make an organisation `credteller` and choose **US** for its data: it can't move later. In it a project `credteller-api` (Python, Django). **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
+| [HetrixTools](https://hetrixtools.com/), for the outside check | M0.9, once M0.10 has made the addresses | The free plan. Every minute: the three apps, and the API's `/v1/health`, `/v1/health/late` and `/v1/health/failed`. Only the answer 200 counts as up. Sign in at least once every 90 days, or it stops |
 | Email (Q20) | M1, and only for staging. In development emails are shown on a page | A free plan, for example [Brevo's 300 a day](https://help.brevo.com/hc/en-us/articles/208580669) |
 | Pesapal's demo keys (Q30) | M7 | You have a demo account |
 | SMS (Q42) | M7. No code and no invitation needs an SMS | Nothing |

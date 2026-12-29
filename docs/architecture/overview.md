@@ -50,7 +50,7 @@ apps/lender/      TypeScript: Loan management and Network only, on phones and co
 apps/web/         TypeScript: the website, the legal pages and the borrower's own page
 apps/console/     TypeScript: CredTeller staff and sales reps
 packages/core/    TypeScript shared by the apps: security headers, settings, money, dates, phone numbers
-packages/ui/      TypeScript shared by the apps: the theme from Figma and the components
+packages/ui/      TypeScript shared by the apps: the theme from Figma and the components (see them at /components in the console)
 supabase/         SQL: migrations, and the tests of the access rules
 docs/contracts/   the API, and the shared examples for money
 design/tokens/    colours, type and spacing, from Figma
@@ -88,9 +88,9 @@ The hosting can change later (D85). So the parts that belong to one company are 
 
 | Used from | What | How it would move |
 |---|---|---|
-| Supabase | Postgres | Any Postgres 17. All tables, access rules and functions are plain SQL in `supabase/migrations`; only the file with the extensions is Supabase's |
+| Supabase | Postgres | Any Postgres 17. All tables, access rules and functions are plain SQL in `supabase/migrations`; only the files with `extensions` in their name are Supabase's |
 | Supabase | Files | One Python module makes the signed links; any storage that speaks S3 can replace it |
-| Supabase | Queue and clock (`pgmq`, `pg_cron`) | Extensions that can be installed on any Postgres, behind one Python module |
+| Supabase | Queue, clock and calls (`pgmq`, `pg_cron`, `pg_net`), and the vault for two settings | Extensions that can be installed on any Postgres, behind a few functions in `private` |
 | Vercel | Runs Django and Next.js | Both also run on an ordinary Linux server |
 
 Two things follow. CredTeller has its **own sign-in** ([sign-in.md](sign-in.md)), and nothing in the apps uses Supabase's
@@ -108,6 +108,6 @@ libraries.
 
 ## Region
 
-`dub1` on Vercel and `eu-west-1` on Supabase (both Ireland), as for Veryheard, until M0.10 measures it from a phone in Uganda.
+`dub1` on Vercel and `eu-west-1` on Supabase (both Ireland), until M0.10 measures it from a phone in Uganda.
 The two must be in the same city, because each request goes to the database several times. **The region of a Supabase project
 can't be changed later,** so measure on staging before `credteller-production` is made (M14).

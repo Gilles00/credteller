@@ -8,8 +8,12 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
+from django.test import RequestFactory
 from django.urls import URLPattern, URLResolver, get_resolver
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.request import Request
 
+from credteller.core.limits import HEALTH, Limit
 from credteller.core.views import Access, ApiView
 
 PACKAGE = Path(__file__).resolve().parents[1] / "credteller"
@@ -101,12 +105,54 @@ def test_every_endpoint_says_who_may_open_it() -> None:
         assert issubclass(view, ApiView), route
         assert isinstance(view.access, Access), route
     # The full list of what anyone can open. A new public endpoint is added here on purpose, in review.
-    assert {route for route, view in views if view.access is Access.PUBLIC} == {"v1/health"}
+    public = {"v1/health", "v1/health/late", "v1/health/failed", "v1/problems"}
+    assert {route for route, view in views if view.access is Access.PUBLIC} == public
+    # Nothing under v1, because the apps pass that on.
+    assert {route for route, view in views if view.access is Access.CLOCK} == {"internal/jobs/<slug:queue>"}
+
+
+def test_an_endpoint_for_the_clock_stays_closed_until_it_checks_the_signature() -> None:
+    parts = {"access": Access.CLOCK, "limit": HEALTH, "safe_twice": "x", "post": lambda *_: None}
+    view = type("Unchecked", (ApiView,), parts)
+    with pytest.raises(PermissionDenied):
+        view().check_permissions(Request(RequestFactory().post("/")))
 
 
 def test_an_endpoint_that_says_nothing_is_refused() -> None:
     with pytest.raises(TypeError, match="who may open it"):
         type("Forgotten", (ApiView,), {})
+
+
+def test_every_endpoint_names_its_limit() -> None:
+    named: dict[str, Limit] = {}
+    for route, view in endpoints(get_resolver()):
+        assert isinstance(view.limit, Limit), route
+        # Two limits with one name would count in one row, and the lower one would bring the count of the other down.
+        assert named.setdefault(view.limit.name, view.limit) == view.limit, route
+
+
+def test_an_endpoint_without_a_limit_is_refused() -> None:
+    with pytest.raises(TypeError, match="must name its limit"):
+        type("Unlimited", (ApiView,), {"access": Access.PUBLIC})
+    for access in (Access.LENDER, Access.BORROWER, Access.STAFF):
+        with pytest.raises(TypeError, match="must count each user"):
+            type("OnlyByAddress", (ApiView,), {"access": access, "limit": HEALTH})
+    with pytest.raises(TypeError, match="each lender"):
+        type("NotByLender", (ApiView,), {"access": Access.LENDER, "limit": Limit("x", per_address=9, per_user=3)})
+
+
+def test_an_endpoint_for_people_who_are_signed_in_uses_the_database() -> None:
+    limit = Limit("x", per_address=9, per_user=3, per_lender=3)
+    with pytest.raises(TypeError, match="needs the database"):
+        type("Uncounted", (ApiView,), {"access": Access.LENDER, "limit": limit, "uses_database": False})
+
+
+@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+def test_a_public_endpoint_that_changes_something_says_why_twice_is_safe(method: str) -> None:
+    parts = {"access": Access.PUBLIC, "limit": HEALTH, method: lambda *_: None}
+    with pytest.raises(TypeError, match="safe_twice"):
+        type("Forgotten", (ApiView,), parts)
+    type("Explained", (ApiView,), {**parts, "safe_twice": "it only counts"})
 
 
 def test_django_has_no_tables_of_its_own() -> None:

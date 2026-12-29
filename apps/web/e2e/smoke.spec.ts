@@ -8,7 +8,7 @@ test('the app opens with no errors and can be used by everyone', async ({ page }
   });
   page.on('pageerror', (error) => problems.push(error.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'CredTeller' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'For lenders' })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(problems).toEqual([]);
 });
@@ -28,4 +28,15 @@ test('every page has the security headers and a new nonce', async ({ request }) 
   const scripts = (await first.text()).match(/<script\b[^>]*>/gi) ?? [];
   expect(scripts.length).toBeGreaterThan(0);
   for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
+});
+
+test('a page that isn’t there has the same protection', async ({ request }) => {
+  for (const address of ['/nothing-here', '/api/nothing-here']) {
+    const answer = await request.get(address);
+    expect(answer.status()).toBe(404);
+    const nonce = /'nonce-([^']+)'/.exec(answer.headers()['content-security-policy'] ?? '')?.[1] ?? 'none';
+    const scripts = (await answer.text()).match(/<script\b[^>]*>/gi) ?? [];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
+  }
 });

@@ -90,7 +90,9 @@ deployments and databases. There is no production, and everyone in CredTeller is
 
 - `gh`, `supabase` and `vercel` are on the Codespace and signed in by `GH_TOKEN`, `SUPABASE_ACCESS_TOKEN` and `VERCEL_TOKEN`. `pnpm status` says
   which are there. Never print one, and hand a secret on through a pipe or a file that Git ignores.
-- Those accounts also hold Gordon's **other products**. Touch only what is named `credteller…`.
+- Use a `.env` file whenever you need it, like any developer. Never show what is in it: not in a chat, a log, a commit or a command's output.
+- Those accounts also hold Gordon's **other products**. Touch only what is named `credteller…`, and never name
+  the others in CredTeller's documents, code or pull requests.
 - A change to staging's database is a migration, and goes there with the pipeline. Changed by hand, the next deployment stops. Reading, made-up
   people and settings are free.
 - What you set up by hand goes in `docs/delivery/setup/accounts.md`, or in the work item, so that the next agent knows that it is there.

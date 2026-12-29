@@ -6,6 +6,8 @@ from credteller.settings.base import *  # noqa: F403
 
 ALLOWED_HOSTS = ["testserver"]
 SECRET_KEY = secrets.token_urlsafe(50)
+VISITOR_SIGNING_KEYS = [secrets.token_urlsafe(32), secrets.token_urlsafe(32)]
+JOB_SIGNING_KEYS = [secrets.token_urlsafe(32), secrets.token_urlsafe(32)]
 
 DATABASES = {
     "default": {

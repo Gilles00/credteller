@@ -40,7 +40,7 @@ jobs:
         run: |
           if [ -e "$MARKER" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.present.outputs.run == 'true'
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -49,7 +49,7 @@ jobs:
       # repository is public, so it shows how many there are and never which. On a private repository that tab costs
       # money, so there the results are shown in the run itself.
       - if: steps.present.outputs.run == 'true'
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           upload: ${{ github.event.repository.private && 'never' || 'always' }}

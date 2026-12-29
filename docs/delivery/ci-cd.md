@@ -20,7 +20,7 @@ the pipeline, because a table changed by hand stops the next deployment.
 | For | Building | Trying the next release, showing it | Real lenders |
 | Branch | Any, with a pull request | `develop` | `main` |
 | Web apps and API | Codespace, and a Vercel preview of the apps for each pull request | Four Vercel projects of its own | Four Vercel projects of its own |
-| Database | On the Codespace | `credteller-staging`, on Supabase | `credteller-production`, on Supabase |
+| Database | On the Codespace, and `credteller-dev` on Supabase | `credteller-staging`, on Supabase | `credteller-production`, on Supabase |
 | New migrations | `pnpm db:start` by the developer | By the pipeline | By the pipeline |
 | Plans | Free | Free | Paid, from M14 |
 | Pesapal | Demo | Demo | Live |
@@ -59,9 +59,16 @@ are in the Security tab, which only we see. Nobody outside can start a check wit
    working. Then Supabase's security advisor.
 3. **The API**, built by Vercel. A missing or weak setting stops the build.
 4. **The three web apps.**
+   Right after each of these four the pipeline looks whether the new version is live and works (`scripts/live.mjs`): the API's health check, and for an app
+   also its first page. If it doesn't work and the version before did, that one is put back, usually within a minute or two, and the run stops: the apps
+   after it stay as they were. When the version before is no better, or the pipeline isn't let in (401, 403 or 429), the new one stays live with a warning, the
+   apps after it get theirs, and the check at the end decides. The run's message says which version is live.
 5. **The check:** each app opens, reaches the API and the database, and says that it runs this commit in this environment.
 
 An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.
+
+A merge runs every test, also of what it doesn't change, because the whole commit is deployed. The newest commit of the branch is always deployed once
+its checks pass; when several merges come close together, GitHub leaves out those in between.
 
 ## A release
 
@@ -86,6 +93,16 @@ An environment that isn't set up yet is skipped with a notice, so the checks wor
 
 After going back, revert the pull request too. Otherwise the next release brings the problem back.
 
+**Then make a version live by hand, once.** After an Instant Rollback Vercel builds new versions, but no longer puts them on the project's address. When the
+repaired version is built: Vercel → the project → Deployments → that version → **Promote**. From then on it goes by itself again. Practised on staging's
+website on 29 December 2026: back in 3.5 seconds, forward in 3.2.
+
+**When the pipeline went back by itself,** read why in the run. If the new version was good after all, or repairs something that can't wait, make it live
+by hand with **Promote**, and run the failed jobs again for the apps after it.
+
+**A version keeps the settings it was made with.** After a new password for `credteller_api` the API's version before still has the old one, and can't reach
+the database. So deploy twice after a new password: from then on going back works.
+
 ## Fixing a red check
 
 Read its log, and run the same command in the Codespace. Fix the cause. Never skip a test, lower a limit or add an exception to make
@@ -99,6 +116,10 @@ it green. A test that fails now and then is a problem to fix, not to repeat.
 | `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_api`, `_web`, `_lender`, `_console`, `APP_ORIGINS` | The same Environments, as variables | No |
 | `APP_ENV`, `DJANGO_ALLOWED_HOSTS` | Vercel, the API's project of that environment | No |
 | `DATABASE_URL`, `DJANGO_SECRET_KEY` | The same, marked Sensitive | Yes |
+| `VISITOR_SIGNING_KEYS` | The API's project, marked Sensitive. The key of the apps; two with a comma while it is being changed | Yes |
+| `JOB_SIGNING_KEYS` | The API's project, marked Sensitive. The same key is in Supabase's vault as `job_signing_key`; two with a comma while it is being changed | Yes |
+| `SENTRY_DSN` | The API's project, marked Sensitive. Where errors are told. Production doesn't start without it | Yes |
+| `VISITOR_SIGNING_KEY` | The three web projects and their previews, marked Sensitive | Yes |
 | `API_ORIGIN` | Vercel, the three web projects of that environment, and their previews | No |
 
 Development has no secrets.

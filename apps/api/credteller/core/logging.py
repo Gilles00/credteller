@@ -50,6 +50,14 @@ def scrub(_logger: Any, _method: str, event: MutableMapping[str, Any]) -> Mutabl
     return event
 
 
+class KindOnly(logging.Formatter):
+    """What a library logs: its level, its name and the kind of error. Never its words or a traceback."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        kind = record.exc_info[0] if record.exc_info else None
+        return f"{record.levelname} {record.name}" + (f" {kind.__name__}" if kind else "")
+
+
 def configure() -> None:
     structlog.configure(
         processors=[
@@ -63,5 +71,7 @@ def configure() -> None:
         logger_factory=structlog.PrintLoggerFactory(sys.stdout),
         cache_logger_on_first_use=False,
     )
-    # Libraries log through Python's own logging. Only their level and name are kept: their words can quote data.
-    logging.basicConfig(stream=sys.stdout, level=logging.WARNING, format="%(levelname)s %(name)s", force=True)
+    # Libraries log through Python's own logging, and their words can quote data.
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(KindOnly())
+    logging.basicConfig(handlers=[handler], level=logging.WARNING, force=True)

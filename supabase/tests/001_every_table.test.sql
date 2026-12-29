@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(7);
+select plan(10);
 
 select is_empty('select private.tables_without_rls()', 'row-level security is on and forced on every table');
 
@@ -29,12 +29,28 @@ select is_empty(
       and not coalesce(p.proconfig, '{}') @> array['search_path=""']$$,
   'every function fixes its search_path');
 
+-- A type without its schema is looked up among the caller's own temporary types first, so it needs its schema too.
+create function pg_temp.short_types() returns setof text language sql as $$
+  select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('app', 'register', 'private', 'audit') and p.prosecdef
+    and p.prosrc ~ '(::|\mv_\w+ )\s*(text|uuid|bytea|timestamptz|date|jsonb?|int[248])\M'
+$$;
+select is_empty('select pg_temp.short_types()', 'every function with more rights names its types in full');
+create function private.careless(p text) returns uuid language sql security definer set search_path = ''
+as $$ select p::uuid $$;
+select results_eq('select pg_temp.short_types()', array['private.careless(text)'], 'one that does not is found');
+
 -- The guard for rows that never change.
 create table audit.sample (id int);
 insert into audit.sample values (1);
 create trigger no_change before update or delete on audit.sample
   for each row execute function private.forbid_change();
 select throws_ok('delete from audit.sample', 'P0001', 'NOT_ALLOWED', 'a protected row cannot be deleted');
+
+select is_empty(
+  $$select r || ' ' || p.proname from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
+    where p.pronamespace in ('private'::regnamespace, 'app'::regnamespace) and has_function_privilege(r, p.oid, 'execute')$$,
+  'Supabase''s own roles can run none of our functions');
 
 select * from finish();
 rollback;

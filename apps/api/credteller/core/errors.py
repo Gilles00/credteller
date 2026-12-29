@@ -6,16 +6,19 @@ An answer never carries a stack trace, SQL or an exception's own words. Those go
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import structlog
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
 from django.db import DatabaseError
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, UnreadablePostError
 from psycopg_pool import PoolTimeout
 from rest_framework import exceptions
 from rest_framework.response import Response
+
+from credteller.core.problems import tell
 
 log = structlog.get_logger("credteller.error")
 
@@ -38,12 +41,20 @@ ERRORS: dict[str, tuple[int, str]] = {
 class ApiError(exceptions.APIException):
     """An error with a contract code. Raise it anywhere in a request."""
 
-    def __init__(self, code: str, *, detail: str | None = None, fields: Mapping[str, list[str]] | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        *,
+        detail: str | None = None,
+        fields: Mapping[str, list[str]] | None = None,
+        wait: int | None = None,
+    ) -> None:
         if code not in ERRORS:
             raise ValueError(f"unknown error code {code!r}: add it to the contract first")
         self.status_code, title = ERRORS[code]
         super().__init__(detail=detail or title, code=code)
         self.code = code
+        self.headers = {} if wait is None else {"Retry-After": str(wait)}
         self.body: dict[str, Any] = {"title": title, "status": self.status_code, "code": code}
         if detail:
             self.body["detail"] = detail
@@ -51,20 +62,23 @@ class ApiError(exceptions.APIException):
             self.body["fields"] = dict(fields)
 
 
-def _as_api_error(exc: Exception) -> ApiError:
+def _words(detail: Any) -> list[str]:
+    """What is wrong with a field, also when it is somewhere inside a list or an object."""
+    if isinstance(detail, Mapping):
+        detail = list(detail.values())
+    if not isinstance(detail, list):
+        return [str(detail)]
+    # Each once: a long list can have the same mistake in every item.
+    return list(dict.fromkeys(word for item in detail for word in _words(item)))
+
+
+def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
     match exc:
         case ApiError():
             return exc
         case exceptions.ValidationError():
             detail = exc.detail
-            fields = (
-                {
-                    str(name): [str(item) for item in (value if isinstance(value, list) else [value])]
-                    for name, value in detail.items()
-                }
-                if isinstance(detail, dict)
-                else None
-            )
+            fields = {str(name): _words(value) for name, value in detail.items()} if isinstance(detail, dict) else None
             return ApiError("VALIDATION_FAILED", fields=fields)
         case exceptions.NotAuthenticated() | exceptions.AuthenticationFailed():
             return ApiError("NOT_SIGNED_IN")
@@ -74,22 +88,40 @@ def _as_api_error(exc: Exception) -> ApiError:
             return ApiError("NOT_FOUND")
         case exceptions.MethodNotAllowed():
             return ApiError("METHOD_NOT_ALLOWED")
+        case RequestDataTooBig():
+            return ApiError("TOO_LARGE")
         case exceptions.Throttled():
             return ApiError("TOO_MANY_REQUESTS")
-        case exceptions.ParseError() | exceptions.UnsupportedMediaType() | exceptions.NotAcceptable():
+        case (
+            exceptions.ParseError()
+            | exceptions.UnsupportedMediaType()
+            | exceptions.NotAcceptable()
+            | UnreadablePostError()
+            | SuspiciousOperation()  # Django's word for a request that nobody sends by accident.
+        ):
             return ApiError("BAD_REQUEST")
         case DatabaseError() | PoolTimeout():
             # The class only: a database message can quote a person's data.
             log.error("database_error", error=type(exc).__name__, cause=type(exc.__cause__).__name__)
+            tell(exc, "database_error", route=route)
             return ApiError("UNAVAILABLE")
         case _:
             log.error("unhandled_error", error=type(exc).__name__)
+            tell(exc, "unhandled_error", route=route)
             return ApiError("INTERNAL")
 
 
-def exception_handler(exc: Exception, _context: Mapping[str, Any]) -> Response:
-    error = _as_api_error(exc)
-    return Response(error.body, status=error.status_code, content_type="application/problem+json")
+def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
+    match = getattr(context.get("request"), "resolver_match", None)
+    error = _as_api_error(exc, match.route if match else None)
+    return Response(
+        error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
+    )
+
+
+def outside_a_view(code: str) -> Callable[..., HttpResponse]:
+    """What Django calls for an error that no view answered, in place of its own page (credteller/urls.py)."""
+    return lambda _request, *_args, **_kwargs: problem_response(ApiError(code))
 
 
 def problem_response(error: ApiError) -> HttpResponse:

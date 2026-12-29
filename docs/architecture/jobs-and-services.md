@@ -11,20 +11,32 @@ sequenceDiagram
   participant Q as Queue (pgmq)
   participant D as Django /internal/jobs
   C->>Q: put the day's work in, in small pieces
-  C->>D: signed call, "there is work"
-  D->>Q: take up to 20 pieces, hidden from others for 2 minutes
-  D->>D: do each in its own transaction, as ct_worker
-  D->>Q: remove the finished ones
-  Note over D,Q: Not finished in time? It comes back. After 5 tries it goes to a list that staff see
+  C->>D: every minute, when work waits: a signed call
+  loop up to 20 pieces
+    D->>Q: take one, hidden from others for 2 minutes
+    D->>D: do it and take it out of the queue, in one transaction as ct_worker
+  end
+  Note over D,Q: It went wrong? Again after 1, 5 and 30 minutes and 2 hours. After 5 tries it goes to a list that staff see
 ```
 
 - Work is put in the queue **in the same transaction** as what caused it. A saved repayment always has its receipt waiting, and
   a repayment that failed never sends one.
-- Every piece can be done twice without harm, because sometimes it will be.
-- The call is signed (HMAC over the time, a one-time value and the body), works for 5 minutes and only once. `/internal/` can't
+- Doing a piece and taking it out of the queue is one transaction, so what it changes in the database is there once or not at all. What leaves
+  CredTeller (an SMS, an email) can't be undone, so that needs its own protection against going out twice.
+- The call is signed (HMAC over the time, a one-time value and the body: [jobs.md](../contracts/jobs.md)), works for 5 minutes and only once. `/internal/` can't
   be reached through the apps.
+- Only the clock has calls made. The database refuses anyone else who puts one in the list of calls (`net.http_request_queue`), or changes it.
+- A piece whose kind of work was taken away while it waited goes to the list of failures, and holds nothing up.
 - Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
-- Each job writes when it started and ended. A job that didn't run tells the staff.
+- Each try writes when it started and ended, and what kind of error it was, never its words (`private.job_run`). `private.late_jobs()` names the
+  work that didn't go well for too long. `private.work_health()` is all that everyone may know: is work late, and is there work in the list of
+  failures that nobody looked at, each yes or no.
+- A piece holds ids and numbers, never a name, a phone number or a NIN. The database adds the lender and the person of the session itself.
+
+**A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
+`HANDLERS` (`credteller/core/jobs.py`), and the right to put it in for the one function that causes it. Work that someone who isn't signed in can cause
+gets its own queue and a limit on how much may wait: more than about 1,200 pieces in one queue take over an hour, which counts as late. Its failures may not change the public alarm,
+or must do so in the same way whether or not we know the phone number or email address: otherwise the alarm tells a stranger who is known.
 
 | Milestone | Work it brings |
 |---|---|
@@ -80,5 +92,21 @@ File names are random. No bucket is public.
 
 ## Watching over it
 
-Errors go to a service that keeps no personal data (chosen in M0.9), with the request's id. An outside check opens
-`/v1/health` every minute. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.
+Errors go to **Sentry**, on its free plan, with the data in the US (M0.9). `credteller/core/problems.py` puts each message together from a fixed list:
+the kind of error, the places in the code, the route's pattern, the version and the request's id. An error's own words, the values of variables,
+addresses and bodies are never read, and a test names every field that may leave. All copies of the API together tell the same problem twice an
+hour and 120 problems in a day, to stay within the plan. Only when the database can't be reached does each copy count by itself: 20 in a day. When Sentry is slow or away, nobody waits longer than 2 seconds for it, and no connection
+to the database is held meanwhile. Sentry's own package isn't used: it collects all of those unless each
+is switched off, and sends from a thread that Vercel stops.
+
+The apps don't know Sentry. They tell the API (`POST /v1/problems`): which app, the kind of error, and the places in the app's own built files. The
+API refuses any other field, so an error's words or an address can't come along by accident (`packages/core/src/problems.ts`). Anyone can write to that address, so what the apps tell
+has an allowance of its own, 40 in a day and 5 for one visitor, and never uses up the API's. When the database can't count, only the API goes on telling.
+
+Work is late when the clock's work didn't go well for too long, or when a piece could be taken for an hour and nobody did. The second one also shows
+that the calls to the API fail. Work in the list of failures raises the alarm until a person has looked at it: until the console can do that, with
+`update private.failed_work set seen_at = now() where id = …` in Supabase's SQL editor. Never delete the row: it says what went wrong. While that
+alarm is on, a second failure sends no new message, so look at it the same day.
+
+An outside check opens `/v1/health`, `/v1/health/late` and `/v1/health/failed` every minute, and sends a message when one of them doesn't answer 200. Late
+and failed have an address each, so that one alarm doesn't hide the other. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.

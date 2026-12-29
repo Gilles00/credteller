@@ -20,7 +20,7 @@ file, where a reviewer sees both.
 
 | Role | Who | Can reach |
 |---|---|---|
-| `ct_public` | Not signed in | Only the few functions for signing in, plans and the website |
+| `ct_public` | Not signed in | Only the few functions for signing in, plans and the website, for counting requests, and for whether background work goes well |
 | `ct_lender` | A lender's user | Rows of their own lender |
 | `ct_borrower` | A borrower on their own page | Their own record, through functions |
 | `ct_staff` | CredTeller staff and sales reps | What their role allows; never a lender's private papers |
@@ -65,8 +65,9 @@ grant select, insert on app.follow_up to ct_lender;
 - **SQL functions** only where a request must reach further than its own lender, or where two requests at the same moment must
   not both win: the network check with its counting (R8, R12), sending to the register (R15), counting SMS (R26), adding what
   was paid for (R17), receipt numbers and IDs (F20).
-- Such a function is `security definer`, has `set search_path = ''`, names everything in full, checks the caller itself, and
-  can be run only by the role that needs it.
+- Such a function is `security definer`, has `set search_path = ''`, names everything in full, types too (`pg_catalog.uuid`),
+  checks the caller itself, and can be run only by the role that needs it.
+- The API's roles make nothing in the database, also no temporary tables, functions or types.
 
 ## The register
 

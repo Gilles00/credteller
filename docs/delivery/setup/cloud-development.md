@@ -72,8 +72,9 @@ with it, and so is its database.
 | `pnpm db:reset` | Empties it and applies every migration again. Needed after you change a migration that isn't merged yet |
 | `pnpm db:query 'select 1'` | Reads. It can't change anything |
 
-It is made to look like Supabase (the same version, and the same limits for the user `postgres`), but Supabase's own extensions for the
-queue and the clock aren't in it. CI tests every pull request on Supabase's own image, and staging is a real Supabase project.
+It is made to look like Supabase: the same version, the same limits for the user `postgres`, and the same queue and clock. Two things differ. The
+clock starts nothing by itself, and a call to the API is only written down (`net.http_request_queue`). CI tests every pull request on Supabase's
+own image, and staging is a real Supabase project.
 
 ## Changing the specification
 
