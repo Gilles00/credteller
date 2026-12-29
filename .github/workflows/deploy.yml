@@ -133,7 +133,7 @@ jobs:
     steps:
       - name: Every app is up, on this commit, and reaches its database
         run: |
-          [ -n "$ORIGINS" ] || { echo "::error::APP_ORIGINS is missing"; exit 1; }
+          [ "$(wc -w <<< "$ORIGINS")" -eq 3 ] || { echo "::error::APP_ORIGINS must hold three addresses"; exit 1; }
           for origin in $ORIGINS; do
             curl -fsS --retry 5 --retry-delay 10 --retry-all-errors -o /dev/null "$origin/"
             curl -fsS --retry 5 --retry-delay 10 --retry-all-errors "$origin/api/v1/health" |
