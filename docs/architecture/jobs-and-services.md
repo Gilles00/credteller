@@ -11,20 +11,27 @@ sequenceDiagram
   participant Q as Queue (pgmq)
   participant D as Django /internal/jobs
   C->>Q: put the day's work in, in small pieces
-  C->>D: signed call, "there is work"
-  D->>Q: take up to 20 pieces, hidden from others for 2 minutes
-  D->>D: do each in its own transaction, as ct_worker
-  D->>Q: remove the finished ones
-  Note over D,Q: Not finished in time? It comes back. After 5 tries it goes to a list that staff see
+  C->>D: every minute, when work waits: a signed call
+  loop up to 20 pieces
+    D->>Q: take one, hidden from others for 2 minutes
+    D->>D: do it and take it out of the queue, in one transaction as ct_worker
+  end
+  Note over D,Q: It went wrong? Again after 1, 5 and 30 minutes and 2 hours. After 5 tries it goes to a list that staff see
 ```
 
 - Work is put in the queue **in the same transaction** as what caused it. A saved repayment always has its receipt waiting, and
   a repayment that failed never sends one.
-- Every piece can be done twice without harm, because sometimes it will be.
-- The call is signed (HMAC over the time, a one-time value and the body), works for 5 minutes and only once. `/internal/` can't
+- Doing a piece and taking it out of the queue is one transaction, so what it changes in the database is there once or not at all. What leaves
+  CredTeller (an SMS, an email) can't be undone, so that needs its own protection against going out twice.
+- The call is signed (HMAC over the time, a one-time value and the body: [jobs.md](../contracts/jobs.md)), works for 5 minutes and only once. `/internal/` can't
   be reached through the apps.
 - Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
-- Each job writes when it started and ended. A job that didn't run tells the staff.
+- Each try writes when it started and ended, and what kind of error it was, never its words (`private.job_run`). `private.late_jobs()` names the
+  work that didn't go well for too long. A job that didn't run tells the staff (M0.9).
+- A piece holds ids and numbers, never a name, a phone number or a NIN. The database adds the lender and the person of the session itself.
+
+**A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
+`HANDLERS` (`credteller/core/jobs.py`), and the right to put it in for the one function that causes it.
 
 | Milestone | Work it brings |
 |---|---|

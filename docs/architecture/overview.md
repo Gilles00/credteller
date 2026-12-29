@@ -88,9 +88,9 @@ The hosting can change later (D85). So the parts that belong to one company are 
 
 | Used from | What | How it would move |
 |---|---|---|
-| Supabase | Postgres | Any Postgres 17. All tables, access rules and functions are plain SQL in `supabase/migrations`; only the file with the extensions is Supabase's |
+| Supabase | Postgres | Any Postgres 17. All tables, access rules and functions are plain SQL in `supabase/migrations`; only the files with `extensions` in their name are Supabase's |
 | Supabase | Files | One Python module makes the signed links; any storage that speaks S3 can replace it |
-| Supabase | Queue and clock (`pgmq`, `pg_cron`) | Extensions that can be installed on any Postgres, behind one Python module |
+| Supabase | Queue, clock and calls (`pgmq`, `pg_cron`, `pg_net`), and the vault for two settings | Extensions that can be installed on any Postgres, behind a few functions in `private` |
 | Vercel | Runs Django and Next.js | Both also run on an ordinary Linux server |
 
 Two things follow. CredTeller has its **own sign-in** ([sign-in.md](sign-in.md)), and nothing in the apps uses Supabase's
