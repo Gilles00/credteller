@@ -105,7 +105,8 @@ def test_every_endpoint_says_who_may_open_it() -> None:
         assert issubclass(view, ApiView), route
         assert isinstance(view.access, Access), route
     # The full list of what anyone can open. A new public endpoint is added here on purpose, in review.
-    assert {route for route, view in views if view.access is Access.PUBLIC} == {"v1/health", "v1/problems"}
+    public = {"v1/health", "v1/health/late", "v1/health/failed", "v1/problems"}
+    assert {route for route, view in views if view.access is Access.PUBLIC} == public
     # Nothing under v1, because the apps pass that on.
     assert {route for route, view in views if view.access is Access.CLOCK} == {"internal/jobs/<slug:queue>"}
 

@@ -34,7 +34,10 @@ class Limit:
             raise ValueError("a limit has a name, and numbers of 1 or more")
 
 
-HEALTH = Limit("health", per_address=60)
+# What the outside check opens. Its company sends the checks of many customers from the same addresses.
+HEALTH = Limit("health", per_address=600)
+WORK_LATE = Limit("work_late", per_address=600)
+WORK_FAILED = Limit("work_failed", per_address=600)
 
 
 def address_code(address: str) -> str:

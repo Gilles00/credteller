@@ -35,7 +35,8 @@ sequenceDiagram
 
 **A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
 `HANDLERS` (`credteller/core/jobs.py`), and the right to put it in for the one function that causes it. Work that someone who isn't signed in can cause
-gets its own queue and a limit on how much may wait: more than about 1,200 pieces in one queue take over an hour, which counts as late.
+gets its own queue and a limit on how much may wait: more than about 1,200 pieces in one queue take over an hour, which counts as late. Its failures may not change the public alarm,
+or must do so in the same way whether or not we know the phone number or email address: otherwise the alarm tells a stranger who is known.
 
 | Milestone | Work it brings |
 |---|---|
@@ -104,8 +105,8 @@ has an allowance of its own, 40 in a day and 5 for one visitor, and never uses u
 
 Work is late when the clock's work didn't go well for too long, or when a piece could be taken for an hour and nobody did. The second one also shows
 that the calls to the API fail. Work in the list of failures raises the alarm until a person has looked at it: until the console can do that, with
-`update private.failed_work set seen_at = now() where id = …` in Supabase's SQL editor. Never delete the row: it says what went wrong. While one alarm
-is on, a second one sends no new message, so look at it the same day.
+`update private.failed_work set seen_at = now() where id = …` in Supabase's SQL editor. Never delete the row: it says what went wrong. While that
+alarm is on, a second failure sends no new message, so look at it the same day.
 
-An outside check opens
-`/v1/health` every minute. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.
+An outside check opens `/v1/health`, `/v1/health/late` and `/v1/health/failed` every minute, and sends a message when one of them doesn't answer 200. Late
+and failed have an address each, so that one alarm doesn't hide the other. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.
