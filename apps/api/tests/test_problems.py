@@ -262,6 +262,53 @@ def test_a_database_that_is_away_is_asked_once(fake_sentry: FakeSentry, monkeypa
 
 @pytest.mark.database
 @pytest.mark.usefixtures("database")
+def test_what_did_not_arrive_uses_up_nothing(
+    fake_sentry: FakeSentry, admin_db: psycopg.Connection[tuple[object, ...]]
+) -> None:
+    admin_db.execute("truncate private.rate_limit")
+    fake_sentry.fails = TimeoutError()
+    for _ in range(problems.MOST_A_DAY_EACH + 5):
+        problems._memory.quiet_until = 0.0
+        problems.tell(ValueError(), "unhandled_error", route="again")
+    fake_sentry.fails = None
+    problems._memory.quiet_until = 0.0
+    problems.tell(ValueError(), "unhandled_error", route="again")
+    problems.tell(ValueError(), "job_given_up", job="clean_up")
+    assert len(fake_sentry.requests) == 2
+    assert problems._memory.today == 2
+    assert not problems._memory.counted
+    admin_db.execute("truncate private.rate_limit")
+
+
+def test_what_other_copies_told_takes_nothing_from_this_ones_share(
+    fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(problems, "_others_told_enough", lambda _: True)
+    for number in range(problems.MOST_A_DAY_EACH + 5):
+        problems.tell(ValueError(), "unhandled_error", route=str(number))
+    monkeypatch.setattr(problems, "_others_told_enough", lambda _: False)
+    problems.tell(ValueError(), "job_given_up", job="clean_up")
+    assert len(fake_sentry.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("cause", "away"),
+    [
+        (psycopg.OperationalError("no connection"), True),
+        (psycopg.errors.AdminShutdown(), True),
+        (psycopg.errors.TooManyConnections(), True),
+        (psycopg.errors.QueryCanceled(), False),
+        (psycopg.errors.DeadlockDetected(), False),
+    ],
+)
+def test_a_database_that_stopped_a_slow_query_still_counts(cause: Exception, away: bool) -> None:
+    error = OperationalError()
+    error.__cause__ = cause
+    assert problems._is_away(error) is away
+
+
+@pytest.mark.database
+@pytest.mark.usefixtures("database")
 def test_no_connection_to_the_database_is_held_while_sentry_answers(fake_sentry: FakeSentry) -> None:
     held: list[bool] = []
     fake_sentry.when_asked = lambda: held.append(main.connection is not None)

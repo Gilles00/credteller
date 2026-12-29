@@ -59,6 +59,7 @@ class _Memory:
         self.no_count_until = 0.0
         self.day_ends = 0.0
         self.today = 0
+        self.counted: set[str] = set()  # Counted for all copies together, but it didn't arrive yet.
 
 
 _memory = _Memory()
@@ -133,13 +134,21 @@ def _is_new(same: str) -> bool:
         if len(_memory.told) >= MOST_REMEMBERED:
             _memory.told.clear()
         _memory.told[same] = now + SAME_AGAIN_SECONDS
+    return True
+
+
+def _take_a_share() -> bool:
+    """One of this copy's messages of the day. Only for one that is really sent now."""
+    with _lock:
+        if _memory.today >= MOST_A_DAY_EACH:
+            return False
         _memory.today += 1
     return True
 
 
 def _others_told_enough(same: str) -> bool:
     """Counts for all copies together, in the database. One that is away makes only the first problem wait for it."""
-    if time.monotonic() < _memory.no_count_until:
+    if same in _memory.counted or time.monotonic() < _memory.no_count_until:
         return False
     try:
         with request_transaction(Caller()):
@@ -156,6 +165,18 @@ def _not_sent(same: str, wait: int) -> None:
     with _lock:
         _memory.quiet_until = time.monotonic() + min(wait, LONGEST_WAIT_SECONDS)
         _memory.told.pop(same, None)
+        _memory.today = max(0, _memory.today - 1)
+        if len(_memory.counted) >= MOST_REMEMBERED:
+            _memory.counted.clear()
+        _memory.counted.add(same)
+
+
+def _is_away(exc: BaseException) -> bool:
+    """The database can't be reached or takes nobody more. One that only stopped a slow query can still count."""
+    if isinstance(exc, InterfaceError | PoolTimeout):
+        return True
+    state = getattr(exc.__cause__, "sqlstate", None)
+    return isinstance(exc, OperationalError) and (state is None or state.startswith(("08", "53", "57P")))
 
 
 def _post(message: dict[str, Any], to: Sentry) -> tuple[int, str]:
@@ -189,7 +210,8 @@ def _send(message: dict[str, Any], to: Sentry, same: str) -> None:
     thread.join(DEADLINE_SECONDS)
     match results[0] if results else TimeoutError():
         case (200, _):
-            return
+            with _lock:
+                _memory.counted.discard(same)
         case (status, wait):
             seconds = int(wait) if re.fullmatch(r"[0-9]{1,9}", wait) else WAIT_SECONDS
             _not_sent(same, seconds)
@@ -215,8 +237,9 @@ def tell(
         if not _is_new(same):
             return
         # A database that is away can't count, and trying would make someone wait even longer.
-        away = isinstance(exc, OperationalError | InterfaceError | PoolTimeout)
-        if not away and _others_told_enough(same):
+        if not _is_away(exc) and _others_told_enough(same):
+            return
+        if not _take_a_share():
             return
         if not db.in_atomic_block:
             db.close()  # Back to the pool.

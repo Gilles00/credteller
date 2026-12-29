@@ -92,7 +92,7 @@ File names are random. No bucket is public.
 Errors go to **Sentry**, on its free plan, with the data in the US (M0.9). `credteller/core/problems.py` puts each message together from a fixed list:
 the kind of error, the places in the code, the route's pattern, the version and the request's id. An error's own words, the values of variables,
 addresses and bodies are never read, and a test names every field that may leave. All copies of the API together tell the same problem twice an
-hour and 150 problems in a day, to stay within the plan. When Sentry is slow or away, nobody waits longer than 2 seconds for it, and no connection
+hour and 150 problems in a day, to stay within the plan. Only when the database can't be reached does each copy count by itself: 20 in a day. When Sentry is slow or away, nobody waits longer than 2 seconds for it, and no connection
 to the database is held meanwhile. Sentry's own package isn't used: it collects all of those unless each
 is switched off, and sends from a thread that Vercel stops.
 
