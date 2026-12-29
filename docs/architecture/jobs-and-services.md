@@ -89,5 +89,11 @@ File names are random. No bucket is public.
 
 ## Watching over it
 
-Errors go to a service that keeps no personal data (chosen in M0.9), with the request's id. An outside check opens
+Errors go to **Sentry**, on its free plan, with the data in the US (M0.9). `credteller/core/problems.py` puts each message together from a fixed list:
+the kind of error, the places in the code, the route's pattern, the version and the request's id. An error's own words, the values of variables,
+addresses and bodies are never read, and a test names every field that may leave. The same problem is told once in 5 minutes by each running copy
+of the API, and when Sentry is slow or away nobody waits longer than a moment. Sentry's own package isn't used: it collects all of those unless each
+is switched off, and sends from a thread that Vercel stops.
+
+An outside check opens
 `/v1/health` every minute. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.

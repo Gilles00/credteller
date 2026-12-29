@@ -157,6 +157,8 @@ def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
     admin_db: Admin, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     tries = []
+    told: list[tuple[str, dict[str, str]]] = []
+    monkeypatch.setattr(jobs, "tell", lambda _exc, event, **more: told.append((event, more)))
 
     def half(piece: jobs.Piece) -> None:
         tries.append(piece.data)
@@ -171,6 +173,7 @@ def test_work_that_fails_half_way_leaves_nothing_and_succeeds_on_the_next_try(
     assert one(admin_db, "select error from private.job_run") == "ValueError"
     log = capsys.readouterr().out
     assert "job_failed" in log
+    assert told == [("job_failed", {"job": "clean_up", "level": "warning"})]
     assert "Nakato" not in log
     assert call() == (200, {"done": 0, "failed": 0}), "not before a minute has gone by"
     admin_db.execute("update pgmq.q_nightly set vt = clock_timestamp()")

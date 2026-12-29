@@ -17,6 +17,8 @@ from psycopg_pool import PoolTimeout
 from rest_framework import exceptions
 from rest_framework.response import Response
 
+from credteller.core.problems import tell
+
 log = structlog.get_logger("credteller.error")
 
 # code: (status, title). Add a code to the contract first; tests/test_errors.py keeps the two lists equal.
@@ -59,7 +61,7 @@ class ApiError(exceptions.APIException):
             self.body["fields"] = dict(fields)
 
 
-def _as_api_error(exc: Exception) -> ApiError:
+def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
     match exc:
         case ApiError():
             return exc
@@ -94,14 +96,17 @@ def _as_api_error(exc: Exception) -> ApiError:
         case DatabaseError() | PoolTimeout():
             # The class only: a database message can quote a person's data.
             log.error("database_error", error=type(exc).__name__, cause=type(exc.__cause__).__name__)
+            tell(exc, "database_error", route=route)
             return ApiError("UNAVAILABLE")
         case _:
             log.error("unhandled_error", error=type(exc).__name__)
+            tell(exc, "unhandled_error", route=route)
             return ApiError("INTERNAL")
 
 
-def exception_handler(exc: Exception, _context: Mapping[str, Any]) -> Response:
-    error = _as_api_error(exc)
+def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
+    match = getattr(context.get("request"), "resolver_match", None)
+    error = _as_api_error(exc, match.route if match else None)
     return Response(
         error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
     )

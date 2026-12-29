@@ -145,6 +145,7 @@ Protection** as it is (previews are behind Vercel's sign-in, the project's own a
 | api | `DJANGO_SECRET_KEY` (Sensitive) | `openssl rand -base64 60` | Production |
 | api | `VISITOR_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32` | Production |
 | api | `JOB_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32`, another one than the line above | Production |
+| api | `SENTRY_DSN` (Sensitive) | See step 8. Staging starts without it, production doesn't | Production |
 | web, lender, console | `VISITOR_SIGNING_KEY` (Sensitive) | The same value | Production **and Preview** |
 | api | `DJANGO_ALLOWED_HOSTS` | `credteller-api-staging.vercel.app` | Production |
 | web, lender, console | `API_ORIGIN` | `https://credteller-api-staging.vercel.app` | Production **and Preview** |
@@ -218,6 +219,8 @@ Not now. When the first real lender is near:
 
 | Company | Milestone | Now |
 |---|---|---|
+| [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. Make an organisation `credteller` and choose **US** for its data: it can't move later. In it a project `credteller-api` (Python, Django). **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
+| [HetrixTools](https://hetrixtools.com/), for the outside check | M0.9, once M0.10 has made the addresses | The free plan. Sign in at least once every 90 days, or it stops |
 | Email (Q20) | M1, and only for staging. In development emails are shown on a page | A free plan, for example [Brevo's 300 a day](https://help.brevo.com/hc/en-us/articles/208580669) |
 | Pesapal's demo keys (Q30) | M7 | You have a demo account |
 | SMS (Q42) | M7. No code and no invitation needs an SMS | Nothing |

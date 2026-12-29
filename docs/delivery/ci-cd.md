@@ -101,6 +101,7 @@ it green. A test that fails now and then is a problem to fix, not to repeat.
 | `DATABASE_URL`, `DJANGO_SECRET_KEY` | The same, marked Sensitive | Yes |
 | `VISITOR_SIGNING_KEYS` | The API's project, marked Sensitive. The key of the apps; two with a comma while it is being changed | Yes |
 | `JOB_SIGNING_KEYS` | The API's project, marked Sensitive. The same key is in Supabase's vault as `job_signing_key`; two with a comma while it is being changed | Yes |
+| `SENTRY_DSN` | The API's project, marked Sensitive. Where errors are told. Production doesn't start without it | Yes |
 | `VISITOR_SIGNING_KEY` | The three web projects and their previews, marked Sensitive | Yes |
 | `API_ORIGIN` | Vercel, the three web projects of that environment, and their previews | No |
 

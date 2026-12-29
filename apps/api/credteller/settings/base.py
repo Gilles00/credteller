@@ -6,6 +6,8 @@ files in supabase/migrations own the database (docs/architecture/database.md).
 
 from pathlib import Path
 
+from credteller.settings.env import Sentry
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 DEBUG = False
@@ -81,5 +83,7 @@ VISITOR_ADDRESS_META = "REMOTE_ADDR"
 VISITOR_SIGNING_KEYS: list[str] = []
 # The keys with which the clock signs its calls (credteller/core/jobs.py). Without keys no call is answered.
 JOB_SIGNING_KEYS: list[str] = []
+# Where errors are told (credteller/core/problems.py). None: only in the log.
+SENTRY: Sentry | None = None
 
 LOGGING_CONFIG = None  # credteller.core.logging sets logging up once.

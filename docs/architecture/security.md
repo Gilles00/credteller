@@ -31,6 +31,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A package with a hole, or a hijacked one** | [dependencies.md](dependencies.md) | Now |
 | **The pipeline itself** | Actions pinned to a commit, the least rights in each job, no secret in a pull request's run, `zizmor`, and Gordon's **Approve** before production | Now |
 | **A coding agent that is misled** by words on a page, in a package or in an issue, or makes a mistake | Until launch: its keys reach CredTeller's own repositories and Supabase organisation, end after 90 days, and everyone in the data is made up. Vercel's key reaches Gordon's other projects there too: the rule in `AGENTS.md` is all that stops that. Before real people come in, the keys are taken back | Now, M14 |
+| **Private words in an error report** at another company | Each message is made from a fixed list of fields: never an error's own words, a value, an address or a body. A test names every field | Now |
 | **A staff member looking around** | NINs are hidden; showing one needs a right and a reason and is written down; staff have no way to a lender's private papers | M2, M11 |
 | **Losing the data** | Daily copies, one kept with another company, and a practice of putting one back | M14 |
 | **A flood of requests** | Vercel's firewall, limits in the API, a 5-second stop on each query, "attack mode" by hand | Now; the firewall M0.10, M14 |
@@ -53,6 +54,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | `DJANGO_SECRET_KEY`, keys for codes | Vercel (Sensitive) | Every year; two work at the same time during the change |
 | `VISITOR_SIGNING_KEYS` of the API, `VISITOR_SIGNING_KEY` of the apps | Vercel (Sensitive), the same value | Every year; two work at the same time during the change |
 | `JOB_SIGNING_KEYS` of the API, `job_signing_key` of the clock | Vercel (Sensitive) and Supabase's vault, the same value | Every year; two work at the same time during the change |
+| `SENTRY_DSN` of the API. It can only send errors, never read them | Vercel (Sensitive) | When someone misuses it |
 | Pesapal, SMS and email keys | Vercel (Sensitive) | Every year |
 | Key for NINs | Supabase's vault | Only with a plan: every NIN's code must be made again |
 | The coding agents' keys for GitHub, Supabase and Vercel | Gordon's Codespaces secrets, until launch | Every 90 days, with an end date |

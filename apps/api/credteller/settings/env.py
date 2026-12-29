@@ -7,7 +7,9 @@ missing setting stops with one clear message.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -17,6 +19,8 @@ from django.core.exceptions import ImproperlyConfigured
 # Supabase's public root certificate (Project Settings > Database > SSL Configuration). Not a secret.
 SUPABASE_ROOT_CERTIFICATE = Path(__file__).resolve().parent.parent / "certs" / "supabase-ca.crt"
 TRANSACTION_POOLER_PORT = 6543
+# Gordon chose the US for errors (M0.9). An organisation can't move, so another region here is a mistake.
+SENTRY_ADDRESS = re.compile(r"https://([0-9a-f]{32})@(o\d+\.ingest\.us\.sentry\.io)/(\d+)", re.ASCII)
 
 
 class Env:
@@ -44,6 +48,26 @@ class Env:
     def check(self) -> None:
         if self._problems:
             raise ImproperlyConfigured("Environment: " + "; ".join(self._problems))
+
+
+@dataclass(frozen=True, slots=True)
+class Sentry:
+    """A project at Sentry. The key can only send errors, never read them."""
+
+    key: str
+    host: str
+    project: str
+
+
+def sentry_from_url(env: Env, name: str) -> Sentry | None:
+    value = env.optional(name)
+    if not value:
+        return None
+    match = SENTRY_ADDRESS.fullmatch(value)
+    if not match:
+        env.problem(f"{name} must be the DSN of a project at Sentry in the US")
+        return None
+    return Sentry(key=match[1], host=match[2], project=match[3])
 
 
 def database_from_url(env: Env, name: str, *, pool_max_size: int) -> dict[str, Any]:
