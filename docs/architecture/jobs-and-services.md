@@ -29,8 +29,8 @@ sequenceDiagram
 - A piece whose kind of work was taken away while it waited goes to the list of failures, and holds nothing up.
 - Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
 - Each try writes when it started and ended, and what kind of error it was, never its words (`private.job_run`). `private.late_jobs()` names the
-  work that didn't go well for too long. `private.work_health()` is all that everyone may know: is night work late, and is there work in the list of
-  failures, each yes or no.
+  work that didn't go well for too long. `private.work_health()` is all that everyone may know: is work late, and is there work in the list of
+  failures that nobody looked at, each yes or no.
 - A piece holds ids and numbers, never a name, a phone number or a NIN. The database adds the lender and the person of the session itself.
 
 **A new kind of work** needs a row in `private.job`, its own queue when it may not wait for the others, a Python function with the same name in
@@ -100,6 +100,11 @@ is switched off, and sends from a thread that Vercel stops.
 The apps don't know Sentry. They tell the API (`POST /v1/problems`): which app, the kind of error, and the places in the app's own built files. The
 API refuses any other field, so an error's words or an address can't come along by accident (`packages/core/src/problems.ts`). Anyone can write to that address, so what the apps tell
 has an allowance of its own, 40 in a day and 5 for one visitor, and never uses up the API's. When the database can't count, only the API goes on telling.
+
+Work is late when the clock's work didn't go well for too long, or when a piece could be taken for an hour and nobody did. The second one also shows
+that the calls to the API fail. Work in the list of failures raises the alarm until a person has looked at it: until the console can do that, with
+`update private.failed_work set seen_at = now() where id = …` in Supabase's SQL editor. Never delete the row: it says what went wrong. While one alarm
+is on, a second one sends no new message, so look at it the same day.
 
 An outside check opens
 `/v1/health` every minute. Staff see jobs that failed, payments that wait and messages that didn't arrive in the console.
