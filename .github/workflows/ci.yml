@@ -196,9 +196,13 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped") and .changes.result == "success"'
 
+  # GitHub skips a job when any job before it was skipped, also one further back: the tests of a part that didn't change.
+  # So each job from here on says itself what must have passed. !cancelled() is what switches GitHub's own rule off.
   staging:
     needs: ci-ok
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: >-
+      !cancelled() && needs.ci-ok.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/develop'
     permissions:
       contents: read
     uses: $/.github/workflows/deploy.yml
@@ -212,7 +216,9 @@ jobs:
   # this job passes by itself, and the merge to main is the approval (docs/delivery/ci-cd.md).
   approve:
     needs: ci-ok
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      !cancelled() && needs.ci-ok.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     environment: production-approval
@@ -222,6 +228,7 @@ jobs:
 
   production:
     needs: approve
+    if: ${{ !cancelled() && needs.approve.result == 'success' }}
     permissions:
       contents: read
     uses: $/.github/workflows/deploy.yml

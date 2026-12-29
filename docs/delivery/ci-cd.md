@@ -63,6 +63,8 @@ are in the Security tab, which only we see. Nobody outside can start a check wit
 
 An environment that isn't set up yet is skipped with a notice, so the checks work from the first day.
 
+Every merge is deployed, also one that changes only the API, only an app or only documents, so staging always says which commit it is.
+
 ## A release
 
 1. Open a pull request from `develop` to `main`, called `release: 2026-12-23`, with what is in it in plain words.
