@@ -22,6 +22,10 @@ describe('settings', () => {
     }).toThrow('NEXT_PUBLIC_DATABASE_URL');
   });
 
+  it('stops a build on Vercel without the key for the visitor’s address', () => {
+    expect(() => apiRewrites({ API_ORIGIN: 'https://api.example.test', VERCEL: '1' })).toThrow('VISITOR_SIGNING_KEY');
+  });
+
   it('passes only /api/v1 on to the API', () => {
     expect(apiRewrites({ API_ORIGIN: 'https://api.example.test' })).toEqual([
       { source: '/api/v1/:path*', destination: 'https://api.example.test/v1/:path*' },

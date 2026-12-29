@@ -25,12 +25,35 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '503':
           description: The database can't be reached
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
 components:
+  parameters:
+    # For every address that changes something. Where an answer can't be kept, x-safe-twice says why sending it twice
+    # does no harm.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        A new UUID for each thing that the person does, sent again with every new try. The same key gives the same
+        answer and changes nothing the second time. Without a UUID: BAD_REQUEST. The key of another request: CONFLICT.
+        After an error nothing was kept, and the same key can be used again.
+      schema: { type: string, format: uuid }
+  responses:
+    TooManyRequests:
+      description: Over the limit of this address, user or lender
+      headers:
+        Retry-After:
+          description: How many seconds to wait
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     Health:
       type: object

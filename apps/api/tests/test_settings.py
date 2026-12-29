@@ -8,6 +8,7 @@ GOOD = {
     "APP_ENV": "staging",
     "DJANGO_SECRET_KEY": "k" * 50,
     "DJANGO_ALLOWED_HOSTS": "api.staging.credteller.test",
+    "VISITOR_SIGNING_KEYS": "v" * 32,
     "DATABASE_URL": "postgresql://credteller_api.abcdefghijklmnopqrst:pw@pooler.supabase.test:6543/postgres",
 }
 
@@ -24,6 +25,8 @@ def load(monkeypatch: pytest.MonkeyPatch, **changes: str) -> object:
 def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None:
     prod = load(monkeypatch)
     assert prod.DEBUG is False  # type: ignore[attr-defined]
+    assert prod.VISITOR_ADDRESS_META == "HTTP_X_FORWARDED_FOR"  # type: ignore[attr-defined]
+    assert prod.VISITOR_SIGNING_KEYS == ["v" * 32]  # type: ignore[attr-defined]
     options = prod.DATABASES["default"]["OPTIONS"]  # type: ignore[attr-defined]
     assert options["sslmode"] == "verify-full"
     assert options["prepare_threshold"] is None
@@ -35,6 +38,8 @@ def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None
         ({"DJANGO_SECRET_KEY": "short"}, "DJANGO_SECRET_KEY must be at least"),
         ({"DJANGO_ALLOWED_HOSTS": "*"}, "exact host names"),
         ({"DJANGO_ALLOWED_HOSTS": ""}, "exact host names"),
+        ({"VISITOR_SIGNING_KEYS": ""}, "VISITOR_SIGNING_KEYS must have"),
+        ({"VISITOR_SIGNING_KEYS": "v" * 32 + ",short"}, "VISITOR_SIGNING_KEYS must have"),
         ({"APP_ENV": "prod"}, "APP_ENV must be"),
         ({"APP_ENV": "preview"}, "APP_ENV must be"),
         ({"DATABASE_URL": GOOD["DATABASE_URL"] + "?sslmode=disable"}, "weaker sslmode"),

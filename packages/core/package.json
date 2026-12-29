@@ -8,7 +8,8 @@
     "./made-up": "./src/made-up.ts",
     "./security": "./src/security.ts",
     "./env": "./src/env.ts",
-    "./next": "./src/next.ts"
+    "./next": "./src/next.ts",
+    "./visitor": "./src/visitor.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

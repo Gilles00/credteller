@@ -75,4 +75,9 @@ SPECTACULAR_SETTINGS = {
 APP_ENV = "development"
 APP_VERSION = "dev"
 
+# Where the address of whoever calls the API stands, and the keys with which the apps sign their visitor's address
+# (credteller/core/visitor.py). Without keys no app is believed.
+VISITOR_ADDRESS_META = "REMOTE_ADDR"
+VISITOR_SIGNING_KEYS: list[str] = []
+
 LOGGING_CONFIG = None  # credteller.core.logging sets logging up once.

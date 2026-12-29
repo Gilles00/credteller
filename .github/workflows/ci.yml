@@ -83,6 +83,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Linux may give this port to any outgoing connection, and then the database can't start.
+      - name: Keep the database's port free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54322
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

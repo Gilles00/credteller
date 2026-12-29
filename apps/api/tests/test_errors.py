@@ -41,6 +41,10 @@ def test_every_error_is_a_problem_without_private_words(
     assert "secret words" not in output
 
 
+def test_too_many_requests_says_how_long_to_wait() -> None:
+    assert exception_handler(ApiError("TOO_MANY_REQUESTS", wait=42), {})["Retry-After"] == "42"
+
+
 def test_field_errors_are_kept_for_the_form() -> None:
     response = exception_handler(exceptions.ValidationError({"phone": ["Enter a phone number."]}), {})
     assert response.status_code == 422

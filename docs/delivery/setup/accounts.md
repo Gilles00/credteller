@@ -135,11 +135,20 @@ Protection** as it is (previews are behind Vercel's sign-in, the project's own a
 | api | `APP_ENV` | `staging` | Production |
 | api | `DATABASE_URL` (Sensitive) | See below | Production |
 | api | `DJANGO_SECRET_KEY` (Sensitive) | `openssl rand -base64 60` | Production |
+| api | `VISITOR_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32` | Production |
+| web, lender, console | `VISITOR_SIGNING_KEY` (Sensitive) | The same value | Production **and Preview** |
 | api | `DJANGO_ALLOWED_HOSTS` | `credteller-api-staging.vercel.app` | Production |
 | web, lender, console | `API_ORIGIN` | `https://credteller-api-staging.vercel.app` | Production **and Preview** |
 
 "Production" here is Vercel's word for a project's main address. Staging and production are separate projects, so staging can never read
 production's secrets. Use the addresses that Vercel really gave you.
+
+**The firewall:** in each of the three **web** projects, **Firewall → Configure → New Rule**: *if* the path starts with `/`, *then* rate limit,
+fixed window, 60 seconds, 3000 requests, counted by IP address, and answer with 429. It counts every page and picture, and a phone company puts
+many people behind one address, so it stays far above the limits of the API. The free plan allows
+[one such rule in each project](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting), and that is enough. **Not in the API's
+project:** all visitors reach it through the apps, from Vercel's own addresses, so a rule there would stop everyone at once. The API counts by
+itself. To change the key of the visitor's address: put the new one next to the old one in the API, then in the apps, then take the old one out.
 
 **`DATABASE_URL`:** the first deployment makes the database user `credteller_api`, which has no password yet. So do step 5, let the pipeline
 run once (the API step fails), then run `pnpm db:role-password` in the Codespace. It makes a password and a line for Supabase's
