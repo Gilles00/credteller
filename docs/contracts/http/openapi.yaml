@@ -31,6 +31,48 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+  /health/late:
+    get:
+      operationId: workLate
+      tags: [system]
+      summary: Whether background work is on time
+      description: For the outside check. It never says which work, whose, how much or what went wrong.
+      security: []
+      responses:
+        '200':
+          description: All is well
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkHealth' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Work is late, or the database can't be reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkHealth' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /health/failed:
+    get:
+      operationId: workFailed
+      tags: [system]
+      summary: Whether background work was given up that nobody has looked at yet
+      description: For the outside check. It never says which work, whose, how much or what went wrong.
+      security: []
+      responses:
+        '200':
+          description: All is well
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkHealth' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Work was given up, or the database can't be reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkHealth' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /problems:
     post:
       operationId: tellProblem
@@ -98,6 +140,11 @@ components:
         environment: { type: string }
         version: { type: string, description: The Git commit that is running }
         database: { type: string, enum: [ok, unavailable] }
+    WorkHealth:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, trouble] }
     AppProblem:
       type: object
       additionalProperties: false

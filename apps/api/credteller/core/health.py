@@ -1,4 +1,7 @@
-"""GET /v1/health: is this deployment alive, and does it reach its database? Public, with nothing private in it."""
+"""For the outside check: is this deployment alive, does it reach its database, and does background work go well?
+
+Public, with nothing private in it.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.core.db import Caller, execute, request_transaction
-from credteller.core.limits import HEALTH
+from credteller.core.limits import HEALTH, WORK_HEALTH
 from credteller.core.views import TOO_MANY, Access, ApiView
 
 
@@ -44,3 +47,34 @@ class HealthView(ApiView):
             "database": database,
         }
         return Response(body, status=200 if database == "ok" else 503)
+
+
+class WorkHealthSerializer(serializers.Serializer[dict[str, str]]):
+    status = serializers.ChoiceField(choices=["ok", "trouble"])
+
+
+def _work_health(*, trouble: bool) -> Response:
+    return Response({"status": "trouble" if trouble else "ok"}, status=503 if trouble else 200)
+
+
+# Two addresses, because an outside check tells only that something changed: with one, work that failed would hide that
+# the clock has stopped. A database that can't be reached is a 503 too, or a 500: never "ok".
+_ANSWERS = {200: WorkHealthSerializer, 429: TOO_MANY, 503: WorkHealthSerializer}
+
+
+class WorkLateView(ApiView):
+    access = Access.PUBLIC
+    limit = WORK_HEALTH
+
+    @extend_schema(operation_id="workLate", responses=_ANSWERS, auth=[])
+    def get(self, _request: Request) -> Response:
+        return _work_health(trouble=execute("select late from private.work_health()") != [(False,)])
+
+
+class WorkFailedView(ApiView):
+    access = Access.PUBLIC
+    limit = WORK_HEALTH
+
+    @extend_schema(operation_id="workFailed", responses=_ANSWERS, auth=[])
+    def get(self, _request: Request) -> Response:
+        return _work_health(trouble=execute("select failed from private.work_health()") != [(False,)])

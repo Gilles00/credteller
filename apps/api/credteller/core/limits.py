@@ -35,6 +35,7 @@ class Limit:
 
 
 HEALTH = Limit("health", per_address=60)
+WORK_HEALTH = Limit("work_health", per_address=60)
 
 
 def address_code(address: str) -> str:

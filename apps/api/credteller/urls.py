@@ -2,11 +2,13 @@ from django.urls import path
 
 from credteller.core.app_problems import AppProblemView
 from credteller.core.errors import outside_a_view
-from credteller.core.health import HealthView
+from credteller.core.health import HealthView, WorkFailedView, WorkLateView
 from credteller.core.jobs import JobsView
 
 urlpatterns = [
     path("v1/health", HealthView.as_view(), name="health"),
+    path("v1/health/late", WorkLateView.as_view(), name="health-late"),
+    path("v1/health/failed", WorkFailedView.as_view(), name="health-failed"),
     path("v1/problems", AppProblemView.as_view(), name="problems"),
     # Outside v1, which is all that the apps pass on: only the clock calls this.
     path("internal/jobs/<slug:queue>", JobsView.as_view(), name="jobs"),
