@@ -192,7 +192,8 @@ codes go only to email addresses on a list, so nobody else can sign in.
 
 ## 6. When the code becomes private
 
-You can change it at any time in **Settings → General → Danger Zone**. What changes:
+Decided by Gordon, 29 December 2026: shortly before launch (M14.5), when the milestones are nearly done. Until then it is public, for what GitHub gives a public
+repository for free. The switch is in **Settings → General → Danger Zone**. What changes:
 
 | | Public, free (now) | Private, free | Private, with GitHub Pro |
 |---|---|---|---|
@@ -206,6 +207,8 @@ You can change it at any time in **Settings → General → Danger Zone**. What 
 - **So go private together with [GitHub Pro](https://github.com/pricing), not before.** The workflows already work in both.
 - **Going private doesn't take back** what was public. [Copies that people made stay public](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
   That is why the specification and every secret stay out from the first day.
+- Before the switch, look at the list of forks, and delete those that are yours: a fork stays public.
+- After it, no more changes from outsiders come in, and the approval of their checks isn't needed.
 - The two repositories can become one then: take `docs/mvp-spec/` out of `.gitignore`.
 
 ## 7. Production, at launch (M14)
