@@ -17,7 +17,8 @@ export interface LenderFrameProps extends Partial<Pick<FrameProps, 'title' | 'ba
 /** The menus around a page of the lender app. In place of a page that the role doesn't open, it says so. */
 export function LenderFrame({ me, page, title, children, ...props }: LenderFrameProps): ReactNode {
   const menus = menusFor(me);
-  const { href, label, short } = PAGES[page];
+  const { href, label, short, under } = PAGES[page];
+  const section = PAGES[under ?? page];
   const allowed = canOpen(me, page);
   const first = firstPage(me);
   const back = allowed ? wayBack(me, page) : undefined;
@@ -35,11 +36,11 @@ export function LenderFrame({ me, page, title, children, ...props }: LenderFrame
     <Frame
       menu={[{ items: menus.side.map((id) => PAGES[id]) }]}
       bar={menus.bar.map((id) => ({ ...PAGES[id], label: PAGES[id].short ?? PAGES[id].label }))}
-      current={href}
+      current={section.href}
       barCurrent={menus.bar.includes(page) ? href : PAGES.more.href}
       back={back ? { href: back, label: 'Back' } : undefined}
       card={card}
-      section={label}
+      section={section.label}
       title={title ?? (back ? label : (short ?? label))}
       heading={label}
       phoneTools={page === 'home' && me.plan === 'loan-management' ? <HomeTools me={me} /> : null}
@@ -65,7 +66,7 @@ export function LenderFrame({ me, page, title, children, ...props }: LenderFrame
 }
 
 function HomeTools({ me }: { me: Me }): ReactNode {
-  const button = 'flex size-11 items-center justify-center rounded-full text-icon-default';
+  const button = 'flex size-11 shrink-0 items-center justify-center rounded-full text-icon-default';
   return (
     <>
       {me.branches.length > 1 ? <BranchChip branch={me.branches[0]} /> : null}

@@ -4,6 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { HIDDEN_ORIGIN } from '../playwright.config.ts';
 
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 1024;
+// Next puts the title of a page there a moment after its content, so this waits for it. A page without one fails.
+const axe = async (page: Page): Promise<unknown> => {
+  await expect(page).toHaveTitle(/CredTeller/);
+  return (await new AxeBuilder({ page }).analyze()).violations;
+};
 const menu = (page: Page): Promise<string[]> => page.getByRole('navigation').getByRole('link').allInnerTexts();
 
 const FINANCE = 'Overview, Lenders, Payments, Sales reps, Places, Settings';
@@ -51,13 +56,13 @@ for (const { who, side, bar, more, card } of PEOPLE) {
     expect((await menu(page)).join(', ')).toBe(isPhone(page) ? bar : side);
     await expect(page.locator('nav a[aria-current=page]:visible')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(await axe(page)).toEqual([]);
     if (!isPhone(page)) await expect(page.getByRole('navigation').getByText(card)).toBeVisible();
     else if (more) {
       await page.getByRole('link', { name: 'More' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
       expect((await page.getByRole('main').getByRole('link').allInnerTexts()).join(', ')).toBe(more);
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      expect(await axe(page)).toEqual([]);
     }
   });
 }

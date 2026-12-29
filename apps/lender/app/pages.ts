@@ -33,6 +33,8 @@ export interface Page {
   openedBy: OpenedBy<Feature>;
   /** On Network only, when it is another feature there. */
   onNetworkOnly?: OpenedBy<Feature>;
+  /** The item of the sidebar that is marked, for a page that isn't in it. */
+  under?: 'borrowers' | 'settings';
 }
 
 const LIST = {
@@ -53,7 +55,13 @@ const LIST = {
   uploads: { href: '/uploads', label: 'Uploads', icon: Upload, openedBy: ['network'] },
   updates: { href: '/updates', label: 'Updates', icon: RefreshCw, openedBy: ['network'] },
   disputes: { href: '/disputes', label: 'Disputes', icon: MessageSquareWarning, openedBy: ['network'] },
-  networkUpdates: { href: '/network-updates', label: 'Network updates', icon: Send, openedBy: ['network'] },
+  networkUpdates: {
+    href: '/network-updates',
+    label: 'Network updates',
+    icon: Send,
+    openedBy: ['network'],
+    under: 'settings',
+  },
   reports: { href: '/reports', label: 'Reports', icon: ChartColumn, openedBy: ['reports'] },
   settings: {
     href: '/settings',
@@ -61,7 +69,13 @@ const LIST = {
     icon: Settings,
     openedBy: ['network', 'loanSettings', 'plan', 'users'],
   },
-  register: { href: '/register', label: 'Register a borrower', icon: UserPlus, openedBy: ['network'] },
+  register: {
+    href: '/register',
+    label: 'Register a borrower',
+    icon: UserPlus,
+    openedBy: ['network'],
+    under: 'borrowers',
+  },
   notifications: { href: '/notifications', label: 'Notifications', icon: Bell, openedBy: 'everyone' },
   more: { href: '/more', label: 'More', icon: Settings, openedBy: 'everyone' },
 } as const satisfies Record<string, Page>;
@@ -93,14 +107,14 @@ const LOAN_MANAGEMENT: Menus = {
     'settings',
   ],
   bar: ['home', 'collections', 'check', 'loans', 'borrowers'],
-  more: ['defaulters', 'applications', 'borrowers', 'disputes', 'networkUpdates', 'reports'],
+  more: ['defaulters', 'applications', 'borrowers', 'disputes', 'networkUpdates', 'reports', 'settings'],
 };
 
 function networkOnly(sends: 'uploads' | 'updates'): Menus {
   return {
     side: ['home', 'borrowers', 'loans', 'check', sends, 'disputes', 'settings'],
     bar: ['home', 'borrowers', 'check', 'loans'],
-    more: [sends, 'disputes'],
+    more: [sends, 'disputes', 'settings'],
   };
 }
 

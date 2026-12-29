@@ -87,3 +87,10 @@ html:has(dialog:modal) {
 @utility border-mark {
   border-width: 1.5px;
 }
+
+/* What has the focus is never behind the bar at the bottom of a phone. */
+@media (width < 1024px) {
+  html {
+    scroll-padding-bottom: calc(var(--ct-layout-bottom-nav-height) + var(--ct-space-16));
+  }
+}

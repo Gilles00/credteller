@@ -78,6 +78,7 @@ const PEOPLE: Readonly<Record<string, Me>> = {
     name: 'Patience Atuhaire',
     role: 'Cashier',
     branches: ['Mbarara'],
+    // Closing the day is for their own day only, which a level can't say: the server decides it (M6.7).
     access: { collections: 'change', borrowers: 'see', loans: 'see', closeDay: 'change' },
   },
   accountant: {

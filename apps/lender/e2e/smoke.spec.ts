@@ -29,3 +29,14 @@ test('every page has the security headers and a new nonce', async ({ request }) 
   expect(scripts.length).toBeGreaterThan(0);
   for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
 });
+
+test('a page that isn’t there has the same protection', async ({ request }) => {
+  for (const address of ['/nothing-here', '/api/nothing-here']) {
+    const answer = await request.get(address);
+    expect(answer.status()).toBe(404);
+    const nonce = /'nonce-([^']+)'/.exec(answer.headers()['content-security-policy'] ?? '')?.[1] ?? 'none';
+    const scripts = (await answer.text()).match(/<script\b[^>]*>/gi) ?? [];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
+  }
+});

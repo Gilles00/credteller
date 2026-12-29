@@ -48,18 +48,22 @@ export function SiteFrame({ current, children }: { current: string; children: Re
       <footer className="bg-surface-subtle px-4 py-6 lg:px-8 lg:py-10">
         <div className={cn(WIDTH, 'flex flex-col gap-2')}>
           <p className="ct-body-default-medium">CredTeller by Loomatic Systems, Kampala, Uganda</p>
-          <p className="ct-caption-default text-text-secondary">
+          {/* Each link is 44 px high. On one line that takes no more room than Figma draws; two lines stand further apart, so
+              that a tap never opens the link of the other line. */}
+          <div className="ct-caption-default -my-3.5 flex flex-wrap items-center gap-x-1 text-text-secondary">
             {PAGES.filter((page) => page.in.includes('footer')).map(({ href, label }) => (
-              <span key={href}>
-                {/* The room above and below makes the target 44 px high without moving the lines apart. */}
-                <Link href={href} className="rounded-sm py-3.5 hover:underline">
+              <span key={href} className="flex items-center gap-x-1">
+                <Link
+                  href={href}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-sm hover:underline"
+                >
                   {label}
                 </Link>
-                {' · '}
+                <span aria-hidden>·</span>
               </span>
             ))}
-            0800 555 000
-          </p>
+            <span>0800 555 000</span>
+          </div>
           <p className="ct-caption-default text-text-secondary">
             CredTeller is a network for lenders. It is not a bank and does not lend money.
           </p>

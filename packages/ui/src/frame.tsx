@@ -69,8 +69,10 @@ export function Frame(props: FrameProps): ReactNode {
                 <Icon icon={ChevronLeft} />
               </Link>
             ) : null}
-            <h1 className={cn('truncate', back ? 'ct-heading-h4' : 'ct-heading-h2')}>{title}</h1>
-            {props.phoneTools ? <div className="flex shrink-0 items-center gap-1">{props.phoneTools}</div> : null}
+            <h1 className={cn(props.phoneTools ? 'shrink-0' : 'truncate', back ? 'ct-heading-h4' : 'ct-heading-h2')}>
+              {title}
+            </h1>
+            {props.phoneTools ? <div className="flex min-w-0 items-center gap-1">{props.phoneTools}</div> : null}
           </div>
           <div className="hidden h-16 items-center justify-between border-b border-border-default bg-surface-card px-8 lg:flex">
             <p className="ct-heading-h3">{section}</p>
@@ -183,10 +185,10 @@ export function SideCard({ tone = 'neutral', title, children }: SideCardProps): 
 /** Which branch the page is about. It only shows it: choosing another one comes with M2.7. */
 export function BranchChip({ branch }: { branch: string }): ReactNode {
   return (
-    <span className="ct-body-default-medium flex min-h-11 items-center gap-1.5 rounded-full border border-border-strong px-3.5 whitespace-nowrap">
+    <span className="ct-body-default-medium flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border border-border-strong px-3.5 whitespace-nowrap">
       <Icon icon={MapPin} size={16} className="shrink-0 text-icon-default" />
       <span className="sr-only">Branch:</span>
-      {branch}
+      <span className="truncate">{branch}</span>
       <Icon icon={ChevronDown} size={16} className="shrink-0 text-icon-default" />
     </span>
   );

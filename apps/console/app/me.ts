@@ -40,7 +40,11 @@ const ADMIN: Me = {
   role: 'Admin',
   mainAdmin: 'Sarah Nambi',
   towns: [],
-  access: Object.fromEntries(STAFF_FEATURES.map((feature) => [feature, 'change'])),
+  access: {
+    ...Object.fromEntries(STAFF_FEATURES.map((feature) => [feature, 'change'])),
+    network: 'see',
+    auditLog: 'see',
+  },
 };
 
 const FINANCE: Me = {
