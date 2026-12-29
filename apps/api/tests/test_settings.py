@@ -8,6 +8,7 @@ GOOD = {
     "APP_ENV": "staging",
     "DJANGO_SECRET_KEY": "k" * 50,
     "DJANGO_ALLOWED_HOSTS": "api.staging.credteller.test",
+    "VISITOR_SIGNING_KEYS": "v" * 32,
     "DATABASE_URL": "postgresql://credteller_api.abcdefghijklmnopqrst:pw@pooler.supabase.test:6543/postgres",
 }
 
@@ -35,6 +36,8 @@ def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None
         ({"DJANGO_SECRET_KEY": "short"}, "DJANGO_SECRET_KEY must be at least"),
         ({"DJANGO_ALLOWED_HOSTS": "*"}, "exact host names"),
         ({"DJANGO_ALLOWED_HOSTS": ""}, "exact host names"),
+        ({"VISITOR_SIGNING_KEYS": ""}, "VISITOR_SIGNING_KEYS must have"),
+        ({"VISITOR_SIGNING_KEYS": "v" * 32 + ",short"}, "VISITOR_SIGNING_KEYS must have"),
         ({"APP_ENV": "prod"}, "APP_ENV must be"),
         ({"APP_ENV": "preview"}, "APP_ENV must be"),
         ({"DATABASE_URL": GOOD["DATABASE_URL"] + "?sslmode=disable"}, "weaker sslmode"),

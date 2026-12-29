@@ -99,6 +99,8 @@ it green. A test that fails now and then is a problem to fix, not to repeat.
 | `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_api`, `_web`, `_lender`, `_console`, `APP_ORIGINS` | The same Environments, as variables | No |
 | `APP_ENV`, `DJANGO_ALLOWED_HOSTS` | Vercel, the API's project of that environment | No |
 | `DATABASE_URL`, `DJANGO_SECRET_KEY` | The same, marked Sensitive | Yes |
+| `VISITOR_SIGNING_KEYS` | The API's project, marked Sensitive. The key of the apps; two with a comma while it is being changed | Yes |
+| `VISITOR_SIGNING_KEY` | The three web projects and their previews, marked Sensitive | Yes |
 | `API_ORIGIN` | Vercel, the three web projects of that environment, and their previews | No |
 
 Development has no secrets.

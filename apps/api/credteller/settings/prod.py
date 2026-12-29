@@ -3,6 +3,8 @@
 from credteller.settings.base import *  # noqa: F403
 from credteller.settings.env import Env, database_from_url
 
+MIN_KEY_LENGTH = 32
+
 env = Env()
 
 APP_ENV = env.required("APP_ENV")
@@ -20,5 +22,12 @@ if not ALLOWED_HOSTS or any("*" in host or host.startswith(".") for host in ALLO
 
 # Vercel ends the HTTPS connection and sets this header itself.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Vercel writes this header itself and drops what a visitor wrote in it.
+VISITOR_ADDRESS_META = "HTTP_X_FORWARDED_FOR"
+# The same key as VISITOR_SIGNING_KEY of the three apps. Two, with a comma between them, while it is being changed.
+VISITOR_SIGNING_KEYS = env.items("VISITOR_SIGNING_KEYS")
+if not VISITOR_SIGNING_KEYS or any(len(key) < MIN_KEY_LENGTH for key in VISITOR_SIGNING_KEYS):
+    env.problem(f"VISITOR_SIGNING_KEYS must have keys of at least {MIN_KEY_LENGTH} characters")
 
 env.check()

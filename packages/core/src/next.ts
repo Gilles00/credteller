@@ -1,6 +1,7 @@
 // The Next.js settings that every app shares.
 import { originFrom, refuseUnknownPublicNames } from './env.ts';
 import { staticSecurityHeaders } from './security.ts';
+import { checkVisitorKey } from './visitor.ts';
 
 interface Rewrite {
   source: string;
@@ -13,6 +14,7 @@ interface Rewrite {
  */
 export function apiRewrites(environment: Readonly<Record<string, string | undefined>>): Rewrite[] {
   refuseUnknownPublicNames(environment);
+  checkVisitorKey(environment);
   return [{ source: '/api/v1/:path*', destination: `${originFrom(environment, 'API_ORIGIN')}/v1/:path*` }];
 }
 

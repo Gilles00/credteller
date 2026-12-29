@@ -38,12 +38,20 @@ ERRORS: dict[str, tuple[int, str]] = {
 class ApiError(exceptions.APIException):
     """An error with a contract code. Raise it anywhere in a request."""
 
-    def __init__(self, code: str, *, detail: str | None = None, fields: Mapping[str, list[str]] | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        *,
+        detail: str | None = None,
+        fields: Mapping[str, list[str]] | None = None,
+        wait: int | None = None,
+    ) -> None:
         if code not in ERRORS:
             raise ValueError(f"unknown error code {code!r}: add it to the contract first")
         self.status_code, title = ERRORS[code]
         super().__init__(detail=detail or title, code=code)
         self.code = code
+        self.headers = {} if wait is None else {"Retry-After": str(wait)}
         self.body: dict[str, Any] = {"title": title, "status": self.status_code, "code": code}
         if detail:
             self.body["detail"] = detail
@@ -89,7 +97,9 @@ def _as_api_error(exc: Exception) -> ApiError:
 
 def exception_handler(exc: Exception, _context: Mapping[str, Any]) -> Response:
     error = _as_api_error(exc)
-    return Response(error.body, status=error.status_code, content_type="application/problem+json")
+    return Response(
+        error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
+    )
 
 
 def problem_response(error: ApiError) -> HttpResponse:

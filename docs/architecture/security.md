@@ -33,7 +33,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **A coding agent that is misled** by words on a page, in a package or in an issue, or makes a mistake | Until launch: its keys reach CredTeller's own repositories and Supabase organisation, end after 90 days, and everyone in the data is made up. Vercel's key reaches Gordon's other projects there too: the rule in `AGENTS.md` is all that stops that. Before real people come in, the keys are taken back | Now, M14 |
 | **A staff member looking around** | NINs are hidden; showing one needs a right and a reason and is written down; staff have no way to a lender's private papers | M2, M11 |
 | **Losing the data** | Daily copies, one kept with another company, and a practice of putting one back | M14 |
-| **A flood of requests** | Vercel's firewall, limits in the API, a 5-second stop on each query, "attack mode" by hand | M0.7, M14 |
+| **A flood of requests** | Vercel's firewall, limits in the API, a 5-second stop on each query, "attack mode" by hand | Now; the firewall M0.10, M14 |
 
 ## Which check runs when
 
@@ -51,6 +51,7 @@ attacks on systems like this come from people who have an account, so the rules 
 |---|---|---|
 | Password of `credteller_api` | Vercel, for each environment (Sensitive). Made with `pnpm db:role-password`, so that Supabase never sees it | Every 6 months, or when someone leaves |
 | `DJANGO_SECRET_KEY`, keys for codes and job signatures | Vercel (Sensitive) | Every year; two work at the same time during the change |
+| `VISITOR_SIGNING_KEYS` of the API, `VISITOR_SIGNING_KEY` of the apps | Vercel (Sensitive), the same value | Every year; two work at the same time during the change |
 | Pesapal, SMS and email keys | Vercel (Sensitive) | Every year |
 | Key for NINs | Supabase's vault | Only with a plan: every NIN's code must be made again |
 | The coding agents' keys for GitHub, Supabase and Vercel | Gordon's Codespaces secrets, until launch | Every 90 days, with an end date |

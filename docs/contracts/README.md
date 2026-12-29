@@ -15,7 +15,7 @@ What the parts say to each other. **Change the contract first, then the code, in
   `2026-12-23T09:30:00Z`. Phone numbers as `+256772123456`.
 - **Within `/v1` a change only adds.** Taking away or renaming needs `/v2`.
 - Each address says who may use it, its limit, its errors, and for one that changes something, the id that makes sending twice safe
-  (`Idempotency-Key`).
+  (`Idempotency-Key`), or why it is safe without one (`x-safe-twice`).
 - A list comes in pages, with a mark for the next page.
 - A NIN is never in an address, only in the body, and never in full in an answer unless that is the purpose of the call.
 - An answer has only what the screen needs. Never "everything we have".

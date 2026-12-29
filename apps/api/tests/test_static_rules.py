@@ -10,6 +10,7 @@ import pytest
 from django.conf import settings
 from django.urls import URLPattern, URLResolver, get_resolver
 
+from credteller.core.limits import HEALTH, Limit
 from credteller.core.views import Access, ApiView
 
 PACKAGE = Path(__file__).resolve().parents[1] / "credteller"
@@ -107,6 +108,32 @@ def test_every_endpoint_says_who_may_open_it() -> None:
 def test_an_endpoint_that_says_nothing_is_refused() -> None:
     with pytest.raises(TypeError, match="who may open it"):
         type("Forgotten", (ApiView,), {})
+
+
+def test_every_endpoint_names_its_limit() -> None:
+    named: dict[str, Limit] = {}
+    for route, view in endpoints(get_resolver()):
+        assert isinstance(view.limit, Limit), route
+        # Two limits with one name would count in one row, and the lower one would bring the count of the other down.
+        assert named.setdefault(view.limit.name, view.limit) == view.limit, route
+
+
+def test_an_endpoint_without_a_limit_is_refused() -> None:
+    with pytest.raises(TypeError, match="must name its limit"):
+        type("Unlimited", (ApiView,), {"access": Access.PUBLIC})
+    for access in (Access.LENDER, Access.BORROWER, Access.STAFF):
+        with pytest.raises(TypeError, match="must count each user"):
+            type("OnlyByAddress", (ApiView,), {"access": access, "limit": HEALTH})
+    with pytest.raises(TypeError, match="each lender"):
+        type("NotByLender", (ApiView,), {"access": Access.LENDER, "limit": Limit("x", per_address=9, per_user=3)})
+
+
+@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+def test_a_public_endpoint_that_changes_something_says_why_twice_is_safe(method: str) -> None:
+    parts = {"access": Access.PUBLIC, "limit": HEALTH, method: lambda *_: None}
+    with pytest.raises(TypeError, match="safe_twice"):
+        type("Forgotten", (ApiView,), parts)
+    type("Explained", (ApiView,), {**parts, "safe_twice": "it only counts"})
 
 
 def test_django_has_no_tables_of_its_own() -> None:
