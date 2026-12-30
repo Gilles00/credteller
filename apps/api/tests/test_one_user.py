@@ -83,15 +83,15 @@ def test_the_owner_sees_one_user(patience: str, admin_db: Admin) -> None:
 
 
 def test_and_the_last_three_things_that_they_did(patience: str, admin_db: Admin) -> None:
+    done = (
+        "insert into audit.entry (company_id, user_id, action, about_id, at)"
+        " select company_id, id, %s, id, now() - make_interval(mins => %s) from app.user where name = %s"
+    )
     for minutes in range(5):
-        admin_db.execute(
-            "insert into audit.entry (company_id, user_id, action, about_id, at)"
-            " select company_id, id, 'user_new_password', id, now() - make_interval(mins => %s) from app.user"
-            " where id = %s or name = 'Brian Kato'",
-            (minutes, patience),
-        )
+        admin_db.execute(done, ("user_joined", minutes, "Brian Kato"))
+        admin_db.execute(done, ("user_new_password", minutes + 10, "Patience Atuhaire"))
     latest = one(patience).json()["latest"]
-    assert [done["action"] for done in latest] == ["user_new_password"] * 3
+    assert [done["action"] for done in latest] == ["user_new_password"] * 3, "hers, and not the newer ones of Brian"
     assert latest == sorted(latest, key=lambda done: done["at"], reverse=True)
 
 
