@@ -295,7 +295,11 @@ begin
     perform private.message_not_sent(p_id, v_reason);
     return;
   end if;
-  update private.message m set tried_at = pg_catalog.now() where m.id = p_id;
+  -- Someone may have cancelled it at this moment. This waits for them, and looks again.
+  update private.message m set tried_at = pg_catalog.now() where m.id = p_id and m.state = 'waiting';
+  if not found then
+    return;
+  end if;
   return query select v_message.kind, v_message.sent_to, v_message.names, v_message.secret_id;
 end;
 $$;
