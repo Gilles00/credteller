@@ -288,7 +288,7 @@ select is_empty(
     where has_any_column_privilege(r, 'private.' || t, 'select, insert, update, references') or has_table_privilege(r, 'private.' || t, 'delete')$$, 'nobody opens these tables');
 select results_eq(
   $$select (p.proname || ' ' || r) collate "default" from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
-    where p.pronamespace = 'private'::regnamespace and has_function_privilege(r, p.oid, 'execute') and p.proname in ('has_app', 'app_code', 'use_app_code', 'new_spare_codes', 'main_admin_of',
+    where p.pronamespace = 'private'::regnamespace and has_function_privilege(r, p.oid, 'execute') and p.proname in ('has_app', 'app_lock', 'app_code', 'use_app_code', 'new_spare_codes', 'main_admin_of',
       'set_up_app', 'try_app', 'how_to_confirm', 'confirming', 'is_confirmed', 'ask_again', 'try_again', 'take_back_again', 'was_right_again') order by 1$$,
   array['ask_again ct_lender', 'ask_again ct_staff', 'is_confirmed ct_lender', 'is_confirmed ct_staff', 'set_up_app ct_public', 'take_back_again ct_lender', 'take_back_again ct_staff', 'try_again ct_lender', 'try_again ct_staff', 'try_app ct_public',
     'was_right_again ct_lender', 'was_right_again ct_staff'], 'a visitor gets in, and who is signed in is asked again');

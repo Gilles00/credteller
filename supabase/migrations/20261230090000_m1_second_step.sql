@@ -39,6 +39,12 @@ create function private.has_app(p_staff uuid) returns boolean
 language sql stable set search_path = ''
 as $$ select exists (select 1 from private.authenticator a where a.staff_user_id = p_staff and a.proven_at is not null) $$;
 
+-- The number of the lock on setting up one person's app. Not their row: a new password holds that, and waits for the browser
+-- that is setting it up.
+create function private.app_lock(p_staff uuid) returns bigint
+language sql immutable set search_path = ''
+as $$ select pg_catalog.hashtextextended('app ' || p_staff::pg_catalog.text, 0) $$;
+
 -- RFC 6238, as every authenticator app does it: HMAC-SHA-1, steps of 30 seconds, 6 digits.
 create function private.app_code(p_secret bytea, p_step bigint) returns text
 language plpgsql immutable set search_path = ''
@@ -129,7 +135,7 @@ begin
   for update;
   v_staff := private.main_admin_of(v_challenge);
   -- One browser after another, and only then: is there an app by now?
-  perform from app.staff_user u where u.id = v_staff for no key update;
+  perform pg_catalog.pg_advisory_xact_lock(private.app_lock(v_staff));
   if v_staff is null or private.has_app(v_staff) then
     return;
   end if;
@@ -168,6 +174,9 @@ begin
   v_new := v_challenge.step = 'set_up';
   -- The person before their count and their app, as turning them off does.
   perform from app.staff_user u where u.id = v_staff for share;
+  if v_new then
+    perform pg_catalog.pg_advisory_xact_lock(private.app_lock(v_staff));
+  end if;
   -- Another browser may be setting one up since: then this one has nothing to prove any more.
   if v_staff is null or v_new and not exists (select 1 from private.authenticator a
       where a.staff_user_id = v_staff and a.challenge_id = v_challenge.id and a.proven_at is null) then
@@ -393,6 +402,8 @@ begin
     return query select 'new_password'::pg_catalog.text, null::pg_catalog.jsonb;
     return;
   end if;
+  -- A role that is changing at this moment is waited for. Otherwise who becomes a main admin gets in without an app.
+  perform from app.staff_user u where p_challenge.kind = 'staff' and u.email = p_challenge.email for share;
   -- Read again: they can be turned off since the code was sent.
   select pg_catalog.count(*), pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', w.id, 'name', w.business)
     order by w.business, w.id) into v_count, businesses
@@ -425,6 +436,9 @@ drop trigger signed_out_everywhere on app.staff_user;
 create trigger signed_out_everywhere after update of status, role_id on app.staff_user
   for each row when (new.status is distinct from old.status or new.role_id is distinct from old.role_id)
   execute function private.end_sessions_of_person();
+-- And whoever is one already.
+delete from private.session s using app.staff_user u, app.staff_role r
+where u.id = s.staff_user_id and r.id = u.role_id and r.is_main_admin;
 
 -- As before, and codes for asking again have a count of their own for each address. Otherwise a stranger who asks for ten
 -- codes to sign in stops someone who is signed in.
