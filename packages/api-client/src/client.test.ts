@@ -35,7 +35,7 @@ describe('a call', () => {
     const asked = answers(204, null, 'text/plain');
     await api('signInForget', { keepalive: true });
     await api('signOut');
-    expect(asked.mock.calls.map(([, sent]) => sent?.keepalive)).toEqual([true, false]);
+    expect(asked.mock.calls.map(([, sent]) => sent.keepalive)).toEqual([true, false]);
   });
 
   it('sends its body as JSON, with the headers of the app’s server', async () => {
