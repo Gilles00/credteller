@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(112);
+select plan(115);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -153,7 +153,10 @@ select is(private.start_session('lender', pg_temp.id('0c'), sha256('back')), fal
 select results_eq($$select user_id, about_id from audit.entry where action = 'user_turned_off' and about_id = pg_temp.id('0c')$$, $$values (pg_temp.id('0a'), pg_temp.id('0c'))$$, 'it is written down');
 select is(pg_temp.kato(pg_temp.sees('0c')), 'Moses Tugume, moses@example.com, Branch manager, Mbarara, 1, off, change', 'their name stays');
 select is(pg_temp.kato(pg_temp.turning_off('0c')), 'false', 'a second time there is nothing to do');
-select is(pg_temp.kato(pg_temp.changing('0c', 'Cashier')), 'not_there', 'nor to change');
+select is(pg_temp.kato(pg_temp.changing('0c', 'Cashier')), 'changed', 'but they can get another role');
+select is(pg_temp.kato(pg_temp.sees('0c')), 'Moses Tugume, moses@example.com, Cashier, Mbarara, 1, off, see', 'and stay off');
+select is(pg_temp.sessions() || ' ' || pg_temp.places(), 'f3 f4 3', 'without a session or a place');
+select is(pg_temp.kato(pg_temp.changing('0c', 'Branch manager')), 'changed', 'and have it back');
 
 -- Access on again.
 select is(pg_temp.manager(pg_temp.turning_on('0c')), 'ONLY_THE_OWNER', 'a manager turns nobody on');

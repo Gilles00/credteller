@@ -101,7 +101,7 @@ Lenders' users and staff join by a link in an email (D69). It works once, for 3 
 For the owner only, who is asked again first. Nobody changes the owner's row this way, so nobody changes their own role or turns themselves off.
 
 - `private.change_user` gives another role or other branches. It ends no session: the next request reads both again.
-  Who works at all branches and gets that same list keeps all of them, also one that comes later.
+  Who works at all branches and gets that same list keeps all of them, also one that comes later. Who is off can be changed too, and stays off.
 - `private.turn_off_user` turns access off. It takes `private.sessions_lock` of that person and then their row, and so does `private.set_new_password`. The other way round, the two
   could wait for each other. Who is invited is cancelled instead, and never turned off.
 - `private.turn_on_user` turns it on again, with the role and branches of before. It holds the row of the lender first, as an invitation does, because it takes a place.
@@ -109,6 +109,19 @@ For the owner only, who is asked again first. Nobody changes the owner's row thi
 - `private.sign_out_phone` ends one session of a user. Not one of the owner's own: a request shares the lock on those, and can't want it alone.
 - `private.my_user` and `private.phones_of` are what the page of a user shows. `private.session.device` says what someone signed in with, like "Chrome on Android": the
   API picks it from a short list of its own (`credteller/core/device.py`), and what the browser says of itself is never kept.
+
+## Roles of a lender
+
+For the owner only, who is asked again first. The owner has no role in the table, so nobody can change it, and "Users and roles" is no feature that a role can have.
+
+- `private.save_role` makes a role, or changes one. A ready-made role is the same for every lender, so the first change makes a copy for this lender
+  (`app.role.made_from`) and gives it to everyone there who had the ready-made one, also who is off. The ready-made one is hidden for that lender while there is a copy.
+  A lender has at most 50 roles of their own.
+- A role only gets features of the plan (`private.features_of`, which M7 changes together with `in_the_plan` in
+  `credteller/core/access.py`). What the plan lost keeps its level and doesn't work: each request looks at the plan too.
+- `private.take_role_away` takes away one of the lender's own, when nobody has it. Who is off counts too, because they have it again when they are turned on. After
+  a copy, the ready-made role is there again. Its name is never free for another role.
+- Whoever gives, copies or takes away a role holds the row of the lender first. Otherwise someone could get a role at the moment that it goes.
 
 ## The second step
 
