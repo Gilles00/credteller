@@ -94,6 +94,15 @@ test('a branch whose item is DONE is not picked up again', () => {
   assert.match(text, /Start next:\n.*M1\.10-people\.md/);
 });
 
+test('an item that waits for Gordon is named, and the next one starts', () => {
+  const people = path.join(second, 'docs/delivery/work-items/m1/M1.10-people.md');
+  writeFileSync(people, item('M1.10', 'BLOCKED', 'feat/m1-10', 'M1.2', 'Gordon makes the account'));
+  writeFileSync(people.replace('10-people', '11-roles'), item('M1.11', 'TODO', 'feat/m1-11', 'M1.2', 'step 1'));
+  const text = status(second);
+  assert.match(text, /Start next:\n.*M1\.11-roles\.md/);
+  assert.match(text, /Waits for Gordon:\n.*M1\.10-people\.md\n {2}Next: Gordon makes the account/);
+});
+
 test('a folder that is not a repository yet, or lies inside another one, gives no false picture', () => {
   const inside = path.join(first, 'copy');
   mkdirSync(inside);

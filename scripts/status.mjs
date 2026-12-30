@@ -76,7 +76,7 @@ if (current && current.status !== 'DONE') {
     open.has(wanted.split('.')[0]) && items.every((item) => item.id !== wanted || item.status === 'DONE');
   const ready = items.find(
     (item) =>
-      item.status !== 'DONE' &&
+      !['DONE', 'BLOCKED'].includes(item.status) &&
       !taken.has(item) &&
       (field(item.text, 'Needs').match(/M\d+\.\d+[a-z]?/g) ?? []).every(done),
   );
@@ -98,6 +98,11 @@ if (current && current.status !== 'DONE') {
       `${waiting.join('')}Open the next milestone: ${ITEMS}/README.md says how`,
     );
   }
+}
+
+const blocked = items.filter(({ status }) => status === 'BLOCKED');
+if (blocked.length > 0) {
+  show('Waits for Gordon', blocked.map(({ file, text }) => `${file}\n  Next: ${next(text)}`).join('\n'));
 }
 
 if (isRepository) {
