@@ -36,6 +36,17 @@ as $$
   order by s.last_used_at desc, s.id
 $$;
 
+-- As before (M1.5a), and for who works at all of them it says so. They have no list of names.
+create or replace function private.branches_for_record(p_user uuid) returns jsonb
+language sql stable set search_path = ''
+as $$
+  select case when b.names is null then pg_catalog.jsonb_build_object('branches', 'all')
+    when pg_catalog.length(pg_catalog.to_jsonb(b.names)::pg_catalog.text) <= 1500
+    then pg_catalog.jsonb_build_object('branches', b.names)
+    else pg_catalog.jsonb_build_object('branch_count', pg_catalog.cardinality(b.names)) end
+  from (select private.branches_of(p_user) as names) b
+$$;
+
 -- Another role, or other branches. It works on their next request, which reads both anew. `changed`, or why not: not_there
 -- (nobody here has this id, they were turned off, or it is the owner), no_such_role, no_such_branch.
 create function private.change_user(p_user uuid, p_role uuid, p_branches uuid[]) returns text
@@ -73,6 +84,7 @@ begin
     v_old := pg_catalog.jsonb_build_object('role', v_before.role);
     v_new := pg_catalog.jsonb_build_object('role', v_role);
   end if;
+  -- Who has all branches and gets the same ones keeps all, also later ones: otherwise a new role alone would take that away.
   if not (p_branches @> v_before.branch_ids and p_branches <@ v_before.branch_ids) then
     v_old := v_old || private.branches_for_record(p_user);
     update app.user u set all_branches = false where u.id = p_user and u.all_branches;
