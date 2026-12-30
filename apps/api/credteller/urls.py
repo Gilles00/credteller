@@ -1,6 +1,7 @@
 from django.urls import path
 
 from credteller.accounts.confirm import ConfirmView, StaffConfirmView, StaffStartConfirmView, StartConfirmView
+from credteller.accounts.invitations import StaffInvitationView, StaffJoinView
 from credteller.accounts.sign_in import (
     ForgotPasswordView,
     NewPasswordView,
@@ -42,6 +43,8 @@ urlpatterns = [
     path("v1/staff/sign-in/app", StaffSignInAppView.as_view(), name="staff-sign-in-app"),
     path("v1/staff/sign-in/app/new", StaffNewAppView.as_view(), name="staff-new-app"),
     path("v1/staff/sign-in/forget", StaffSignInForgetView.as_view(), name="staff-sign-in-forget"),
+    path("v1/staff/invitation", StaffInvitationView.as_view(), name="staff-invitation"),
+    path("v1/staff/join", StaffJoinView.as_view(), name="staff-join"),
     path("v1/staff/forgot-password", StaffForgotPasswordView.as_view(), name="staff-forgot-password"),
     path("v1/staff/new-password", StaffNewPasswordView.as_view(), name="staff-new-password"),
     path("v1/confirm/start", StartConfirmView.as_view(), name="start-confirm"),
