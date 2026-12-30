@@ -20,12 +20,15 @@ const CHANGES: Partial<Record<Feature, string>> = {
   loan_settings: 'change the loan settings',
   billing: 'pay CredTeller',
 };
-const SEES: Partial<Record<Feature, string>> = {
+// Every feature is here, because the text ends with "Nothing else."
+const SEES: Record<Feature, string> = {
   collections: 'repayments',
   borrowers: 'borrowers',
   applications: 'applications',
+  approve: 'approvals',
   loans: 'loans',
   late_loans: 'late loans',
+  checks: 'checks of borrowers',
   network: 'network updates',
   reports: 'reports',
   loan_settings: 'loan settings',
@@ -61,7 +64,7 @@ export function roleText(access: Access, where: string | undefined): string {
   const changes = ORDER.flatMap((feature) => (access[feature] === 'change' ? (CHANGES[feature] ?? []) : []));
   const sees = ORDER.flatMap((feature) => {
     const level = access[feature];
-    return level === 'see' || (level === 'change' && !CHANGES[feature]) ? (SEES[feature] ?? []) : [];
+    return level === 'see' || (level === 'change' && !CHANGES[feature]) ? SEES[feature] : [];
   });
   const place = where === undefined ? '' : ` at ${where}`;
   // The place is said once: with what they see, or else with what they do.
