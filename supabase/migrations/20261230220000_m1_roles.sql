@@ -23,6 +23,11 @@ as $$
   from private.plan_of(p_company) p
 $$;
 
+-- The same for the page of the roles. For the owner, and for everyone else it is empty.
+create function private.my_features() returns text[]
+language sql stable security definer set search_path = ''
+as $$ select case when private.is_owner() then private.features_of(private.company_id()) else '{}' end $$;
+
 create function private.levels_of(p_role uuid) returns jsonb
 language sql stable set search_path = ''
 as $$ select coalesce(pg_catalog.jsonb_object_agg(p.feature, p.level), '{}') from app.role_permission p where p.role_id = p_role $$;
@@ -50,7 +55,7 @@ $$;
 
 -- A new role (p_role is null), or another name or other levels for one. A feature that isn't named is a no, and one that the
 -- plan lost keeps what it had. It works on the next request of everyone who has the role. `state`: saved, or why not:
--- not_there, name_taken, not_in_plan. `id` is another one when a ready-made role became the lender's own.
+-- not_there, name_taken, not_in_plan, too_many (50 of their own, so that a script can't fill the lists). `id` is another one when a ready-made role became the lender's own.
 create function private.save_role(p_role uuid, p_name text, p_levels jsonb) returns table (state text, id uuid)
 language plpgsql security definer set search_path = ''
 as $$
@@ -91,6 +96,11 @@ begin
     end if;
     v_makes := v_before.ready_made;
     select case when v_before.ready_made then r.id else r.made_from end into v_origin from app.role r where r.id = p_role;
+  end if;
+  if p_role is null and (select pg_catalog.count(*) >= 50 from app.role r where r.company_id = v_company) then
+    state := 'too_many';
+    return next;
+    return;
   end if;
   -- The name of a ready-made role stays taken, also when the copy has another one: it comes back when the copy goes.
   if pg_catalog.lower(p_name) = 'owner' or exists (
@@ -162,7 +172,7 @@ begin
   return 'gone';
 end;
 $$;
-grant execute on function private.my_roles(), private.save_role(uuid, text, jsonb), private.take_role_away(uuid) to ct_lender;
+grant execute on function private.my_features(), private.my_roles(), private.save_role(uuid, text, jsonb), private.take_role_away(uuid) to ct_lender;
 
 -- As before (M1.5b), but it holds the row of the lender first, and who is off can be changed too: otherwise they would have to
 -- get in again before their role can be taken away. They stay off. `not_there` is for who is invited, the owner, and nobody.

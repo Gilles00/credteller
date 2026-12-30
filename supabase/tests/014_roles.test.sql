@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(96);
+select plan(106);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -58,9 +58,11 @@ create function pg_temp.lines() returns bigint language sql as $$ select count(*
 select is(pg_temp.manager(s), 'ONLY_THE_OWNER', 'a manager can''t: ' || s) from unnest(array[pg_temp.saving(null, 'Mine', '{"billing": "change"}'),
   pg_temp.saving(pg_temp.ready('Branch manager'), 'Branch manager', '{"billing": "change"}'), pg_temp.taking(pg_temp.ready('Cashier'))]) s;
 select is(pg_temp.manager(pg_temp.roles()), null, 'nor sees the roles');
+select is(pg_temp.manager('select private.my_features()'), '{}', 'or the features of the plan');
+select is(cardinality(pg_temp.kato('select private.my_features()')::text[]), 11, 'which the owner does');
 select is(pg_temp.as_person(r, null, null, s), 'permission denied for function ' || substring(s from 'private[.]([a-z_]+)'), r || ' can''t even ask')
 from unnest(array['ct_public', 'ct_borrower', 'ct_staff', 'ct_worker']) r,
-  unnest(array[pg_temp.saving(null, 'Mine', '{}'), pg_temp.taking(pg_temp.ready('Cashier')), pg_temp.roles()]) s;
+  unnest(array[pg_temp.saving(null, 'Mine', '{}'), pg_temp.taking(pg_temp.ready('Cashier')), pg_temp.roles(), 'select private.my_features()']) s;
 
 -- The list.
 select is(pg_temp.kato(pg_temp.roles()), 'Branch manager 1 0 ready, Loan officer 0 0 ready, Cashier 1 1 ready, Accountant 0 0 ready',
@@ -124,6 +126,7 @@ select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Teller'), 'cashier', '{"colle
 create or replace function private.plan_of(p_company uuid) returns table (kind text, users_each_branch integer)
 language sql stable set search_path = '' as $$ select 'network_only'::pg_catalog.text, 2 $$;
 select is(pg_temp.ntinda(pg_temp.roles()), 'Records officer 0 0 ready, Checker 0 0 ready', 'Network only has roles of its own');
+select is(pg_temp.ntinda('select private.my_features()'), '{borrowers,checks,network,billing}', 'and four features');
 select is(pg_temp.ntinda(pg_temp.saving(null, 'Clerk', jsonb_build_object(f, 'no'))), 'not_in_plan', 'without ' || f)
 from unnest(array['collections', 'applications', 'approve', 'loans', 'late_loans', 'reports', 'loan_settings']) f;
 select is(pg_temp.ntinda(pg_temp.saving(pg_temp.ready('Checker'), 'Checker', '{"borrowers": "see", "checks": "change", "network": "see", "billing": "see"}')), 'saved', 'and with the other four');
@@ -149,6 +152,12 @@ select is(pg_temp.kato(pg_temp.taking(pg_temp.own('cashier'))), 'gone', 'then it
 select is(pg_temp.kato(pg_temp.taking(pg_temp.own('Field officer'))), 'gone', 'and so does one of their own');
 select is(pg_temp.kato(pg_temp.roles()), 'Branch manager 1 0 ready, Loan officer 0 0 ready, Cashier 0 0 ready, Accountant 1 1 ready', 'the ready-made one is there again');
 select is((select old ->> 'name' from audit.entry where action = 'role_taken_away' and old ->> 'name' = 'cashier'), 'cashier', 'the record knows which it was');
+
+-- Not without end.
+insert into app.role (company_id, kind, name) select pg_temp.id('01'), 'loans_and_network', 'Role ' || n from generate_series(1, 49) n;
+select is(pg_temp.kato(pg_temp.saving(null, 'The last', '{}')), 'saved', 'a lender has at most fifty of their own');
+select is(pg_temp.kato(pg_temp.saving(null, 'Too many', '{}')), 'too_many', 'and not one more');
+select is(pg_temp.kato(pg_temp.saving(pg_temp.own('The last'), 'Another name', '{}')), 'saved', 'but can still change them');
 
 select * from finish();
 rollback;
