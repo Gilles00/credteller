@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import {
   TroubleBanner,
@@ -49,6 +49,11 @@ export function SendAgain({
   const again = useOnceKey();
   const cancel = useOnceKey();
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  // The field that is wrong gets the cursor, so that a screen reader reads out why.
+  useEffect(() => {
+    if (wrong) form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [wrong]);
   const first = firstName(name);
   const cameBack = invitation.delivery === 'did_not_arrive';
 
@@ -94,6 +99,7 @@ export function SendAgain({
       open
       onClose={onClose}
       busy={busy}
+      cross
       title={cameBack ? 'The email did not arrive' : 'Send the invitation again'}
       primary={
         <Button type="submit" form={formId} loading={busy}>
@@ -116,6 +122,7 @@ export function SendAgain({
         ]}
       />
       <form
+        ref={form}
         id={formId}
         noValidate
         onSubmit={(event) => {

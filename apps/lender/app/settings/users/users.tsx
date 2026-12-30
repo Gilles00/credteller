@@ -87,7 +87,10 @@ function Everyone({ me, adding, setAdding }: EveryoneProps): ReactNode {
   };
   return (
     <>
-      {news ? <NewsBanner news={news} most={places.most} /> : null}
+      {/* Always there, because a screen reader only reads out what changes in it. */}
+      <div role="status" className={news ? undefined : 'sr-only'}>
+        {news ? <NewsBanner news={news} most={places.most} /> : null}
+      </div>
       <Places places={places} />
       <UserList
         me={me}
@@ -106,7 +109,7 @@ function Everyone({ me, adding, setAdding }: EveryoneProps): ReactNode {
             done({ sent });
           }}
           onClose={() => {
-            setAdding(false);
+            done();
           }}
         />
       ) : null}
@@ -134,23 +137,19 @@ function Everyone({ me, adding, setAdding }: EveryoneProps): ReactNode {
 function NewsBanner({ news, most }: { news: News; most: number }): ReactNode {
   if ('cancelled' in news) {
     return (
-      <div role="status">
-        <Banner tone="success" title="The invitation is cancelled">
-          {firstName(news.cancelled)} can&apos;t join any more, and there is room for someone else.
-        </Banner>
-      </div>
+      <Banner tone="success" title="The invitation is cancelled">
+        {firstName(news.cancelled)} can&apos;t join any more, and there is room for someone else.
+      </Banner>
     );
   }
   const { name, email } = news.sent;
   const first = firstName(name);
   return (
-    <div role="status">
-      <Banner tone="success" title={`Invitation sent to ${name}`}>
-        <span className="wrap-anywhere">
-          Sent by email to {email}. The link works once, for 3 days. {first} takes one of your {most} users.
-        </span>
-      </Banner>
-    </div>
+    <Banner tone="success" title={`Invitation sent to ${name}`}>
+      <span className="wrap-anywhere">
+        Sent by email to {email}. The link works once, for 3 days. {first} takes one of your {most} users.
+      </span>
+    </Banner>
   );
 }
 

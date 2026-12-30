@@ -53,6 +53,10 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
   const [wrong, setWrong] = useState<Wrong>({});
   const [trouble, setTrouble] = useState<Trouble>();
   const [noRoom, setNoRoom] = useState(false);
+  // As it was when this opened: the list is read again meanwhile, and that may not take away what is being typed.
+  const [wasFull] = useState(full);
+  // The email comes before the phone number on a phone, and after it on a desktop, as in Figma. Also for the keyboard.
+  const [emailFirst] = useState(() => !window.matchMedia('(min-width: 1024px)').matches);
   const [busy, run] = useOneAtATime();
   const { keyFor, worked } = useOnceKey();
   const formId = useId();
@@ -62,13 +66,13 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
     if (Object.values(wrong).some(Boolean)) form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
   }, [wrong]);
 
-  if (full || noRoom) {
+  if (wasFull || noRoom) {
     return (
       <NoUsersLeft
         most={most}
         onTurnOff={onClose}
         onClose={() => {
-          if (full) onClose();
+          if (wasFull) onClose();
           else setNoRoom(false);
         }}
       />
@@ -89,6 +93,8 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
     } else if (failure.code === 'EMAIL_IN_USE') {
       const { title, text } = wordsFor(failure.code);
       setWrong({ email: `${title}. ${text}` });
+      // It can be the invitation of a moment ago, whose answer was lost.
+      onChanged();
     } else {
       const named = FIELDS.filter((field) => failure.fields[field]);
       setWrong(Object.fromEntries(named.map((field) => [field, WRONG[field]])));
@@ -132,6 +138,21 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
   const every = everyBranch(me);
   const where =
     branch === EVERY ? (second ? every.toLowerCase() : first?.name) : me.branches.find(({ id }) => id === branch)?.name;
+  const emailField = (
+    <div className="col-span-2">
+      <Input
+        label="Email"
+        type="email"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        readOnly={busy}
+        value={typed.email}
+        onChange={change('email')}
+        error={wrong.email}
+      />
+    </div>
+  );
   return (
     <Dialog
       open
@@ -153,7 +174,6 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
         We send the invitation and every sign-in code to this email.
       </p>
       {trouble ? <TroubleBanner trouble={trouble} /> : null}
-      {/* On a phone the email comes before the phone number, as in Figma. */}
       <form
         ref={form}
         id={formId}
@@ -175,7 +195,8 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
             error={wrong.name}
           />
         </div>
-        <div className="max-lg:order-1 max-lg:col-span-2">
+        {emailFirst ? emailField : null}
+        <div className="max-lg:col-span-2">
           <Input
             label="Phone number (optional)"
             type="tel"
@@ -187,20 +208,8 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
             error={wrong.phone}
           />
         </div>
-        <div className="col-span-2">
-          <Input
-            label="Email"
-            type="email"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            readOnly={busy}
-            value={typed.email}
-            onChange={change('email')}
-            error={wrong.email}
-          />
-        </div>
-        <div className="min-w-0 max-lg:order-2">
+        {emailFirst ? null : emailField}
+        <div className="min-w-0">
           <Select
             label="Role"
             placeholder="Choose"
@@ -211,7 +220,7 @@ export function AddUser({ me, roles, most, full, confirm, onSent, onChanged, onC
             error={wrong.role}
           />
         </div>
-        <div className="min-w-0 max-lg:order-2">
+        <div className="min-w-0">
           <Select
             label="Branch"
             placeholder="Choose"

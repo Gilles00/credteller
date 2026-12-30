@@ -190,14 +190,18 @@ test('without room there are three ways to make some', async ({ page }) => {
 });
 
 test('when the last place goes meanwhile, what was typed stays', async ({ page }) => {
-  await page.route('**/api/v1/users', (route) =>
-    route.fulfill(route.request().method() === 'GET' ? { json: USERS } : problem(409, 'NO_USERS_LEFT')),
-  );
+  let full = false;
+  await page.route('**/api/v1/users', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: full ? FULL : USERS });
+    full = true;
+    return route.fulfill(problem(409, 'NO_USERS_LEFT'));
+  });
   await page.goto(HERE);
   await add(page).click();
   await fill(page);
   await button(page, 'Send invitation').click();
   await expect(dialog(page, "You've used all 6 users")).toBeVisible();
+  await expect(page.getByRole('heading', { name: '6 of 6 users', includeHidden: true })).toBeAttached();
   await button(page, 'Cancel').click();
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('patience@example.com');
 });
@@ -208,6 +212,10 @@ test('an email that did not arrive is sent to the right address, or cancelled', 
   const cancelled = await answers(page, 'users/*/invitation/cancel', { status: 204 });
   await page.goto(HERE);
   await expect(shown(page, 'Did not arrive')).toBeVisible();
+  await open(page, 'Allan Mugume');
+  await button(page, 'Close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect([again, cancelled], 'only looking changes nothing').toEqual([[], []]);
   await open(page, 'Allan Mugume');
   const box = dialog(page, 'The email did not arrive');
   await expect(box.getByText('No such address')).toBeVisible();

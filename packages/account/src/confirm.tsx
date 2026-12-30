@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import type { Answer, Failure, HowToConfirm } from '@credteller/api-client';
 import { wordsFor } from '@credteller/core/words';
@@ -72,6 +72,11 @@ function IsItYou({ calls, how, done }: IsItYouProps): ReactNode {
   const left = useSecondsLeft(againFrom);
   const [busy, run] = useOneAtATime();
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  // The field that is wrong gets the cursor, so that a screen reader reads out why.
+  useEffect(() => {
+    if (wrong) form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [wrong]);
   const change = (value: string): void => {
     setTyped(value);
     setWrong(undefined);
@@ -132,6 +137,7 @@ function IsItYou({ calls, how, done }: IsItYouProps): ReactNode {
       }
     >
       <form
+        ref={form}
         id={formId}
         noValidate
         className="flex flex-col gap-4"
