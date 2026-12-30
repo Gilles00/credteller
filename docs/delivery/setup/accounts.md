@@ -239,7 +239,8 @@ Not now. When the first real lender is near:
 ## 9. Email, for staging (M1.1)
 
 Two companies, both free, so that a code still arrives when one is down. [Mailjet](https://www.mailjet.com/pricing/) comes first: it can leave the links in an
-email alone. [Brevo](https://www.brevo.com/features/email-api/) is the reserve: each link leads past Brevo first, and it has no switch for that.
+email alone. [Brevo](https://www.brevo.com/features/email-api/) is the reserve: each link leads past Brevo first, it can add an invisible picture that says who opened the email, and
+its documentation names no switch for either. In its settings, take what there is to track less.
 
 1. **The sender.** One address that you can read, and that isn't used for anything else. Until there is a domain a free mailbox will do. Emails from it can land in the spam folder,
    and it is public, because everyone who gets an email sees it.

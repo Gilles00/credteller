@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import pytest
@@ -95,7 +96,22 @@ def test_mailjet_can_refuse_with_a_200(company: Any) -> None:
 
 
 @pytest.mark.parametrize("carrier", [BREVO, MAILJET])
-@pytest.mark.parametrize("answer", ["", "<html>", {}, {"Messages": []}, {"Messages": [{"To": []}]}])
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "",
+        "<html>",
+        "null",
+        "1",
+        '"x"',
+        [],
+        {},
+        {"Messages": []},
+        {"Messages": [None]},
+        {"Messages": ["x"]},
+        {"Messages": [{"To": []}]},
+    ],
+)
 def test_a_strange_answer_still_means_that_it_was_taken(company: Any, carrier: Any, answer: object) -> None:
     company(200, answer)
     assert carrier.send("nakato@example.com", EMAIL) is None
@@ -104,3 +120,15 @@ def test_a_strange_answer_still_means_that_it_was_taken(company: Any, carrier: A
 def test_no_key_shows_when_something_goes_wrong() -> None:
     assert "b" * 40 not in repr(BREVO)
     assert "private" not in repr(MAILJET)
+
+
+def test_a_company_that_answers_drop_by_drop_does_not_hold_up_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Slow(Company):
+        def read(self, most: int) -> bytes:
+            time.sleep(1)
+            return super().read(most)
+
+    monkeypatch.setattr(carriers, "HTTPSConnection", Slow(200, {}))
+    monkeypatch.setattr(carriers, "DEADLINE_SECONDS", 0.05)
+    with pytest.raises(TimeoutError):
+        BREVO.send("nakato@example.com", EMAIL)

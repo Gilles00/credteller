@@ -17,8 +17,13 @@ from django.conf import settings
 
 from credteller.messages.codes import code_of, token_of
 
-LONGEST_NAME = 80
-_LINKS = re.compile(r"([.:/@\\\u3002\uff61])(?=\S)")
+LONGEST_NAME = 40
+_SIGNS = frozenset("'\u2019-.,&()")
+_UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0]")
+_PHONE_NUMBER = re.compile(r"\d(?:[^\w]*\d){4,}")
+_PILE_OF_MARKS = re.compile(r"([\u0300-\u036f]{2})[\u0300-\u036f]+")
+_STOP = re.compile(r"\.(?=\S)")
+_SHORT_FORM = re.compile(r"\W*\w{1,3}\.\W*")
 
 # From design/tokens (tests/test_message_words.py compares them). A mail program knows no variables.
 INK, GREY, LIGHT_GREY, PAPER, YELLOW = "#212121", "#616161", "#757575", "#FAFAFA", "#FEBB1B"
@@ -46,22 +51,27 @@ class Email:
     html: str
 
 
-def _name(names: Mapping[str, str], which: str) -> str:
-    """A name as someone typed it, with nothing in it that can be tapped, hidden or turned around."""
-    clean = "".join(
-        " " if char.isspace() else char
-        for char in unicodedata.normalize("NFKC", names[which])
-        if char.isspace() or not unicodedata.category(char).startswith("C")
+def _name(names: Mapping[str, str], which: str, longest: int = LONGEST_NAME) -> str:
+    """A name as someone typed it, without what could mislead whoever reads the email: a link, a phone number, a new
+    sentence, a template's signs, and what can't be seen."""
+    typed = _UNSEEN.sub("", unicodedata.normalize("NFKC", names[which]))
+    kept = "".join(
+        char if char in _SIGNS or char.isdecimal() or unicodedata.category(char)[0] in "LM" else " "
+        for char in typed
+        if char.isspace() or unicodedata.category(char)[0] != "C"
     )
-    short = " ".join(_LINKS.sub(r"\1 ", clean).split())
-    return short if len(short) <= LONGEST_NAME else short[: LONGEST_NAME - 1].rstrip() + "…"
+    kept = _PILE_OF_MARKS.sub(r"\1", _PHONE_NUMBER.sub("", kept))
+    # A full stop stays after an initial or a short form: J. Kato, Kato Ltd.
+    words = [word if _SHORT_FORM.fullmatch(word) else word.replace(".", " ") for word in _STOP.sub(". ", kept).split()]
+    name = " ".join(" ".join(words).split())
+    return name if len(name) <= longest else name[: longest - 1].rstrip() + "…"
 
 
 def _sign_in_code(names: Mapping[str, str]) -> Words:
     return Words(
         subject="Your code for CredTeller",
         title="Sign in to CredTeller",
-        text=f"Hello {_name(names, 'person')}, type this code where you are signing in, or tap the button:",
+        text=f"Hello {_name(names, 'person') or 'there'}, type this code where you are signing in, or tap the button:",
         button="Sign in",
         small=(
             "The code and the button work once, for 15 minutes. If you didn't ask for them, ignore this email."
@@ -94,7 +104,7 @@ _CODE = (
     f'color:{INK}">{{}}</p>'
 )
 # Tables and styles on each part, because mail programs know little else. No picture and nothing from another address:
-# opening the email tells nobody anything.
+# opening the email tells nobody anything. Mailjet adds nothing either. Brevo may (docs/delivery/setup/accounts.md).
 _HTML = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -131,8 +141,8 @@ CredTeller by Loomatic Systems · {{why}}</td></tr>
 
 def write(kind: str, names: Mapping[str, str], secret_id: UUID | None) -> Email:
     words = KINDS[kind](names)
-    code = code_of(secret_id) if secret_id and words.has_code else ""
-    proof = f"#{token_of(secret_id)}" if secret_id else ""
+    code = code_of(kind, secret_id) if secret_id and words.has_code else ""
+    proof = f"#{token_of(kind, secret_id)}" if secret_id else ""
     spaced = f"{code[:3]} {code[3:]}".strip()  # As in Figma. Whoever reads the code takes the space out.
     parts = {
         "title": words.title,
@@ -140,7 +150,8 @@ def write(kind: str, names: Mapping[str, str], secret_id: UUID | None) -> Email:
         "button": words.button,
         "small": words.small,
         "why": words.why,
-        # After #, so that it is in no server's log: neither ours nor one on the way.
+        # After #, so that it never reaches our own server's log. A company that follows links (Brevo) does see it, but
+        # that has the whole email anyway.
         "link": f"{settings.APP_ORIGINS[words.app]}{words.page}{proof}",
     }
     safe = {name: html.escape(part) for name, part in parts.items()}

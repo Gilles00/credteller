@@ -11,6 +11,7 @@ from collections import deque
 from collections.abc import Callable
 from datetime import datetime
 
+from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 from django.utils import timezone
@@ -51,9 +52,11 @@ class ShowStyles:
 
 
 @require_GET
-def emails(_request: HttpRequest) -> HttpResponse:
+def emails(request: HttpRequest) -> HttpResponse:
     from credteller.core.jobs import QUEUES, answer_call  # noqa: PLC0415 - it needs the settings, which name this file
 
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        raise PermissionDenied  # Another website that is open in the same browser doesn't start work here.
     for queue in sorted(QUEUES):
         answer_call(uuid.uuid4(), queue)
     parts = [

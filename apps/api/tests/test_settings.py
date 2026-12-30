@@ -62,6 +62,7 @@ def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None
         ({**EMAIL, "EMAIL_CARRIERS": "brevo,other"}, "each company once"),
         ({**EMAIL, "EMAIL_KEY_BREVO": ""}, "EMAIL_KEY_BREVO is not set"),
         ({**EMAIL, "EMAIL_KEY_MAILJET": "m" * 40}, "with a colon"),
+        ({**EMAIL, "EMAIL_KEY_BREVO": "b" * 40 + "é"}, "only plain letters"),
         ({**EMAIL, "EMAIL_FROM": "CredTeller"}, "EMAIL_FROM must be"),
         ({**EMAIL, "EMAIL_ONLY_TO": "Nakato@example.com"}, "small letters"),
         ({**EMAIL, "APP_ENV": "production", "EMAIL_CARRIERS": "brevo"}, "two companies"),

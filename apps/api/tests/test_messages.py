@@ -13,12 +13,13 @@ import pytest
 from django.db import DatabaseError, connection
 from django.test import Client
 
-from credteller.core import jobs
+from credteller.core import jobs, problems
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.messages import development
 from credteller.messages.carriers import NotTakenError
 from credteller.messages.codes import code_of, token_of
 from credteller.messages.words import Email
+from credteller.settings.env import Sentry
 from tests.test_jobs import call, signed
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("database", "_empty")]
@@ -133,12 +134,22 @@ class Company:
         return "<1@company>"
 
 
+@pytest.fixture
+def told(settings: Any, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """What Sentry gets."""
+    messages: list[dict[str, Any]] = []
+    settings.SENTRY = Sentry(key="a" * 32, host="o1.ingest.us.sentry.io", project="7")
+    monkeypatch.setattr(problems, "_memory", type(problems._memory)())
+    monkeypatch.setattr(problems, "_post", lambda message, _to: messages.append(message) or (200, ""))
+    return messages
+
+
 def refused(name: str) -> NotTakenError:
     return NotTakenError(name, 400, refused=True)
 
 
 @pytest.mark.parametrize(
-    "problem", [NotTakenError("brevo", 503), refused("brevo"), TimeoutError(), ConnectionResetError()]
+    "problem", [NotTakenError("brevo", 503), refused("brevo"), TimeoutError(), ConnectionResetError(), ValueError()]
 )
 def test_when_the_first_company_fails_the_second_gets_it(admin_db: Admin, settings: Any, problem: Exception) -> None:
     first, second = Company("brevo", problem), Company("mailjet")
@@ -165,11 +176,14 @@ def test_when_both_are_away_it_is_tried_again(admin_db: Admin, settings: Any) ->
     assert what(admin_db, message) == ("waiting", None, None)
 
 
-def test_when_both_refuse_the_message_it_is_not_sent(admin_db: Admin, settings: Any) -> None:
+def test_when_both_refuse_the_message_it_is_not_sent_and_we_are_told(
+    admin_db: Admin, settings: Any, told: list[dict[str, Any]]
+) -> None:
     settings.EMAIL_CARRIERS = [Company("brevo", refused("brevo")), Company("mailjet", refused("mailjet"))]
     message = put(admin_db, kind="sign_in_code")
     assert work() == (200, {"done": 1, "failed": 0})
     assert what(admin_db, message) == ("not_sent", "refused", None)
+    assert [each["tags"]["event"] for each in told] == ["email_not_taken_by_brevo", "email_not_taken_by_mailjet"]
 
 
 @pytest.mark.parametrize(
@@ -180,6 +194,9 @@ def test_when_both_refuse_the_message_it_is_not_sent(admin_db: Admin, settings: 
         ("other@example.com", False),
         ("nakato@example.com.evil.test", False),
         ("other+nakato@example.com", False),
+        ("nakato+,other@example.com", False),
+        ("nakato+x>,<other@example.com", False),
+        ("na\u212aato@example.com", False),
     ],
 )
 def test_on_staging_only_the_list_gets_email(admin_db: Admin, settings: Any, to: str, goes: bool) -> None:
@@ -187,18 +204,20 @@ def test_on_staging_only_the_list_gets_email(admin_db: Admin, settings: Any, to:
     settings.EMAIL_CARRIERS, settings.EMAIL_ONLY_TO = [company], frozenset({"nakato@example.com"})
     message = put(admin_db, kind="sign_in_code", to=to)
     assert work() == (200, {"done": 1, "failed": 0})
-    assert what(admin_db, message) == (("sent", None, "brevo") if goes else ("not_sent", "not_on_the_list", None))
+    assert what(admin_db, message) == (("sent", None, "brevo") if goes else ("not_sent", "may_not_go_there", None))
     assert len(company.got) == goes
 
 
-def test_a_code_is_in_no_table_queue_or_log(admin_db: Admin, settings: Any, capfd: pytest.CaptureFixture[str]) -> None:
+def test_a_code_is_in_no_table_queue_log_or_error_report(
+    admin_db: Admin, settings: Any, capfd: pytest.CaptureFixture[str], told: list[dict[str, Any]]
+) -> None:
     company = Company("mailjet")
     settings.EMAIL_CARRIERS = [Company("brevo", NotTakenError("brevo", 500)), company]
     message = put(admin_db, job="send_code", kind="sign_in_code")
     assert work("codes") == (200, {"done": 1, "failed": 0})
     row = admin_db.execute("select secret_id from private.message where id = %s", (message,)).fetchone()
     assert row
-    code, token = code_of(row[0]), token_of(row[0])
+    code, token = code_of("sign_in_code", row[0]), token_of("sign_in_code", row[0])
     [(_, email)] = company.got
     assert token in email.text, "the email itself has it"
     tables = admin_db.execute(
@@ -209,11 +228,12 @@ def test_a_code_is_in_no_table_queue_or_log(admin_db: Admin, settings: Any, capf
     text = "".join(str(admin_db.execute(f"select t::text from {name} t").fetchall()) for (name,) in tables)
     out = "".join(capfd.readouterr())
     assert "email_not_taken" in out
-    for place in (text, out):
+    assert len(told) == 1
+    for place in (text, out, json.dumps(told)):
         assert token not in place
         assert f"{code[:3]} {code[3:]}" not in place
         assert not re.search(rf"(?<![0-9a-f.-]){code}(?![0-9a-f-])", place)
-    assert "nakato@example.com" not in out
+    assert "nakato@example.com" not in out + json.dumps(told)
 
 
 def test_in_development_a_page_does_the_work_and_shows_the_email(admin_db: Admin, settings: Any) -> None:
@@ -221,14 +241,15 @@ def test_in_development_a_page_does_the_work_and_shows_the_email(admin_db: Admin
     settings.EMAIL_CARRIERS, settings.ROOT_URLCONF = [development.Page()], "credteller.urls_dev"
     settings.MIDDLEWARE = ["credteller.messages.development.ShowStyles", *settings.MIDDLEWARE]
     client = Client()  # A new one, because it reads the settings once.
-    message = put(admin_db, job="send_code", kind="sign_in_code", to="<b>@example.com")
+    message = put(admin_db, job="send_code", kind="sign_in_code", to="a&b@example.com")
     page = client.get("/dev/email")
     assert what(admin_db, message) == ("sent", None, "page")
-    assert "To &lt;b&gt;@example.com" in page.text
+    assert "To a&amp;b@example.com" in page.text
     link = re.search(r'href="(/dev/email/\d+)"', page.text)
     assert link
     email = client.get(link[1])
     assert "Hello Nakato," in email.text
     assert email.headers["Content-Security-Policy"] == "default-src 'none'; style-src 'unsafe-inline'"
     assert client.get("/dev/email/999").status_code == 404
+    assert client.get("/dev/email", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert "unsafe" not in client.get("/v1/health").headers["Content-Security-Policy"]

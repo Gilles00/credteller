@@ -12,6 +12,8 @@ from http import HTTPStatus
 from http.client import HTTPSConnection
 from typing import TYPE_CHECKING, Any, Protocol
 
+from credteller.core.deadline import within
+
 if TYPE_CHECKING:
     from credteller.messages.words import Email
 
@@ -37,25 +39,35 @@ class Carrier(Protocol):
     def send(self, to: str, email: Email) -> str | None: ...
 
 
-def _post(carrier: str, host: str, path: str, headers: dict[str, str], body: dict[str, Any]) -> Any:
-    connection = HTTPSConnection(host, timeout=DEADLINE_SECONDS)
-    try:
-        connection.request(
-            "POST",
-            path,
-            json.dumps(body),
-            {"Content-Type": "application/json", "Accept": "application/json", **headers},
-        )
-        answer = connection.getresponse()
-        text = answer.read(_MOST_BYTES)
-    finally:
-        connection.close()
-    if not HTTPStatus.OK <= answer.status < HTTPStatus.MULTIPLE_CHOICES:
-        raise NotTakenError(carrier, answer.status, refused=answer.status in _ABOUT_THE_MESSAGE)
+def _ask(carrier: str, host: str, path: str, headers: dict[str, str], body: dict[str, Any]) -> object:
+    """The company's answer, as it is. It can be anything, so take out what you need with _part."""
+
+    def ask() -> tuple[int, bytes]:
+        connection = HTTPSConnection(host, timeout=DEADLINE_SECONDS)
+        try:
+            kind = {"Content-Type": "application/json", "Accept": "application/json"}
+            connection.request("POST", path, json.dumps(body), {**kind, **headers})
+            answer = connection.getresponse()
+            return answer.status, answer.read(_MOST_BYTES)
+        finally:
+            connection.close()
+
+    status, text = within(DEADLINE_SECONDS, ask)
+    if not HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES:
+        raise NotTakenError(carrier, status, refused=status in _ABOUT_THE_MESSAGE)
     try:
         return json.loads(text)
     except ValueError:
-        return {}  # It was taken all the same. Sending it with the other company too would make two.
+        return None  # It was taken all the same. Sending it with the other company too would make two.
+
+
+def _part(answer: Any, *steps: str | int) -> object:
+    for step in steps:
+        try:
+            answer = answer[step]
+        except KeyError, IndexError, TypeError:
+            return None
+    return answer
 
 
 def _number(value: object) -> str | None:
@@ -66,7 +78,7 @@ def _number(value: object) -> str | None:
 class Brevo:
     """https://developers.brevo.com/reference/sendtransacemail
 
-    It has no switch for links: each one leads past Brevo first. So Mailjet is the better one to put first.
+    It has no switch for links and for its own picture: it learns who opened the email. So Mailjet comes first.
     """
 
     sender: str
@@ -74,14 +86,14 @@ class Brevo:
     name: str = "brevo"
 
     def send(self, to: str, email: Email) -> str | None:
-        answer = _post(self.name, "api.brevo.com", "/v3/smtp/email", {"api-key": self.key}, {
+        answer = _ask(self.name, "api.brevo.com", "/v3/smtp/email", {"api-key": self.key}, {
             "sender": {"name": SENDER_NAME, "email": self.sender},
             "to": [{"email": to}],
             "subject": email.subject,
             "htmlContent": email.html,
             "textContent": email.text,
         })  # fmt: skip
-        return _number(answer.get("messageId"))
+        return _number(_part(answer, "messageId"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +106,7 @@ class Mailjet:
 
     def send(self, to: str, email: Email) -> str | None:
         proof = {"Authorization": f"Basic {b64encode(self.key.encode()).decode()}"}
-        answer = _post(self.name, "api.mailjet.com", "/v3.1/send", proof, {"Messages": [{
+        answer = _ask(self.name, "api.mailjet.com", "/v3.1/send", proof, {"Messages": [{
             "From": {"Name": SENDER_NAME, "Email": self.sender},
             "To": [{"Email": to}],
             "Subject": email.subject,
@@ -104,10 +116,9 @@ class Mailjet:
             "TrackOpens": "disabled",
             "TrackClicks": "disabled",
         }]})  # fmt: skip
-        message = (answer.get("Messages") or [{}])[0]
-        if message.get("Status") == "error":  # Its answer is 200 all the same.
+        if _part(answer, "Messages", 0, "Status") == "error":  # Its answer is 200 all the same.
             raise NotTakenError(self.name, HTTPStatus.BAD_REQUEST, refused=True)
-        return _number((message.get("To") or [{}])[0].get("MessageID"))
+        return _number(_part(answer, "Messages", 0, "To", 0, "MessageID"))
 
 
 KNOWN: dict[str, type[Brevo | Mailjet]] = {"brevo": Brevo, "mailjet": Mailjet}

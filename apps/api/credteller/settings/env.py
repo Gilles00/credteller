@@ -26,6 +26,7 @@ SENTRY_ADDRESS = re.compile(r"https://([0-9a-f]{32})@(o\d+\.ingest\.us\.sentry\.
 
 
 EMAIL_ADDRESS = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+PLAIN = re.compile(r"[!-~]+")  # What fits in a header.
 APPS = ("web", "lender", "console")
 ORIGIN = re.compile(r"https://[a-z0-9.-]+")
 
@@ -89,6 +90,8 @@ def carriers_from(env: Env) -> list[Carrier]:
     if not EMAIL_ADDRESS.fullmatch(sender):
         env.problem("EMAIL_FROM must be an address")
     keys = {name: env.required(f"EMAIL_KEY_{name.upper()}", min_length=32) for name in names}
+    if any(not PLAIN.fullmatch(key) for key in keys.values() if key):
+        env.problem("EMAIL_KEY_… must have only plain letters, digits and signs")
     if ":" not in keys.get("mailjet", ":"):
         env.problem("EMAIL_KEY_MAILJET must be the public and the private key, with a colon between them")
     return [KNOWN[name](sender=sender, key=key) for name, key in keys.items()]
