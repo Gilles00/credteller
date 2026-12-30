@@ -1,7 +1,7 @@
 """Getting in: an email address, a password for who has one, and the code or the link from the email.
 
 docs/architecture/sign-in.md. Whatever is asked for an address that nobody has goes the same way as for one that
-somebody has. What counts a try is saved before anyone looks whether it is right, so each step here is a transaction of its own.
+somebody has. A try is counted, and saved, before anyone looks whether it is right: each step is a transaction of its own.
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
 
 
 def _next(request: HttpRequest, token: str, found: list[tuple[Any, ...]]) -> Response:
-    """The answer to a step. Called inside its transaction, so that the session before this one ends together with it."""
+    """The answer to a step. Called inside its transaction, so that the session before this one ends with it."""
     [(step, businesses)] = found
     if step == "ended":
         raise ApiError("CODE_ENDED")
