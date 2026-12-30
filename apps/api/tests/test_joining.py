@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import psycopg
 import pytest
+from django.db import connection
 
-from credteller.accounts import passwords
+from credteller.accounts import invitations, passwords
 from credteller.messages.codes import token_of as proof_of
 from tests.test_messages import Company, work
-from tests.test_sign_in import OUT, OWN, PASSWORD, Browser, _no_leaks, _no_messages, emailed, post
+from tests.test_sign_in import NEW, OUT, OWN, PASSWORD, Browser, _no_leaks, _no_messages, emailed, post
 
 __all__ = ["_no_leaks", "_no_messages", "post"]
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people", "_no_messages", "_no_leaks", "_no_notices")]
@@ -133,7 +135,7 @@ def test_before_they_joined_there_is_no_other_way_in(post: Company, admin_db: Ad
 
 @pytest.mark.usefixtures("isaac")
 @pytest.mark.parametrize(
-    "password", ["", "short 1", "eleven char", "only letters here", "123456789012", "x1" * 101], ids=len
+    "password", ["", "short 1", "elevenchar1", "only letters here", "123456789012", "x1" * 101], ids=len
 )
 def test_a_password_that_is_too_easy_uses_nothing_up(post: Company, admin_db: Admin, password: str) -> None:
     proof = link(post)
@@ -165,3 +167,54 @@ def test_of_two_at_the_same_moment_one_joins(post: Company, admin_db: Admin) -> 
         answers = list(pool.map(lambda password: join(proof, password), [PASSWORD, "another kettle 9"]))
     assert sorted(answers, key=str) == [(204, None), ENDED]
     assert admin_db.execute("select count(*) from private.password").fetchone() == (1,)
+
+
+@pytest.mark.usefixtures("isaac")
+def test_who_was_invited_gets_their_account_back_from_someone_else_with_the_link(post: Company) -> None:
+    proof, browser = link(post), Browser()
+    assert join(proof, "another kettle 9") == (204, None)
+    assert Browser().next("staff/sign-in", email=ISAAC, password="another kettle 9") == "code", "which goes to Isaac"
+    assert opened(proof) == ENDED
+    assert browser.next("staff/forgot-password", email=ISAAC) == "code"
+    assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "new_password"
+    assert browser.next("staff/new-password", password=NEW) == "signed_in"
+    assert Browser().next("staff/sign-in", email=ISAAC, password="another kettle 9") == (422, "WRONG_PASSWORD")
+
+
+# What a stranger could use up.
+
+
+@pytest.mark.usefixtures("isaac")
+def test_nobody_holds_a_connection_while_the_password_is_looked_at(
+    post: Company, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held, proof = [], link(post)
+
+    def looks(name: str) -> None:
+        real = getattr(invitations, name)
+        monkeypatch.setattr(
+            invitations, name, lambda *given: held.append((name, connection.connection)) or real(*given)
+        )
+
+    looks("check_new")
+    looks("hash_of")
+    assert join(proof) == (204, None)
+    assert held == [("check_new", None), ("hash_of", None)]
+
+
+@pytest.mark.usefixtures("isaac")
+def test_nothing_slow_is_done_for_a_link_that_has_ended(post: Company, monkeypatch: pytest.MonkeyPatch) -> None:
+    proof = link(post)
+    assert join(proof) == (204, None)
+    monkeypatch.setattr(invitations, "check_new", None)
+    monkeypatch.setattr(invitations, "hash_of", None)
+    assert (join(proof), join("made up")) == (ENDED, ENDED)
+
+
+@pytest.mark.parametrize(("path", "most"), [("staff/invitation", 60), ("staff/join", 20)])
+def test_one_internet_address_has_a_limit_a_minute_and_sends_little(path: str, most: int) -> None:
+    browser, body = Browser(), {"proof": "x"} if path.endswith("invitation") else {"proof": "x", "password": "x"}
+    assert Browser().ask(path, **{**body, "proof": "x" * 2048}).status_code == 413
+    answers = Counter(browser.ask(path, **body).status_code for _ in range(most + 1))
+    assert answers == {410: most, 429: 1}
+    assert Browser().ask(path, **body).status_code == 410

@@ -80,10 +80,10 @@ Lenders' users and staff join by a link in an email (D69). It works once, for 3 
 
 - The link is worked out from the id of that row, as for a code. So nothing in the database opens it, and a database function can send one by itself.
 - `private.send_invitation` is the only way to send one, for a function that has checked who asks. No role of the API can run it.
-- The page of the link shows whom it is for after one tap (`/staff/invitation`). The code is in `credteller/accounts/invitations.py`, which looks at the proof in the link before it asks
-  the database anything.
+- The page of the link shows whom it is for after one tap (`/staff/invitation`). The code is in `credteller/accounts/invitations.py`, which looks at the proof in the link before it
+  looks for the invitation.
 - **Staff** choose a password with it (`/staff/join`), and then sign in like everyone else. The link itself signs nobody in, so whoever it was passed on to doesn't get in: the
-  code goes to the address of the person who was invited.
+  code goes to the address of the person who was invited. That person gets their account back with "Forgot your password?", which ends the other password.
 - **The first main admin** has nobody who can invite them. Who keeps the database runs `private.invite_first_main_admin(name, email)`. It refuses as soon as a main admin has
   joined, also when that one is turned off.
 

@@ -30,7 +30,7 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   CODE_ENDED: { title: 'That code has ended', text: 'Ask for a new one, and use it in this browser.' },
   INVITATION_ENDED: {
     title: "This invitation doesn't work any more",
-    text: 'Did you choose a password already? Then sign in. Otherwise ask the person who invited you for a new one.',
+    text: "Do you have a password already? Then sign in. If that doesn't work, tap “Forgot your password?” there, or ask the person who invited you for a new invitation.",
   },
   LEAKED_PASSWORD: { title: 'This password is known from a leak', text: 'Choose another one.' },
   NOT_CONFIRMED: { title: 'Is it still you?', text: 'Show it once more to go on.' },
