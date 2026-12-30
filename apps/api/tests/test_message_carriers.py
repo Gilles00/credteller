@@ -186,6 +186,7 @@ def test_mailjet_says_what_became_of_its_emails(company: Any) -> None:
         "",
         "null",
         "[" * 100_000,
+        f'{{"Data": [{{"ID": 1, "Status": {"[" * 55_000 + "]" * 55_000}}}]}}',
         [],
         {},
         {"events": None, "Data": None},

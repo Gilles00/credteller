@@ -108,7 +108,8 @@ _MAILJET_NO_SUCH_ADDRESS = (1, 2, 4, 5)  # StateID: no such person, a mailbox ou
 
 
 def _mailjet_news(message: object) -> str | None:
-    news = _MAILJET.get(str(_part(message, "Status")))
+    status = _part(message, "Status")
+    news = _MAILJET.get(status) if isinstance(status, str) else None
     return "no_such_address" if news == "bounced" and _part(message, "StateID") in _MAILJET_NO_SUCH_ADDRESS else news
 
 

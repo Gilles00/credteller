@@ -99,7 +99,7 @@ def send(piece: Piece) -> Callable[[], object]:
 
 
 class EmailsDoNotArriveError(Exception):
-    """Most emails of a company didn't arrive lately. It comes last for an hour, and somebody has to look."""
+    """Emails of a company don't arrive. It comes last if another can take over, and somebody has to look."""
 
 
 def ask_news(piece: Piece) -> Callable[[], object]:

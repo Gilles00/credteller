@@ -7,7 +7,8 @@ create index on private.message (carrier, carrier_ref) where carrier_ref is not 
 -- A company that comes last for a while. No row, or a time that has passed: it keeps its own place.
 create table private.carrier (
   name text primary key check (name ~ '^[a-z]{1,20}$'),
-  last_until timestamptz not null
+  last_until timestamptz not null,
+  failed_at timestamptz -- when its emails last stopped arriving
 );
 alter table private.carrier enable row level security, force row level security;
 
@@ -70,10 +71,19 @@ as $$
     where c.name = p_name and c.last_until > pg_catalog.now() + interval '5 minutes')
 $$;
 
--- When most of the people to whom a company sent something in the last 10 minutes got nothing, and at least 3, it comes last
--- for an hour. Only who got an email from us before can count against a company: anyone can type an address that doesn't
--- work. A request for somebody we don't know (not_sent, nobody) counts like an email that arrived.
--- p_names has all companies. The only one that is left never comes last. Answers with the companies that fail.
+-- Another company that can take over: it isn't last itself, and since its own emails stopped arriving one did arrive.
+create function private.can_take_over(p_name text) returns boolean
+language sql stable set search_path = ''
+as $$
+  select not private.is_long_last(p_name) and not exists (
+    select 1 from private.carrier c where c.name = p_name and c.failed_at is not null and not exists (
+      select 1 from private.message m where m.carrier = c.name and m.state = 'arrived' and m.sent_at > c.failed_at))
+$$;
+
+-- When 3 people got nothing from a company in the last 10 minutes, it comes last for an hour. Only who got an email from
+-- us before counts, because anyone can type an address that doesn't work, and a name+something is the same person. What did
+-- arrive, or isn't known yet, changes nothing: somebody could make that up, and in trouble everyone asks again.
+-- It stays where it is when no other company can take over. p_names has all of them. Answers with those that fail.
 create function private.weigh_carriers(p_names text[]) returns setof text
 language plpgsql security definer set search_path = ''
 as $$
@@ -81,27 +91,19 @@ declare
   v_name pg_catalog.text;
 begin
   for v_name in
-    with person as (
-      select m.carrier, pg_catalog.lower(m.sent_to) as address, pg_catalog.bool_and(m.state = 'did_not_arrive') as got_nothing
-      from private.message m
-      where m.created_at > pg_catalog.now() - interval '1 day' and (m.sent_at > pg_catalog.now() - interval '10 minutes'
-        or m.reason = 'nobody' and m.created_at > pg_catalog.now() - interval '10 minutes')
-      group by 1, 2
-    ), failure as (
-      select p.carrier, pg_catalog.count(*) as many from person p
-      where p.got_nothing and exists (select 1 from private.message e
-        where pg_catalog.lower(e.sent_to) = p.address and e.state = 'arrived')
-      group by p.carrier
-    )
-    select f.carrier from failure f
-    where f.many >= 3
-      and f.many > (select pg_catalog.count(*) from person p
-        where not p.got_nothing and (p.carrier = f.carrier or p.carrier is null))
-      and not private.is_long_last(f.carrier)
+    select m.carrier from private.message m
+    where m.state = 'did_not_arrive' and m.sent_at > pg_catalog.now() - interval '10 minutes'
+      and exists (select 1 from private.message e
+        where pg_catalog.lower(e.sent_to) = pg_catalog.lower(m.sent_to) and e.state = 'arrived')
+    group by m.carrier
+    having pg_catalog.count(distinct pg_catalog.regexp_replace(pg_catalog.lower(m.sent_to), '[+].*@', '@')) >= 3
     order by 1
   loop
-    if exists (select 1 from pg_catalog.unnest(p_names) n where n <> v_name and not private.is_long_last(n)) then
-      perform private.carrier_last(v_name, interval '1 hour');
+    continue when private.is_long_last(v_name);
+    if exists (select 1 from pg_catalog.unnest(p_names) n where n <> v_name and private.can_take_over(n)) then
+      insert into private.carrier (name, last_until, failed_at)
+      values (v_name, pg_catalog.now() + interval '1 hour', pg_catalog.now())
+      on conflict (name) do update set last_until = excluded.last_until, failed_at = excluded.failed_at;
     end if;
     return next v_name;
   end loop;

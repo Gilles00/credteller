@@ -41,8 +41,7 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
   seconds, and it only works in the browser that asked for it.
 - 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count
   goes up **before** the code is compared.
-- The page answers with the same words and in the same time whether the email or the NIN is known or not (R25). A request for somebody we don't know is written in `private.message` too,
-  as not sent (`nobody`), with the same `sent_to` each time the same person is asked for. So both weigh the same when we look at how well a company's emails arrive.
+- The page answers with the same words and in the same time whether the email or the NIN is known or not (R25).
 - Limits also count for each internet address, for each email address, and for the whole system in one day. This stops someone from
   filling a person's inbox, or from using up the day's emails so that nobody can sign in.
 - Links in emails need one tap on **Continue**, so that a mail scanner that opens the link doesn't use it up.
