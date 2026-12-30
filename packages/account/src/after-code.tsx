@@ -29,6 +29,8 @@ export interface AfterCodeProps {
   kind: Kind;
   /** The page to open once they are in. */
   to: string;
+  /** The step to begin with, when no code comes before it. */
+  first?: NextStep | undefined;
   /** Back to the start: for another email, or because it took too long. */
   onRestart: (trouble?: Trouble) => void;
   /** The same for every step, so that two of them never ask at once. */
@@ -40,8 +42,10 @@ export interface AfterCodeProps {
 }
 
 /** What comes after a right code: in, or first a new password, or a step of the app's own. */
-export function AfterCode({ kind, to, onRestart, oneAtATime, ownStep, children }: AfterCodeProps): ReactNode {
-  const [step, setStep] = useState<NextStep & { until: number }>();
+export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, children }: AfterCodeProps): ReactNode {
+  const [step, setStep] = useState<(NextStep & { until: number }) | undefined>(
+    () => first && { ...first, until: Date.now() + STEP_WORKS },
+  );
   const [busy] = oneAtATime;
   const goOn: GoOn = (next) => {
     if (next.next === 'signed_in') {
