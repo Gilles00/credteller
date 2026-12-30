@@ -89,7 +89,7 @@ agent.
 deployments and databases. There is no production, and everyone in CredTeller is made up (D84, D87).
 
 - `gh`, `supabase` and `vercel` are on the Codespace and signed in by `GH_TOKEN`, `SUPABASE_ACCESS_TOKEN` and `VERCEL_TOKEN`. `pnpm status` says
-  which are there. Never print one, and hand a secret on through a pipe or a file that Git ignores.
+  which are there. `CLOUDFLARE_TOKEN` is for the records of our domain `credteller.com`, through Cloudflare's API. Never print one, and hand a secret on through a pipe or a file that Git ignores.
 - Use a `.env` file whenever you need it, like any developer. Never show what is in it: not in a chat, a log, a commit or a command's output.
 - Those accounts also hold Gordon's **other products**. Touch only what is named `credteller…`, and never name
   the others in CredTeller's documents, code or pull requests.
