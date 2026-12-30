@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { api, useConfirm, useRead, type Confirm } from '@credteller/account';
-import type { User, Users as Answered } from '@credteller/api-client';
+import type { User, Users } from '@credteller/api-client';
 import { dayAndTime } from '@credteller/core/when';
 import { wordsFor } from '@credteller/core/words';
 import {
@@ -27,7 +27,7 @@ import { SendAgain } from './send-again.tsx';
 import { branchesOf, firstName, statusOf } from './user-words.ts';
 
 /** Figma, Users and roles 1, 3 and 11, with the pop-ups 2, 2a and 3a. For the owner only. The tab Roles comes with M1.5c. */
-export function Users(): ReactNode {
+export function UsersPage(): ReactNode {
   const [adding, setAdding] = useState(false);
   return (
     <LenderFrame
@@ -156,7 +156,7 @@ function NewsBanner({ news, most }: { news: News; most: number }): ReactNode {
 
 const count = (number: number, one: string, more: string): string => `${String(number)} ${number === 1 ? one : more}`;
 
-function Places({ places: { used, most, each_branch, branches } }: Pick<Answered, 'places'>): ReactNode {
+function Places({ places: { used, most, each_branch, branches } }: Pick<Users, 'places'>): ReactNode {
   return (
     <Card className="lg:px-6 lg:py-4">
       <div className="flex items-center gap-4">
