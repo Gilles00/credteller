@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 log = structlog.get_logger("credteller.messages")
 
 MOST_TO_ONE_AN_HOUR = 10
-MOST_A_DAY = 280  # What the smallest free plan takes, less a few to try things with.
+MOST_A_DAY = 180  # What the smallest free plan takes (Mailjet's 200), less a few to try things with.
 MOST_NOTICES_A_DAY = MOST_A_DAY // 2  # The rest is for codes, so that everyone can still sign in.
 
 _TO_SEND = "select kind, sent_to, names::text, secret_id from private.message_to_send(%s, %s, %s)"

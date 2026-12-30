@@ -34,8 +34,9 @@ log = structlog.get_logger("credteller.jobs")
 
 HEADER = "X-CredTeller-Job"
 MOST_PIECES = 20
-# Vercel stops us after 60 seconds, and one query may take 30. A piece that is stopped in the middle counts as a try.
-START_NOTHING_AFTER_SECONDS = 25
+# The database waits for every call it makes before it makes the next ones, so a long call would hold up a code. What is
+# left comes with the clock's next call. Vercel stops us after 60 seconds, and that counts as a try.
+START_NOTHING_AFTER_SECONDS = 5
 
 _USE_CALL = "select private.use_call(%s)"
 _TAKE = "select run_id, job, company_id, actor_id, data::text from private.take_work(%s)"

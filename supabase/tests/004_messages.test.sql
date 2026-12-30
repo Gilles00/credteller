@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(45);
+select plan(52);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text
@@ -101,11 +101,37 @@ create temporary table other as select pg_temp.put('other@example.com') as id;
 select isnt((select pg_temp.to_send(id, 1) from other), null, 'which stops nobody else');
 select is((select pg_temp.to_send(id, 1, 1) from other), null, 'all addresses together get only so many in a day');
 select is((select pg_temp.what(id) from other), 'not_sent too_many_today', 'and it says why');
-update private.message set sent_at = now() - interval '61 minutes' where state = 'sent';
+update private.message set tried_at = now() - interval '61 minutes' where state = 'sent';
 create temporary table later as select pg_temp.put('nakato@example.com') as id;
 select isnt((select pg_temp.to_send(id, 1) from later), null, 'after an hour the address gets one again');
 select is((select pg_temp.work(format('select private.message_not_sent(%L, ''Not a Reason'')', id)) from later), '23514',
   'a reason is one of our own words');
+
+-- Two workers at once: the second one sees what the first one is still sending.
+create temporary table first as select pg_temp.put('two@example.com') as id;
+create temporary table second as select pg_temp.put('two@example.com') as id;
+select isnt((select pg_temp.to_send(id, 1) from first), null, 'one worker has it');
+select isnt((select pg_temp.to_send(id, 1) from first), null, 'and gets it again when its try broke off');
+select is((select pg_temp.to_send(id, 1) from second), null, 'another worker sends no second one meanwhile');
+create temporary table third as select pg_temp.put('two@example.com') as id;
+select is((select pg_temp.work(format('select private.message_not_sent(%L, ''refused'')', id)) from first), null, 'when no company takes it');
+select isnt((select pg_temp.to_send(id, 1) from third), null, 'it does not count');
+
+-- Given up after five tries.
+delete from pgmq.q_notices;
+create temporary table lost as select pg_temp.put('lost@example.com') as id;
+do $$
+declare
+  v_run bigint;
+begin
+  for n in 1..5 loop
+    update pgmq.q_notices set vt = now();
+    select run_id into v_run from private.take_work('notices');
+    perform private.fail_work(v_run, 'TimeoutError');
+  end loop;
+end $$;
+select is((select pg_temp.what(id) from lost), 'not_sent gave_up', 'a message that is given up says so');
+select is((select data ->> 'message' from private.failed_work), (select id::text from lost), 'and we are told');
 
 -- A code doesn't wait for the clock.
 delete from net.http_request_queue;

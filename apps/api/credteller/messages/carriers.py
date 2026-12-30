@@ -64,7 +64,10 @@ def _number(value: object) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class Brevo:
-    """https://developers.brevo.com/reference/sendtransacemail"""
+    """https://developers.brevo.com/reference/sendtransacemail
+
+    It has no switch for links: each one leads past Brevo first. So Mailjet is the better one to put first.
+    """
 
     sender: str
     key: str = field(repr=False)

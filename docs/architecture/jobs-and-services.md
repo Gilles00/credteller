@@ -76,16 +76,16 @@ File names are random. No bucket is public.
 ## SMS and email
 
 - One Python module for each, with a small set of actions (`send`, `status`), so that a company can be changed. In development
-  and in tests nothing is sent: messages go to a page that shows them.
+  and in tests nothing is sent: `http://localhost:8000/dev/email` shows the emails, and opening it does the work that waits, because no clock calls there.
 - **Email carries every code and invitation (D83),** so it has two companies behind its module, and changes to the second by itself when
   codes stop arriving (R28). A code goes straight away, never behind a queue of notices.
 - **One way in:** a database function that knows why calls `private.put_message`. No role of the API may run that itself. The message waits in `private.message`, and the
   queue holds only its number. The table says what became of it: sent, arrived, didn't arrive, or not sent, and why. After 30 days it goes.
 - **A code or a link is never in the table,** the queue or a log. The API works both out from `secret_id`, with a key that the database doesn't have.
-- **Limits** count when a message is sent: 10 an hour for one address, and for all together what the free plan takes in a day, of which notices get half. No more
+- **Limits** count when a worker gets a message to send: 10 an hour for one address, and for all together what the free plan takes in a day, of which notices get half. No more
   than 500 codes wait at one time.
 - **SMS is only for borrowers,** and the lender pays for it. It isn't needed before M7.
-- Staging sends only to addresses and numbers on a list, so that a test can never reach a real person, and so that nobody else can sign in
+- Staging sends only to addresses and numbers on a list (`EMAIL_ONLY_TO`), so that a test can never reach a real person, and so that nobody else can sign in
   there.
 - The SMS is counted, or turned into an email, in the same transaction that puts it in the queue (R26).
 - Words in a message come from fixed texts. What a lender typed is put in as plain text, without links they could misuse.

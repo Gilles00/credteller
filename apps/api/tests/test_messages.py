@@ -11,9 +11,11 @@ from uuid import uuid4
 import psycopg
 import pytest
 from django.db import DatabaseError, connection
+from django.test import Client
 
 from credteller.core import jobs
 from credteller.core.db import Caller, execute, request_transaction
+from credteller.messages import development
 from credteller.messages.carriers import NotTakenError
 from credteller.messages.codes import code_of, token_of
 from credteller.messages.words import Email
@@ -76,8 +78,10 @@ def test_a_visitor_who_asks_for_a_code_has_the_api_called_at_once(admin_db: Admi
     assert admin_db.execute(calls).fetchall() == [], "nothing leaves when the request fails"
     as_visitor(ask)
     assert admin_db.execute(calls).fetchall() == [("https://api.credteller.example/internal/jobs/codes",)]
-    with pytest.raises(DatabaseError, match="ONLY_THE_CLOCK_CALLS"):
+    with pytest.raises(DatabaseError) as refusal:
         as_visitor(ask, "select net.http_post('https://example.com')")
+    # By our trigger here. On Supabase a visitor may not even run http_post.
+    assert getattr(refusal.value.__cause__, "sqlstate", None) == "42501"
 
 
 @pytest.mark.parametrize(("job", "queue"), [("send_code", "codes"), ("send_notice", "notices")])
@@ -210,3 +214,21 @@ def test_a_code_is_in_no_table_queue_or_log(admin_db: Admin, settings: Any, capf
         assert f"{code[:3]} {code[3:]}" not in place
         assert not re.search(rf"(?<![0-9a-f.-]){code}(?![0-9a-f-])", place)
     assert "nakato@example.com" not in out
+
+
+def test_in_development_a_page_does_the_work_and_shows_the_email(admin_db: Admin, settings: Any) -> None:
+    assert Client().get("/dev/email").status_code == 404, "nowhere else"
+    settings.EMAIL_CARRIERS, settings.ROOT_URLCONF = [development.Page()], "credteller.urls_dev"
+    settings.MIDDLEWARE = ["credteller.messages.development.ShowStyles", *settings.MIDDLEWARE]
+    client = Client()  # A new one, because it reads the settings once.
+    message = put(admin_db, job="send_code", kind="sign_in_code", to="<b>@example.com")
+    page = client.get("/dev/email")
+    assert what(admin_db, message) == ("sent", None, "page")
+    assert "To &lt;b&gt;@example.com" in page.text
+    link = re.search(r'href="(/dev/email/\d+)"', page.text)
+    assert link
+    email = client.get(link[1])
+    assert "Hello Nakato," in email.text
+    assert email.headers["Content-Security-Policy"] == "default-src 'none'; style-src 'unsafe-inline'"
+    assert client.get("/dev/email/999").status_code == 404
+    assert "unsafe" not in client.get("/v1/health").headers["Content-Security-Policy"]

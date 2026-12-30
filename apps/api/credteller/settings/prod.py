@@ -4,6 +4,7 @@ from credteller.settings.base import *  # noqa: F403
 from credteller.settings.env import Env, carriers_from, database_from_url, origins_from, sentry_from_url
 
 MIN_KEY_LENGTH = 32
+MIN_SECRET_LENGTH = 50
 
 env = Env()
 
@@ -12,7 +13,11 @@ if APP_ENV not in {"staging", "production"}:
     env.problem("APP_ENV must be staging or production")
 APP_VERSION = env.optional("APP_VERSION", "unknown")  # The commit, from the deploy workflow.
 
-SECRET_KEY = env.required("DJANGO_SECRET_KEY", min_length=50)
+SECRET_KEY = env.required("DJANGO_SECRET_KEY", min_length=MIN_SECRET_LENGTH)
+# The one before, while the key is being changed, so that a code that is on its way still works.
+SECRET_KEY_FALLBACKS = env.items("DJANGO_SECRET_KEY_OLD")
+if any(len(key) < MIN_SECRET_LENGTH for key in SECRET_KEY_FALLBACKS):
+    env.problem(f"DJANGO_SECRET_KEY_OLD must be at least {MIN_SECRET_LENGTH} characters")
 DATABASES = {"default": database_from_url(env, "DATABASE_URL", pool_max_size=4)}
 
 # Exact host names only.

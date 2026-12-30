@@ -28,7 +28,7 @@ before they lend. A Loomatic Systems product.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | The three web apps, on ports 3000, 3001 and 3002 |
-| `pnpm api:dev` | The database and the API, on port 8000 |
+| `pnpm api:dev` | The database and the API, on port 8000. The emails it would send are on `localhost:8000/dev/email` |
 | `pnpm lint`, `pnpm typecheck`, `pnpm test` | The quick checks of the web side |
 | `pnpm e2e` | Builds the three apps and opens them in Chrome, as CI does |
 | `pnpm api:lint`, `pnpm api:test` | Every check of the API |

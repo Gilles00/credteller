@@ -29,13 +29,14 @@ create table private.message (
   carrier text check (carrier ~ '^[a-z]{1,20}$'), -- the email company, and its own number for the message
   carrier_ref text check (pg_catalog.length(carrier_ref) <= 200),
   created_at timestamptz not null default now(),
+  tried_at timestamptz, -- when a worker last got it. The limits count this, because a company can take seconds to answer
   sent_at timestamptz,
   check ((sent_at is null) = (state in ('waiting', 'not_sent'))),
   check ((carrier is null) = (sent_at is null)),
   check (reason is not null or state <> 'not_sent')
 );
-create index on private.message (pg_catalog.lower(sent_to), sent_at);
-create index on private.message (sent_at);
+create index on private.message (pg_catalog.lower(sent_to), tried_at);
+create index on private.message (tried_at);
 create index on private.message (created_at);
 alter table private.message enable row level security, force row level security;
 
@@ -150,6 +151,8 @@ declare
   v_message private.message;
   v_reason pg_catalog.text;
 begin
+  -- One worker after another, so that two never both see room for one more. Only this function waits for this row.
+  perform 1 from private.job j where j.name = 'send_code' for no key update;
   select * into v_message from private.message m where m.id = p_id and m.state = 'waiting';
   if not found then
     return;
@@ -157,17 +160,18 @@ begin
   if v_message.good_until <= pg_catalog.now() then
     v_reason := 'too_late';
   elsif (select pg_catalog.count(*) from private.message m
-      where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to)
-        and m.sent_at > pg_catalog.now() - interval '1 hour') >= p_most_to_one then
+      where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to) and m.id <> p_id
+        and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 hour') >= p_most_to_one then
     v_reason := 'too_many';
   elsif (select pg_catalog.count(*) from private.message m
-      where m.sent_at > pg_catalog.now() - interval '1 day') >= p_most_a_day then
+      where m.id <> p_id and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 day') >= p_most_a_day then
     v_reason := 'too_many_today';
   end if;
   if v_reason is not null then
     perform private.message_not_sent(p_id, v_reason);
     return;
   end if;
+  update private.message m set tried_at = pg_catalog.now() where m.id = p_id;
   return query select v_message.kind, v_message.sent_to, v_message.names, v_message.secret_id;
 end;
 $$;
@@ -185,6 +189,26 @@ $$;
 
 grant execute on function private.message_to_send(uuid, integer, integer), private.message_not_sent(uuid, text),
   private.message_sent(uuid, text, text) to ct_worker;
+
+-- As before (M0.8), and a message whose work is given up says so. Nobody tries it again.
+create or replace function private.give_up(p_queue text, p_msg_id bigint, p_error text) returns void
+language plpgsql set search_path = ''
+as $$
+declare
+  v_message pg_catalog.text;
+begin
+  execute pg_catalog.format(
+    'insert into private.failed_work (job, company_id, actor_id, data, error, put_at)
+     select message ->> ''job'', (message ->> ''company_id'')::pg_catalog.uuid, (message ->> ''actor_id'')::pg_catalog.uuid,
+       message -> ''data'', $2, enqueued_at
+     from pgmq.%I where msg_id = $1 returning data ->> ''message''', 'q_' || p_queue)
+    into v_message using p_msg_id, p_error;
+  update private.message m set state = 'not_sent', reason = 'gave_up'
+  where m.id::pg_catalog.text = v_message and m.state = 'waiting';
+  perform pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+  perform pgmq.delete(p_queue, p_msg_id);
+end;
+$$;
 
 -- The same nightly work as before, as a list: messages go after 30 days. An answer to a request (Idempotency-Key) stays
 -- 30 days too: a phone may send a repayment again after days without internet, and without its key it would count twice

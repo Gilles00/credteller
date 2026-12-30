@@ -20,7 +20,7 @@ SENTRY = f"https://{'a' * 32}@o1.ingest.us.sentry.io/7"
 
 
 def load(monkeypatch: pytest.MonkeyPatch, **changes: str) -> object:
-    for name in (*GOOD, *EMAIL, "EMAIL_ONLY_TO", "SENTRY_DSN"):
+    for name in (*GOOD, *EMAIL, "DJANGO_SECRET_KEY_OLD", "EMAIL_ONLY_TO", "SENTRY_DSN"):
         monkeypatch.delenv(name, raising=False)
     for name, value in {**GOOD, **changes}.items():
         monkeypatch.setenv(name, value)
@@ -43,6 +43,7 @@ def test_production_settings_are_strict(monkeypatch: pytest.MonkeyPatch) -> None
     ("changes", "problem"),
     [
         ({"DJANGO_SECRET_KEY": "short"}, "DJANGO_SECRET_KEY must be at least"),
+        ({"DJANGO_SECRET_KEY_OLD": "short"}, "DJANGO_SECRET_KEY_OLD must be at least"),
         ({"DJANGO_ALLOWED_HOSTS": "*"}, "exact host names"),
         ({"DJANGO_ALLOWED_HOSTS": ""}, "exact host names"),
         ({"VISITOR_SIGNING_KEYS": ""}, "VISITOR_SIGNING_KEYS must have"),
@@ -88,8 +89,15 @@ def test_where_errors_are_told(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (to.key, to.host, to.project) == ("a" * 32, "o1.ingest.us.sentry.io", "7")
 
 
+def test_the_page_with_emails_is_only_for_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    prod = load(monkeypatch)
+    assert prod.ROOT_URLCONF == "credteller.urls"  # type: ignore[attr-defined]
+    assert not any("development" in name for name in prod.MIDDLEWARE)  # type: ignore[attr-defined]
+
+
 def test_who_carries_email_and_to_whom(monkeypatch: pytest.MonkeyPatch) -> None:
     prod = load(monkeypatch)
+    assert prod.SECRET_KEY_FALLBACKS == []  # type: ignore[attr-defined]
     assert prod.EMAIL_CARRIERS == []  # type: ignore[attr-defined]
     prod = load(monkeypatch, **EMAIL)
     assert [carrier.name for carrier in prod.EMAIL_CARRIERS] == ["mailjet", "brevo"]  # type: ignore[attr-defined]
