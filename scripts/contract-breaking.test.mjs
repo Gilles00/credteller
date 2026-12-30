@@ -44,8 +44,10 @@ test('what is called old first can’t go either', async () => {
 });
 
 test('a request that was good stays good', async () => {
-  const from = 'required: [app, side, kind, places]\n      properties:\n';
-  const more = await change(from, `${from.replace(']', ', more]')}        more: { type: string }\n`);
+  const more = await change(
+    'required: [app, side, kind, places]\n      properties:\n',
+    'required: [app, side, kind, places, more]\n      properties:\n        more: { type: string }\n',
+  );
   assert.match(more.join('\n'), /^POST \/problems: added the new required request property `more`/);
 });
 
