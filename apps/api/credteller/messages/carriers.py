@@ -94,7 +94,7 @@ def _list(answer: object, name: str) -> list[object]:
     return found if isinstance(found, list) else []
 
 
-# The words of each company for what became of an email. Brevo is asked for these and no others: anyone can open an email
+# The words of each company for what became of an email. Brevo is asked for these and no others: anyone can open one
 # a thousand times, and hide the rest. It takes 2 questions in a second, and 5 in a minute:
 # https://developers.brevo.com/docs/api-limits
 _BREVO = {"delivered": "arrived", "hardBounces": "no_such_address", "softBounces": "bounced", "blocked": "bounced"}
