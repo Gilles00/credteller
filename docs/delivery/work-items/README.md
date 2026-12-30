@@ -5,7 +5,7 @@ who was not there can do it, or go on with it.
 
 - One file for each row of the milestone's table: `m4/M4.3-record-a-loan.md`. A large row (L) gets letters: `M4.3a`, `M4.3b`, each a pull request
   below about 400 changed lines.
-- They are written when the milestone opens, from [TEMPLATE.md](TEMPLATE.md) and the milestone's table, in one pull request. M0's are here. Until launch the
+- They are written when the milestone opens, from [TEMPLATE.md](TEMPLATE.md) and the milestone's table, in one pull request. M0's and M1's are here. Until launch the
   agent goes on with the first one without waiting; Gordon can change any of them at any time.
 - **Status:** TODO, IN PROGRESS (with the first commit), IN REVIEW (the pull request is open), DONE (in the commit that is merged), or BLOCKED (with the
   question).
