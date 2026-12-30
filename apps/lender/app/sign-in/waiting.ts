@@ -2,14 +2,17 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 
+type Work = () => Promise<'leaving' | undefined>;
+export type OneAtATime = [busy: boolean, run: (work: Work) => void];
+
 /**
  * One request at a time: a second tap while one is out does nothing, also before the button shows that it is busy. When the
  * work says `leaving`, it stays busy, because another page is on its way.
  */
-export function useOneAtATime(): [busy: boolean, run: (work: () => Promise<'leaving' | undefined>) => void] {
+export function useOneAtATime(): OneAtATime {
   const out = useRef(false);
   const [busy, setBusy] = useState(false);
-  const run = (work: () => Promise<'leaving' | undefined>): void => {
+  const run = (work: Work): void => {
     if (out.current) return;
     out.current = true;
     setBusy(true);

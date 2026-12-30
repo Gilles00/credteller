@@ -6,7 +6,7 @@ import { createApi, type NextStep } from '@credteller/api-client';
 import { AccountPage, Button, RadioGroup } from '@credteller/ui';
 
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
-import { useOneAtATime } from './waiting.ts';
+import type { OneAtATime } from './waiting.ts';
 
 const api = createApi('/api/v1');
 
@@ -18,12 +18,14 @@ export interface AfterCodeProps {
   to: string;
   /** Back to the start, for another email. */
   onRestart: () => void;
+  /** The same for every step, so that two of them never ask at once. */
+  oneAtATime: OneAtATime;
   /** Where the code is typed, or the link is opened. */
   children: (goOn: GoOn) => ReactNode;
 }
 
 /** What comes after a right code: in, or first which business. */
-export function AfterCode({ to, onRestart, children }: AfterCodeProps): ReactNode {
+export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProps): ReactNode {
   const [businesses, setBusinesses] = useState<NextStep['businesses']>([]);
   const goOn: GoOn = (step) => {
     if (step.next === 'signed_in') {
@@ -36,24 +38,25 @@ export function AfterCode({ to, onRestart, children }: AfterCodeProps): ReactNod
   };
   if (businesses.length === 0) return children(goOn);
   const restart = (): void => {
+    if (oneAtATime[0]) return;
     setBusinesses([]);
     onRestart();
   };
-  return <ChooseBusiness businesses={businesses} goOn={goOn} onRestart={restart} />;
+  return <ChooseBusiness businesses={businesses} goOn={goOn} onRestart={restart} oneAtATime={oneAtATime} />;
 }
 
 interface ChooseBusinessProps {
   businesses: NextStep['businesses'];
   goOn: GoOn;
   onRestart: () => void;
+  oneAtATime: OneAtATime;
 }
 
 /** For who works at more than one (Q31). Not drawn in Figma: the option cards of Lender sign-up 7, on this page. */
-function ChooseBusiness({ businesses, goOn, onRestart }: ChooseBusinessProps): ReactNode {
+function ChooseBusiness({ businesses, goOn, onRestart, oneAtATime: [busy, run] }: ChooseBusinessProps): ReactNode {
   const [id, setId] = useState('');
   const [missing, setMissing] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
-  const [busy, run] = useOneAtATime();
   return (
     <AccountPage
       title="Choose a business"
