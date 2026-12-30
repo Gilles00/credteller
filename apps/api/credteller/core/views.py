@@ -64,6 +64,9 @@ class ApiView(APIView):
     # Something that changes needs an Idempotency-Key, and its answer is kept for a while. Where that can't be, say here
     # why sending it twice does no harm: for a visitor, who has no kept answers, and where the answer holds a secret.
     safe_twice: ClassVar[str | None] = None
+    # For a visitor only. An endpoint that has to save one thing before it looks at the next, or that works for a while
+    # on something else, opens its own transactions, and says here why.
+    own_transactions: ClassVar[str | None] = None
     # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
     from_anywhere: ClassVar[str | None] = None
 
@@ -84,6 +87,8 @@ class ApiView(APIView):
             raise TypeError(f"{cls.__name__} must count each user too, and each lender when lenders open it")
         if cls.access is not Access.PUBLIC and not cls.uses_database:
             raise TypeError(f"{cls.__name__} needs the database: without it nobody knows who asks")
+        if cls.own_transactions and cls.access is not Access.PUBLIC:
+            raise TypeError(f"{cls.__name__} works for someone who is signed in, and holds their session while it does")
         changes = any(hasattr(cls, method) for method in CHANGES)
         if changes and not cls.safe_twice and not signed_in:
             raise TypeError(f"{cls.__name__} can't keep its answers: say in safe_twice why sending twice does no harm")
@@ -133,7 +138,8 @@ class ApiView(APIView):
                 raise
 
     def _answer(self, request: Request, handler: Callable[..., Response]) -> Response:
-        if not self.uses_database or self.access is Access.CLOCK:  # Background work has a transaction for each piece.
+        # Background work has a transaction for each piece.
+        if not self.uses_database or self.own_transactions or self.access is Access.CLOCK:
             return handler(request, *self.args, **self.kwargs)
         method = (request.method or "").lower()
         caller = self.caller(request)

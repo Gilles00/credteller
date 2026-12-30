@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from credteller.core.jobs import Piece
 
 # As browsers check it. No comma, bracket, quote or letter of another script, with which one address can become two.
-_ADDRESS = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
+ADDRESS = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
 
 log = structlog.get_logger("credteller.messages")
 
@@ -48,7 +48,9 @@ def _nothing() -> None:
 
 def may_go_to(address: str) -> bool:
     """On staging only the addresses on a list get an email: name@…, and name+anything@… which is the same inbox."""
-    if not _ADDRESS.fullmatch(address):
+    # No address ends in .invalid (RFC 2606). A code for an email address that nobody has goes there, so that it takes
+    # the same way and the same time (private.start_challenge).
+    if not ADDRESS.fullmatch(address) or address.endswith(".invalid"):
         return False
     if settings.EMAIL_ONLY_TO is None:
         return True

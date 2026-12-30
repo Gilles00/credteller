@@ -19,6 +19,11 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   CONFLICT: { title: 'This was changed a moment ago', text: 'Open it again to see how it is now.' },
   TOO_LARGE: { title: 'This is too large to send', text: 'Make it smaller and try again.' },
   TOO_MANY_REQUESTS: { title: 'Too many tries', text: 'Wait a few minutes and try again.' },
+  LOCKED: { title: 'Too many wrong tries', text: 'Wait a quarter of an hour and try again.' },
+  WRONG_PASSWORD: { title: 'That email or password is wrong', text: 'Check them and try again.' },
+  WRONG_CODE: { title: 'That code is wrong', text: 'Check the email and try again.' },
+  CODE_ENDED: { title: 'That code has ended', text: 'Ask for a new one, and use it in this browser.' },
+  LEAKED_PASSWORD: { title: 'This password is known from a leak', text: 'Choose another one.' },
   UNAVAILABLE: OUR_SIDE,
   INTERNAL: OUR_SIDE,
   // The app asked in a wrong way. The person can't repair that, and did nothing wrong.
