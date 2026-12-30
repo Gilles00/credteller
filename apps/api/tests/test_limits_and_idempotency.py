@@ -14,11 +14,11 @@ import psycopg
 import pytest
 from django.db import OperationalError, connection
 from django.test import Client, RequestFactory
-from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.core import health, views
+from credteller.core.access import Only, Person, by_method
 from credteller.core.db import Caller, Role, execute
 from credteller.core.errors import ApiError
 from credteller.core.limits import Limit
@@ -39,9 +39,11 @@ class PayView(ApiView):
 
     access = Access.LENDER
     limit = Limit("test-pay", per_address=1000, per_user=1000, per_lender=1000)
+    needs = by_method(post=Only.SIGNED_IN, put=Only.SIGNED_IN)
     who = someone()
 
     def caller(self, _request: Request) -> Caller:
+        self.person = Person(self.who, in_charge=False, levels={}, rights=frozenset())
         return self.who
 
     def post(self, request: Request) -> Response:
@@ -57,9 +59,6 @@ class PayView(ApiView):
         return Response({"receipt": number}, status=201)
 
     put = post
-
-
-PayView.permission_classes = [AllowAny]  # M1 opens endpoints to people who are signed in.
 
 
 @pytest.fixture
@@ -83,7 +82,7 @@ def _probe(admin_db: Admin) -> Iterator[None]:
 def pay(
     body: dict[str, Any], key: str | None, view: type[ApiView] = PayView, path: str = "/pay", method: str = "POST"
 ) -> tuple[int, Any]:
-    headers = {} if key is None else {"Idempotency-Key": key}
+    headers = {"Sec-Fetch-Site": "same-origin"} | ({} if key is None else {"Idempotency-Key": key})
     request = RequestFactory().generic(method, path, json.dumps(body), content_type="application/json", headers=headers)
     response = view.as_view()(request)
     response.render()  # type: ignore[attr-defined]
@@ -91,9 +90,7 @@ def pay(
 
 
 def as_(caller: Caller) -> type[ApiView]:
-    view = type("PayAs", (PayView,), {"access": Access.LENDER, "who": caller})
-    view.permission_classes = [AllowAny]
-    return view
+    return type("PayAs", (PayView,), {"access": Access.LENDER, "who": caller})
 
 
 def rows(admin_db: Admin) -> int:
@@ -141,7 +138,7 @@ def test_a_slow_body_never_holds_a_connection(breaks_off: bool, status: int, adm
         "/pay",
         body,
         content_type="application/json",
-        headers={"Idempotency-Key": str(uuid4())},
+        headers={"Idempotency-Key": str(uuid4()), "Sec-Fetch-Site": "same-origin"},
         **{"wsgi.input": phone},  # type: ignore[arg-type]
     )
     assert PayView.as_view()(request).status_code == status
@@ -213,7 +210,6 @@ def test_each_count_stops_a_request_even_when_the_ones_before_failed(counted: st
         access = Access.LENDER
         limit = Limit(f"test-{counted}", **numbers)
 
-    Limited.permission_classes = [AllowAny]
     assert [pay({"amount": 13}, str(uuid4()), Limited)[0] for _ in range(4)] == [422, 422, 429, 429]
 
 

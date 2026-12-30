@@ -1,7 +1,7 @@
 """What a person may do: a level for each feature from their role, and a few rights that are given one by one.
 
-An endpoint names what it needs, and the server checks it for each request (credteller/core/views.py). The lender and the
-branch are the database's to check.
+An endpoint names what it needs, and the server checks it for each request (credteller/core/views.py). The lender and
+the branch are the database's to check.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 
 from credteller.core.db import Caller
 
@@ -68,8 +69,8 @@ class Only(StrEnum):
     IN_CHARGE = "in_charge"  # The owner of the lender, or a main admin.
 
 
-# There is nothing to change in these, not even for who is in charge. Apart, because both kinds have a "network", and Python
-# takes the two for the same.
+# There is nothing to change in these, not even for who is in charge. Apart, because both kinds have a "network", and
+# Python takes the two for the same.
 _ONLY_TO_SEE: Mapping[type, frozenset[str]] = {
     Feature: frozenset({Feature.REPORTS}),
     StaffFeature: frozenset({StaffFeature.NETWORK, StaffFeature.AUDIT_LOG}),
@@ -99,6 +100,11 @@ def see(feature: Feature | StaffFeature) -> Needs:
 
 def change(feature: Feature | StaffFeature) -> Needs:
     return Needs(feature, Level.CHANGE)
+
+
+def by_method(**needs: Need) -> Mapping[str, Need]:
+    """What each method of an endpoint needs: by_method(get=see(Feature.LOANS), post=change(Feature.LOANS))."""
+    return MappingProxyType(needs)
 
 
 @dataclass(frozen=True, slots=True)

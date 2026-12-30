@@ -1,4 +1,4 @@
-"""Who is signed in (docs/architecture/sign-in.md). The browser holds a random token in a cookie, the database its hash."""
+"""Who is signed in (docs/architecture/sign-in.md). The browser holds a random token, and the database only its hash."""
 
 from __future__ import annotations
 

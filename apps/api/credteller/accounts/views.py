@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from credteller.core.access import Feature, Level, Only, Right, StaffFeature
+from credteller.core.access import Feature, Level, Only, Right, StaffFeature, by_method
 from credteller.core.db import execute
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
@@ -50,7 +50,7 @@ class StaffMeSerializer(serializers.Serializer[object]):
 class MeView(ApiView):
     access = Access.LENDER
     limit = ME
-    needs = OPEN_GET
+    needs = by_method(get=Only.SIGNED_IN)
 
     @extend_schema(operation_id="me", responses={200: MeSerializer, 401: NOT_SIGNED_IN, 429: TOO_MANY})
     def get(self, _request: Request) -> Response:
@@ -71,7 +71,7 @@ class MeView(ApiView):
 class StaffMeView(ApiView):
     access = Access.STAFF
     limit = ME
-    needs = OPEN_GET
+    needs = by_method(get=Only.SIGNED_IN)
 
     @extend_schema(operation_id="staffMe", responses={200: StaffMeSerializer, 401: NOT_SIGNED_IN, 429: TOO_MANY})
     def get(self, _request: Request) -> Response:
@@ -101,7 +101,7 @@ def _sign_out() -> Response:
 class SignOutView(ApiView):
     access = Access.LENDER
     limit = SIGN_OUT
-    needs = {"post": Only.SIGNED_IN}
+    needs = by_method(post=Only.SIGNED_IN)
     safe_twice = GONE
 
     @extend_schema(operation_id="signOut", request=None, responses=SIGNED_OUT)
@@ -112,7 +112,7 @@ class SignOutView(ApiView):
 class StaffSignOutView(ApiView):
     access = Access.STAFF
     limit = SIGN_OUT
-    needs = {"post": Only.SIGNED_IN}
+    needs = by_method(post=Only.SIGNED_IN)
     safe_twice = GONE
 
     @extend_schema(operation_id="staffSignOut", request=None, responses=SIGNED_OUT)

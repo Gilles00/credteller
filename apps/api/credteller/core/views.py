@@ -18,7 +18,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from credteller.core.access import Feature, Need, Needs, Person, Right, StaffFeature
+from credteller.core.access import Feature, Need, Needs, Only, Person, Right, StaffFeature, by_method
 from credteller.core.db import Caller, Role, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.idempotency import once
@@ -47,6 +47,8 @@ class Access(StrEnum):
 SIGNED_IN = {Access.LENDER: Role.LENDER, Access.STAFF: Role.STAFF}
 # The app of each kind of person (settings.APP_ORIGINS). A visitor can be in any of the three.
 APPS = {Access.LENDER: ("lender",), Access.STAFF: ("console",), Access.BORROWER: ("web",)}
+# What each kind of person can be given. Both have a feature "network", so one of the wrong kind would look right.
+KINDS: Mapping[Access, tuple[type, ...]] = {Access.LENDER: (Feature,), Access.STAFF: (StaffFeature, Right)}
 
 
 class ApiView(APIView):
@@ -54,8 +56,8 @@ class ApiView(APIView):
 
     access: ClassVar[Access]
     limit: ClassVar[Limit]
-    # What someone needs for each method, such as {"get": see(Feature.LOANS), "post": change(Feature.LOANS)}.
-    needs: ClassVar[Mapping[str, Need]] = {}
+    # What someone needs for each method (credteller/core/access.py).
+    needs: ClassVar[Mapping[str, Need]] = by_method()
     uses_database: ClassVar[bool] = True
     # For an endpoint that takes only something small, so that nobody can make it read something large.
     most_bytes: ClassVar[int | None] = None
@@ -83,20 +85,18 @@ class ApiView(APIView):
         if changes and not cls.safe_twice and not signed_in:
             raise TypeError(f"{cls.__name__} can't keep its answers: say in safe_twice why sending twice does no harm")
         cls._check_needs()
-        # Open for who has an account, because _answer looks at the session and the role before the handler runs. Closed for
-        # the clock: its endpoint opens itself, once it has checked the signature.
+        # Open for who has an account, because _answer looks at the session and the role before the handler runs. Closed
+        # for the clock: its endpoint opens itself, once it has checked the signature.
         cls.permission_classes = [AllowAny] if cls.access in {Access.PUBLIC, *SIGNED_IN} else [DenyAll]
 
     @classmethod
     def _check_needs(cls) -> None:
         methods = {method for method in ("get", *CHANGES) if hasattr(cls, method)}
         if set(cls.needs) != (methods if cls.access not in {Access.PUBLIC, Access.CLOCK} else set()):
-            raise TypeError(f"{cls.__name__} must say what each of its methods needs: needs = {{'get': …}}")
-        # Both kinds have a feature "network", so one of the wrong kind would look right.
-        kinds = (Feature,) if cls.access is Access.LENDER else (StaffFeature, Right)
+            raise TypeError(f"{cls.__name__} must say what each of its methods needs: needs = by_method(get=…)")
         for need in cls.needs.values():
             what = need.feature if isinstance(need, Needs) else need
-            if isinstance(what, Feature | StaffFeature | Right) and not isinstance(what, kinds):
+            if not isinstance(what, (Only, *KINDS.get(cls.access, ()))):
                 raise TypeError(f"{cls.__name__} needs {what!r}, which nobody who opens it can have")
 
     def caller(self, request: Request) -> Caller:
@@ -157,7 +157,8 @@ class ApiView(APIView):
             # database, and a phone that sends slowly must not keep it from others.
             if self.most_bytes is not None and len(request.body) > self.most_bytes:
                 raise ApiError("TOO_LARGE")
-            if request.body and method in CHANGES and request.content_type != "application/json":
+            body = request.body
+            if body and method in CHANGES and request.content_type != "application/json":
                 raise ApiError("BAD_REQUEST")
             self._count_visitor(request)
             self.initial(drf_request, *args, **kwargs)
