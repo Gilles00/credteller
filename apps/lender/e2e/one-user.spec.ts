@@ -184,7 +184,10 @@ test('whose access is off can only be turned on, and has what they had', async (
   const sent = await answers(page, `${ONE}/turn-on`, problem(409, 'NO_USERS_LEFT'), { status: 204 });
   await page.goto(HERE);
   await expect(page.getByRole('heading', { name: 'What Moses could do' })).toBeVisible();
-  await expect(act(page, 'Change role or branch')).toHaveCount(1);
+  await act(page, 'Change role or branch').click();
+  await expect(dialog(page, "Change Moses's role")).toContainText("Moses's access stays off.");
+  await fits(page);
+  await dialog(page, "Change Moses's role").getByRole('button', { name: 'Cancel' }).click();
   await expect(act(page, 'Turn off access')).toHaveCount(0);
   await fits(page);
   await act(page, 'Turn on access').click();

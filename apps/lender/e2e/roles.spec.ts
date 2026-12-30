@@ -179,6 +179,49 @@ test('only what the plan has is shown and sent', async ({ page }) => {
   expect(sent).toEqual([{ name: 'Cashier', access: { collections: 'change', borrowers: 'change' } }]);
 });
 
+test('a change is sent once after a lost answer, and the page stays until the list is there', async ({ page }) => {
+  // The ready-made one has a copy after the change, with another id.
+  await answers(page, 'roles', { json: ROLES }, { json: { ...ROLES, roles: [OFFICER] } });
+  const keys: (string | undefined)[] = [];
+  await page.route(`**/api/v1/roles/${CASHIER.id}`, async (route) => {
+    keys.push(route.request().headers()['idempotency-key']);
+    await (keys.length === 1 ? route.abort() : route.fulfill({ json: { id: TELLER.id } }));
+  });
+  let goOn = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
+  await page.goto(`/settings/roles/${CASHIER.id}`);
+  await page.route(/\/settings\/roles\?_rsc/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await level(page, 'Reports', 'See').click();
+  await act(page, 'Save role').click();
+  await expect(page.getByRole('main').getByRole('alert')).toBeInViewport();
+  await act(page, 'Save role').click();
+  await expect(page.getByText('The role is changed')).toBeVisible();
+  await expect(level(page, 'Reports', 'See')).toBeChecked();
+  await expect(page.getByRole('heading', { name: "This role isn't there any more" })).toHaveCount(0);
+  goOn();
+  await expect(page).toHaveURL('/settings/roles');
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+});
+
+test('the list says what a role of their own does, and who is off', async ({ page }) => {
+  const copy = role('36', 'Cashier', { collections: 'change', reports: 'see' }, { ready_made: false, users_off: 1 });
+  await answers(page, 'roles', { json: { ...ROLES, roles: [{ ...copy, made_from: 'Cashier' }, TELLER] } });
+  await page.goto('/settings/roles');
+  await expect(shown(page, 'Records repayments and sees reports')).toBeVisible();
+  await expect(shown(page, 'Sees repayments')).toBeVisible();
+  await expect(shown(page, /^1( user)?, 1 off$/)).toBeVisible();
+  if (!isPhone(page)) {
+    await expect(page.getByText('Changed from Cashier')).toBeVisible();
+    await expect(page.getByText('Made by you')).toBeVisible();
+  }
+});
+
 test('a role that is gone says so, and what was chosen stays after another refusal', async ({ page }) => {
   await answers(page, 'roles', { json: ROLES }, { json: withOwn(TELLER) }, { json: { ...ROLES, roles: [OFFICER] } });
   await answers(page, `roles/${CASHIER.id}`, problem(422, 'VALIDATION_FAILED'), problem(409, 'CONFLICT'));
@@ -217,6 +260,18 @@ test('a role of their own goes when nobody has it, after the owner shows that it
   await expect(page).toHaveURL('/settings/roles');
   await expect(page.getByText('The role is taken away')).toBeVisible();
   expect(sent).toHaveLength(2);
+});
+
+test('one that someone got meanwhile stays', async ({ page }) => {
+  await answers(page, 'roles', { json: withOwn(TELLER) }, { json: withOwn({ ...TELLER, users: 1 }) });
+  await answers(page, `roles/${TELLER.id}/take-away`, problem(409, 'ROLE_IN_USE'));
+  await page.goto(`/settings/roles/${TELLER.id}`);
+  await act(page, 'Take away').click();
+  const box = page.getByRole('dialog', { name: 'Take away Teller?' });
+  await box.getByRole('button', { name: 'Take away' }).click();
+  await expect(box.getByRole('alert')).toBeVisible();
+  await expect(box).toContainText('1 user.');
+  await expect(box).not.toContainText('Nobody has this role');
 });
 
 test('one that someone has stays, also when they are off', async ({ page }) => {

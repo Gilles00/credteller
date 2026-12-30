@@ -12,6 +12,8 @@ export interface Segment<Value extends string> {
 export interface SegmentsProps<Value extends string> {
   /** The question, for a screen reader: "Collections and receipts". It stands beside this on the page. */
   legend: string;
+  /** The id of a line that says more about it. */
+  describedBy?: string | undefined;
   options: readonly Segment<Value>[];
   value: Value;
   onChange: (value: Value) => void;
@@ -22,6 +24,7 @@ export interface SegmentsProps<Value extends string> {
 // keys move between them. Each is 32 px tall as drawn, and its touch target 44 px.
 export function Segments<Value extends string>({
   legend,
+  describedBy,
   options,
   value,
   onChange,
@@ -29,7 +32,11 @@ export function Segments<Value extends string>({
 }: SegmentsProps<Value>): ReactNode {
   const name = useId();
   return (
-    <fieldset disabled={disabled} className="shrink-0 rounded-full border-0 bg-surface-subtle p-1">
+    <fieldset
+      disabled={disabled}
+      aria-describedby={describedBy}
+      className="shrink-0 rounded-full border-0 bg-surface-subtle p-1"
+    >
       <legend className="sr-only">{legend}</legend>
       <div className="flex items-center">
         {options.map((option) => (

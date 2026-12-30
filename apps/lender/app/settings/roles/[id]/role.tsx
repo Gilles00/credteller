@@ -2,7 +2,7 @@
 
 import { UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import {
   TroubleBanner,
@@ -50,8 +50,9 @@ export function RolePage({ id }: { id?: string }): ReactNode {
 }
 
 function ForTheOwner({ id }: { id: string | undefined }): ReactNode {
-  // Not kept: a change begins with what is true now, and never with what was true at an earlier visit.
-  const { data, error, refetch } = useRead(['roles', 'one'], (signal) => api('roles', { signal }), {
+  // Not kept: a change begins with what is true now, and never with what was true at an earlier visit. Under a name of its own,
+  // so that `done` below doesn't empty the page before the next one is there.
+  const { data, error, refetch } = useRead(['roles of one page'], (signal) => api('roles', { signal }), {
     keep: false,
     again: false,
   });
@@ -137,6 +138,11 @@ function RoleForm({ me, all, role, formId, busy, run, onChanged }: RoleFormProps
     confirm: (typed) => api('confirm', { body: { typed } }),
   });
 
+  // The buttons can be far below it, on a phone.
+  useEffect(() => {
+    if (trouble) form.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center' });
+  }, [trouble]);
+
   const done = (text: string): void => {
     // Whoever has the role can do something else now, and its name is on their page.
     for (const key of ['roles', 'users', 'user']) forget([key]);
@@ -175,8 +181,11 @@ function RoleForm({ me, all, role, formId, busy, run, onChanged }: RoleFormProps
           : api('makeRole', { body, key: keyFor(body) }),
       );
       if (answer === 'stopped') return undefined;
-      if (answer.ok) done(role ? 'The role is changed' : 'The role is there');
-      else refused(answer);
+      if (answer.ok) {
+        done(role ? 'The role is changed' : 'The role is there');
+        return 'leaving';
+      }
+      refused(answer);
       return undefined;
     });
   };
@@ -238,6 +247,7 @@ function RoleForm({ me, all, role, formId, busy, run, onChanged }: RoleFormProps
                       <span className="ct-body-default">{called}</span>
                       {help ? (
                         <span
+                          id={`${formId}-${feature}`}
                           className={cn(
                             'ct-caption-default text-text-secondary',
                             help.alsoOnPhone ? undefined : 'max-lg:hidden',
@@ -249,6 +259,7 @@ function RoleForm({ me, all, role, formId, busy, run, onChanged }: RoleFormProps
                     </span>
                     <Segments
                       legend={called}
+                      describedBy={help ? `${formId}-${feature}` : undefined}
                       options={levelsFor(feature)}
                       value={access[feature]}
                       disabled={busy}
@@ -299,10 +310,13 @@ function RoleForm({ me, all, role, formId, busy, run, onChanged }: RoleFormProps
             setTaking(false);
           }}
         >
+          {/* Someone can get it meanwhile. Then the answer above this says so. */}
           <p className="ct-body-default text-text-secondary">
-            {role.made_from === null
-              ? "Nobody has this role. It can't be undone."
-              : `Nobody has this role. The ready-made ${role.made_from} is there again.`}
+            {role.users + role.users_off > 0
+              ? whoHasIt(role) + '.'
+              : role.made_from === null
+                ? "Nobody has this role. It can't be undone."
+                : `Nobody has this role. The ready-made ${role.made_from} is there again.`}
           </p>
         </Sure>
       ) : null}

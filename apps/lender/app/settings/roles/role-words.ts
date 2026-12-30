@@ -65,7 +65,8 @@ const CANT: Partial<Record<Feature, string>> = {
   reports: 'see reports',
 };
 
-const lower = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
+// "field officer", but "IT officer".
+const lower = (name: string): string => (/^.\p{Lu}/u.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1));
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 function does(access: LenderAccess): string[] {
