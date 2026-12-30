@@ -318,20 +318,88 @@ def test_a_new_password_and_a_code_for_asking_again_do_not_stop_each_other(admin
         assert new.result() == "signed_in"
 
 
+SET_UP = "select encode(secret, 'hex') from private.set_up_app(%s)"
+
+
+def half_way(admin_db: Connection, browser: str, step: str, purpose: str = "sign_in") -> None:
+    """Another browser of the person in the fixture, at that step."""
+    statement = """
+        insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, passed)
+        select gen_random_uuid(), %s, kind, %s, %s, subject, email, passed from private.login_challenge
+        where browser_hash = %s
+    """
+    admin_db.execute(statement, (token_hash(browser), purpose, step, token_hash("browser")))
+
+
 @pytest.mark.usefixtures("app_of_sarah")
 def test_two_browsers_that_set_up_the_app_of_one_person_wait_for_each_other(admin_db: Connection) -> None:
     admin_db.execute("delete from private.authenticator")
-    another = """
-        insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, passed)
-        select gen_random_uuid(), %s, kind, purpose, step, subject, email, passed from private.login_challenge
-    """
-    admin_db.execute(another, (token_hash("another"),))
-    admin_db.execute("update private.login_challenge set step = 'set_up'")
-    set_up = "select encode(secret, 'hex') from private.set_up_app(%s)"
-    with meanwhile(admin_db, lambda there: ask(there, set_up, token_hash("browser"))) as pool:
-        second = pool.submit(alone, lambda there: ask(there, set_up, token_hash("another"))[0])
+    half_way(admin_db, "one", "set_up")
+    half_way(admin_db, "another", "set_up")
+    with meanwhile(admin_db, lambda there: ask(there, SET_UP, token_hash("one"))) as pool:
+        second = pool.submit(alone, lambda there: ask(there, SET_UP, token_hash("another"))[0])
     kept = "select decrypted_secret from vault.decrypted_secrets s join private.authenticator a on a.secret_id = s.id"
     assert ask(admin_db, kept) == (second.result(),)
+
+
+@pytest.mark.usefixtures("app_of_sarah")
+def test_an_app_that_is_proven_at_this_moment_is_not_shown_again(admin_db: Connection) -> None:
+    admin_db.execute("delete from private.authenticator")
+    half_way(admin_db, "one", "set_up")
+    half_way(admin_db, "another", "set_up")
+    [secret] = ask(admin_db, SET_UP, token_hash("one"))
+    now = "select private.app_code(decode(%s, 'hex'), floor(extract(epoch from now()) / 30)::bigint)"
+    [code] = ask(admin_db, now, secret)
+    values = (token_hash("one"), code, token_hash("new"))
+    with meanwhile(admin_db, lambda there: ask(there, TRY_APP, *values)) as pool:
+        second = pool.submit(alone, lambda there: there.execute(SET_UP, (token_hash("another"),)).fetchall())
+    assert second.result() == []
+    assert sessions(admin_db, "new") == 1
+
+
+@pytest.mark.usefixtures("app_of_sarah")
+def test_setting_up_the_app_and_a_new_password_do_not_stop_each_other(admin_db: Connection) -> None:
+    admin_db.execute("delete from private.authenticator")
+    half_way(admin_db, "forgot it", "proven", "new_password")
+    set_new = "select next_step from private.set_new_password('staff', %s, %s, %s)"
+    values = (token_hash("forgot it"), PASSWORD, token_hash("new"))
+
+    def set_up(there: Connection) -> object:
+        there.execute("set lock_timeout = '2s'")  # and not until the new password is there
+        return ask(there, SET_UP, token_hash("just started"))[0]
+
+    with ThreadPoolExecutor(1) as pool, psycopg.connect(ADMIN_URL) as holder:
+        signed_in(holder, "Sarah Nambi")
+        holder.execute("select private.confirming()")
+        new = pool.submit(alone, lambda there: ask(there, set_new, *values)[0])
+        until_waiting(admin_db, 1)
+        half_way(admin_db, "just started", "set_up")
+        assert alone(set_up)
+        holder.commit()
+        assert new.result() == "set_up_app"
+    assert ask(admin_db, "select count(*) from private.login_challenge") == (1,), "the others start again"
+
+
+@pytest.mark.usefixtures("app_of_sarah", "sends")
+def test_who_becomes_a_main_admin_while_they_sign_in_sets_up_the_app(admin_db: Connection) -> None:
+    role = (
+        "update app.staff_user set role_id = (select id from app.staff_role where name = %s) where name = 'Sarah Nambi'"
+    )
+    admin_db.execute("delete from private.authenticator")
+    admin_db.execute(role, ("Finance officer",))
+    half_way(admin_db, "code", "code")
+    put = "select private.put_message('send_code', 'staff_sign_in_code', 'sarah@example.com', '{}', '1 hour')"
+    [message] = ask(admin_db, put)
+    admin_db.execute("update private.login_challenge set message_id = %s where step = 'code'", (message,))
+    sent(admin_db)
+    found = """
+        select next_step from private.login_challenge c,
+          private.code_was_right('staff', c.browser_hash, c.id, true, c.browser_hash) where c.browser_hash = %s
+    """
+    with meanwhile(admin_db, lambda there: there.execute(role, ("Main admin",))) as pool:
+        step = pool.submit(alone, lambda there: ask(there, found, token_hash("code"))[0])
+    assert step.result() == "set_up_app"
+    assert sessions(admin_db, "code") == 0
 
 
 @pytest.mark.usefixtures("sends")
