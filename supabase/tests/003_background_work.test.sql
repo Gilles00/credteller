@@ -107,8 +107,9 @@ select is_empty(
 select results_eq(
   $$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'private'::regnamespace
     and has_function_privilege('ct_worker', p.oid, 'execute') order by 1$$,
-  array['clean_up', 'fail_work', 'finish_work', 'late_jobs', 'message_not_sent', 'message_sent', 'message_to_send',
-    'put_work', 'take_work', 'use_call'],
+  array['carrier_last', 'carriers_last', 'carriers_to_ask', 'clean_up', 'fail_work', 'finish_work', 'late_jobs',
+    'message_news', 'message_not_sent', 'message_sent', 'message_to_send', 'put_work', 'take_work', 'use_call',
+    'weigh_carriers'],
   'what the worker can do in this schema');
 select is_empty(
   $$select r || ' ' || p.proname from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff']) r
@@ -299,7 +300,7 @@ select is((select message ->> 'job' from pgmq.q_nightly), 'clean_up', 'it puts t
 
 -- The clock.
 select results_eq($$select jobname::text collate "default", schedule::text collate "default" from cron.job order by 1$$,
-  $$values ('call-worker', '* * * * *'), ('put-clean-up', '30 21 * * *')$$, 'the clock''s list');
+  $$values ('call-worker', '* * * * *'), ('put-ask-news', '* * * * *'), ('put-clean-up', '30 21 * * *')$$, 'the clock''s list');
 select throws_ok('select private.call_worker()', '55000', 'NO_API_TO_CALL', 'without settings a call fails, and says so');
 do $$ begin
   perform vault.create_secret('https://api.credteller.example', 'api_origin');
