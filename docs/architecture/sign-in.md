@@ -48,6 +48,10 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
 
 ## Codes and links
 
+- The endpoints are in the contract: `/sign-in`, `/sign-in/code`, `/sign-in/link`, `/sign-in/business`, `/forgot-password` and `/new-password`, and the same below `/staff`.
+  Each answer says what comes `next`. The code is in `credteller/accounts/sign_in.py`.
+- Who asks gets a cookie for that browser, `__Host-ct-in`, with the same protection as that of the session. The database keeps its hash. Without it no code and no link works.
+- Each step is a transaction of its own: a try is saved before anyone looks whether it is right, and nobody holds a connection while a password is hashed.
 - 6 digits, stored nowhere: the API works them out from a random id, with a key that isn't in the database (`credteller/messages/codes.py`). One use, 15 minutes, a new one after 45
   seconds, and it only works in the browser that asked for it.
 - 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count
@@ -79,8 +83,9 @@ records out, closing the account, and an admin's change of prices or free access
 when most codes of the last 10 minutes didn't arrive (R28). Main admins don't depend on email. An owner who can't open their email any more
 is let back in by two staff members (F57).
 
-Passwords: at least 8 characters for owners and 12 for staff, and never one that is known from a leak. Only the first five
-characters of its hash are sent to the leak service, so the password can't be known from it. They are in `private.password`, and not in the table of the users,
+Passwords: at least 8 characters for owners and 12 for staff, with a letter and a number, and never one that is known from a leak. Only the first five
+characters of its hash are sent to the leak service (Have I Been Pwned), so the password can't be known from it. When that service doesn't answer, no new password is set, and
+it can be tried again; signing in never needs it. Each hash takes 46 MB and about a tenth of a second, and at most four are made at once in one server. They are in `private.password`, and not in the table of the users,
 where a later right to read could show them. One email address has one password, also when it owns two businesses. A new one signs that address out everywhere, with whoever is getting in at that moment, and
 an old one that was still being compared is worth nothing.
 

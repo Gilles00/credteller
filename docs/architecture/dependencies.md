@@ -35,6 +35,7 @@ can deploy. Leave that part out on purpose first (`ignoredOptionalDependencies`)
 | Python · uv | 3.14 · the newest in CI |
 | Django · Django REST framework · drf-spectacular | 6.1.4 · 3.18.3 · 0.30.0 |
 | psycopg · structlog | 3.3.10 · 26.1.0 |
+| Hashing passwords (argon2-cffi) | 25.1.0 — MIT licence, what Django itself asks for Argon2id |
 | pytest · Ruff · mypy · Bandit · pip-audit | 9.2.0 · 0.17.8 · 2.5.0 · 1.9.4 · 2.10.1 |
 | Node.js · pnpm · Turborepo | 26 (long support) · 12.29.0 · 2.11.17 |
 | TypeScript · Next.js · React · Tailwind CSS | 7.1.2 · 16.5.3 · 19.3.1 · 4.3.5 |
@@ -49,7 +50,6 @@ The lockfiles are the truth; this table is a photograph. One exception: `typescr
 
 | For | Likely | Milestone |
 |---|---|---|
-| Password hashing | `argon2-cffi` | M1 |
 | Phone numbers | `phonenumbers` | M1 |
 | Pictures: check and clean | `pillow` | M2 |
 | PDFs | `reportlab` | M4 |
