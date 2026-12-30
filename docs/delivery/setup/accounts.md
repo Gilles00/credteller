@@ -2,16 +2,16 @@
 
 **Gordon does steps 1 and 2.** They accept terms or make keys, and that is enough to start building. **The coding agent does the rest** with
 those keys, when it comes to M0.1 and M0.10, and asks Gordon for what has no command. Write no password or key in this repository or in a
-chat. Everything here is free.
+chat. Everything here is free, except Vercel.
 
 | | Plan now | Pay before |
 |---|---|---|
 | GitHub | Free, with a public repository | The code becomes private (step 6) |
-| Vercel | Hobby. Its [terms](https://vercel.com/legal/terms) allow only personal or non-commercial use, and Vercel may remove a project without notice. So nobody may depend on it | The first real lender, or the first payment |
+| Vercel | Pro, since 30 December 2026: the free plan stopped after 100 deployments a day | Paid |
 | Supabase | Free, for staging only | The first real person's data. A free database has no daily copies |
 | Email | The free plan of an email company, from M1 | Launch |
 
-Until the paid plans are on, **every person and every loan in CredTeller is made up.**
+Until all the paid plans are on, **every person and every loan in CredTeller is made up.**
 
 ## 1. GitHub: one public and one private repository
 
@@ -128,7 +128,7 @@ dashboard wakes it, with everything still in it.
 
 ## 4. Vercel, for staging (M0.10)
 
-On your free Hobby account make **four projects**, with these names and root directories. Connect web, lender and console to the GitHub repository
+On your Vercel account make **four projects**, with these names and root directories. Connect web, lender and console to the GitHub repository
 (**Settings → Git**), for previews ([ci-cd.md](../ci-cd.md) › Environments), with Vercel's comments off and **Git Fork Protection** on. The API stays unconnected: it has no
 previews. Only branches called `preview/…` get one (`git.deploymentEnabled` in `apps/*/vercel.json`), and `develop` and `main` are deployed by the pipeline.
 
@@ -221,7 +221,7 @@ Not now. When the first real lender is near:
 
 0. **Take back the agents' keys** of step 2, and make new ones that reach staging only. From here on no agent and no computer has a key to
    production, and `main` is merged by Gordon.
-1. **Pay first:** [Supabase Pro](https://supabase.com/pricing), and [Vercel Pro](https://vercel.com/pricing) for a team.
+1. **Pay first:** [Supabase Pro](https://supabase.com/pricing). Vercel is on Pro already.
 2. Do steps 3 to 5 again with `production` in place of `staging`: a Supabase project `credteller-production` in an organisation of its own,
    four Vercel projects, and the environment `production` in GitHub. Its own passwords, and nothing copied from staging.
 3. The domain is `credteller.com`, at Cloudflare since 30 December 2026: that name for the website, `app.` for lenders, `console.` for staff, `api.`. Email from that domain.
