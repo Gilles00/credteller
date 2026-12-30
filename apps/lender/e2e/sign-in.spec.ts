@@ -9,7 +9,6 @@ import {
   axe,
   button,
   changeEmail,
-  forgotten,
   code,
   isPhone,
   next,
@@ -130,10 +129,12 @@ test('the password is kept in this page only, and no longer than another email c
   await code(page).fill('482193');
   await button(page, 'Sign in').click();
   await expect(title(page, 'Choose a business')).toBeVisible();
-  const forgot = await answers(page, 'sign-in/forget', forgotten);
   await changeEmail(page).click();
   await expect(password).toHaveValue('');
-  expect(forgot).toHaveLength(1);
+  // That code is used, so "too soon" for another one can't open its page again.
+  await answers(page, 'sign-in', problem(429, 'TOO_MANY_REQUESTS', 30), next('code'));
+  await button(page, 'Continue').click();
+  await expect(page.getByText(/Try again in 0:(30|2\d)/)).toBeVisible();
 
   await toTheCode(page, 'horse battery 9');
   await page.clock.runFor(14 * 60_000);

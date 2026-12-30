@@ -14,8 +14,9 @@ export const title = (page: Page, name: string) => page.getByRole('heading', { l
 export const code = (page: Page) => page.getByLabel('The 6-digit code from the email');
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+export const TICKET = 'a'.repeat(64);
 export const next = (step: NextStep['next'], businesses: NextStep['businesses'] = []) => ({
-  json: { next: step, businesses } satisfies NextStep,
+  json: { next: step, businesses, ...(step === 'new_password' ? { ticket: TICKET } : {}) } satisfies NextStep,
 });
 export const problem = (status: number, name: ErrorCode, wait?: number) => ({
   status,
@@ -23,9 +24,6 @@ export const problem = (status: number, name: ErrorCode, wait?: number) => ({
   headers: wait === undefined ? {} : { 'Retry-After': String(wait) },
   body: JSON.stringify({ title: 'x', status, code: name }),
 });
-
-/** The browser forgets a code that was right. */
-export const forgotten = { status: 204 };
 
 type Reply = Parameters<Route['fulfill']>[0];
 

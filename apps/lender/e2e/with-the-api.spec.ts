@@ -62,20 +62,11 @@ test('someone at two businesses gets in with a code only, and opens the one they
     await typeTheCode(page, 'joan@example.com', last);
     await expect(page.getByRole('heading', { level: 1, name: 'Choose a business' })).toBeVisible();
   };
-  const waiting = async (): Promise<boolean> =>
-    (await page.context().cookies()).some(({ name }) => name === '__Host-ct-in');
   await page.goto('/sign-in');
   await toTheChoice();
-  // Who goes back leaves nothing in this browser, and starts from the beginning.
-  expect(await waiting()).toBe(true);
+  // Who goes back starts from the beginning.
   await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
   await expect(page.getByLabel('Your email')).toBeVisible();
-  expect(await waiting()).toBe(false);
-  // And neither does who opens another page instead.
-  await toTheChoice();
-  expect(await waiting()).toBe(true);
-  await page.goto('/sign-in');
-  await expect.poll(waiting).toBe(false);
   await toTheChoice();
   await page.getByRole('radio', { name: 'Ntinda Small Loans' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -139,6 +130,13 @@ test('a new password, by the code or by the link, signs its owner out everywhere
     expect(await me(there)).toMatchObject({ name: 'Ritah Nankya', business: 'Ntinda Small Loans' });
   };
   await typeTheCode(page, 'ritah@example.com', await forgot(page), 'Continue');
+  await expect(page.getByRole('heading', { level: 1, name: 'Set a new password' })).toBeVisible();
+  // Whoever uses this browser next has its cookies, and not what the page knows.
+  const next = await page.request.post('/api/v1/new-password', {
+    headers: { 'Sec-Fetch-Site': 'same-origin' },
+    data: { password: crypto.randomUUID() },
+  });
+  expect([next.status(), await next.json()]).toMatchObject([410, { code: 'CODE_ENDED' }]);
   await save(page);
 
   const other = await browser.newContext();
