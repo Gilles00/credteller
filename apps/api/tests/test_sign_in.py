@@ -106,6 +106,11 @@ def later(admin_db: Admin, seconds: int) -> None:
         )
 
 
+def protection(cookie: Any) -> tuple[object, ...]:
+    """Without the first two and the path a browser takes no cookie of this name, and with a domain neither."""
+    return tuple(cookie[part] for part in ("secure", "httponly", "samesite", "path", "domain", "max-age"))
+
+
 # Getting in.
 
 
@@ -117,11 +122,7 @@ def test_the_code_from_the_email_lets_someone_in_once(post: Company) -> None:
     before = browser.cookies[BROWSER].value
     answer = browser.ask("sign-in/code", code=code)
     assert (answer.status_code, answer.json()) == (200, {"next": "signed_in", "businesses": []})
-    cookie = answer.cookies[COOKIE]
-    assert (cookie["secure"], cookie["httponly"], cookie["samesite"], cookie["path"], cookie["domain"]) == (
-        *(True, True, "Lax", "/"),
-        "",
-    )
+    assert protection(answer.cookies[COOKIE]) == (True, True, "Lax", "/", "", 30 * 24 * 3600)
     assert answer.cookies[BROWSER].value == ""
     assert answer.headers["Cache-Control"] == "no-store"
     assert browser.get("/v1/me").json()["name"] == "Patience Atuhaire"
@@ -146,7 +147,9 @@ def test_an_owner_needs_the_password_and_the_code(post: Company, with_password: 
     browser = Browser()
     assert browser.next("sign-in", email="brian@example.com", password=PASSWORD + "x") == (422, "WRONG_PASSWORD")
     assert BROWSER not in browser.cookies
-    assert browser.next("sign-in", email="brian@example.com", password=PASSWORD) == "code"
+    asked = browser.ask("sign-in", email="brian@example.com", password=PASSWORD)
+    assert asked.json()["next"] == "code"
+    assert protection(asked.cookies[BROWSER]) == (True, True, "Lax", "/", "", 1800)
     code, _ = emailed(post)
     assert browser.get("/v1/me").status_code == 401
     assert browser.next("sign-in/code", code=other(code)) == (422, "WRONG_CODE")
@@ -298,6 +301,27 @@ def test_one_address_can_be_asked_for_ten_times_an_hour_from_wherever(
     for path in ("sign-in", "forgot-password", "staff/sign-in"):
         assert Browser().next(path, email="PATIENCE@example.com") == (429, "TOO_MANY_REQUESTS")
     assert admin_db.execute("select count(*) from private.message").fetchone() == (10,)
+
+
+@pytest.mark.parametrize(
+    ("path", "most", "body"),
+    [
+        ("sign-in", 30, {"email": "nobody"}),
+        ("forgot-password", 30, {"email": "nobody"}),
+        ("sign-in/code", 60, {"code": "123456"}),
+        ("sign-in/link", 60, {"proof": "x"}),
+        ("sign-in/business", 60, {"id": "x"}),
+        ("new-password", 20, {"password": "x"}),
+    ],
+)
+@pytest.mark.parametrize("prefix", ["", "staff/"])
+def test_one_internet_address_has_a_limit_a_minute(prefix: str, path: str, most: int, body: dict[str, object]) -> None:
+    if prefix and path == "sign-in/business":
+        return
+    browser = Browser()
+    answers = Counter(browser.next(prefix + path, **body) for _ in range(most + 1))
+    assert answers[(429, "TOO_MANY_REQUESTS")] == 1
+    assert Browser().next(prefix + path, **body) != (429, "TOO_MANY_REQUESTS")
 
 
 # Nobody hears who has an account.

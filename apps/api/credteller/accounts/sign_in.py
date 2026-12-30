@@ -174,7 +174,7 @@ class SignInView(ApiView):
     limit = START
     most_bytes = 2048
     own_transactions = SEPARATE
-    safe_twice = "the second within 45 seconds is refused, and after that the older code stops"
+    safe_twice = "it sends another code, 45 seconds after the last, and lets nobody in"
 
     @extend_schema(operation_id="signIn", request=SignInSerializer, responses=STARTS, auth=[])
     def post(self, request: Request) -> Response:
@@ -227,7 +227,7 @@ class ForgotPasswordView(ApiView):
     limit = START
     most_bytes = 2048
     own_transactions = SEPARATE
-    safe_twice = "the second within 45 seconds is refused, and after that the older code stops"
+    safe_twice = "it sends another code, 45 seconds after the last, and lets nobody in"
 
     @extend_schema(operation_id="forgotPassword", request=ForgotPasswordSerializer, responses=STARTS, auth=[])
     def post(self, request: Request) -> Response:
