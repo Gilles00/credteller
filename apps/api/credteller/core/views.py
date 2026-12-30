@@ -25,7 +25,7 @@ from credteller.core.idempotency import once
 from credteller.core.limits import Limit, count_person, count_visitor
 from credteller.core.origin import comes_from
 from credteller.core.permissions import DenyAll
-from credteller.core.sessions import who_is_it
+from credteller.core.sessions import hold_session, who_is_it
 from credteller.core.visitor import visitor_address
 
 CHANGES = frozenset({"post", "put", "patch", "delete"})
@@ -66,6 +66,9 @@ class ApiView(APIView):
     safe_twice: ClassVar[str | None] = None
     # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
     from_anywhere: ClassVar[str | None] = None
+
+    # Only for signing out: it takes away the session that every other request holds on to.
+    ends_session: ClassVar[bool] = False
 
     person: Person  # Who is signed in. Not there for a visitor.
 
@@ -138,6 +141,9 @@ class ApiView(APIView):
         if self.access is not Access.PUBLIC:
             self._check_role(method)
         with request_transaction(caller):
+            # Again, and now for as long as the work takes: they can be signed out since `caller` looked.
+            if self.access is not Access.PUBLIC and not self.ends_session and not hold_session():
+                raise ApiError("NOT_SIGNED_IN")
             if method in CHANGES and not self.safe_twice:
                 return once(request._request, lambda: handler(request, *self.args, **self.kwargs))
             return handler(request, *self.args, **self.kwargs)

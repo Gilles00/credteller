@@ -132,7 +132,7 @@ _PEOPLE = """
         ('Finance officer', 'Peace Akello', 'peace@example.com'), ('Sales rep', 'Esther Nakimuli', 'esther@example.com')
       ) p (role, name, email) join app.staff_role r on r.name = p.role;
 """
-_SIGNED_IN = """
+SIGNED_IN = """
     insert into private.session (token_hash, user_id, staff_user_id)
     select %s, (select id from app.user where name = %s), (select id from app.staff_user where name = %s)
 """
@@ -155,6 +155,6 @@ def people(database: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> 
                 admin_db.execute(statement, {"kato": KATO, "ntinda": NTINDA})
         names = admin_db.execute("select name from app.user union all select name from app.staff_user").fetchall()
         for (name,) in names:
-            admin_db.execute(_SIGNED_IN, (token_hash(token_of(str(name))), name, name))
+            admin_db.execute(SIGNED_IN, (token_hash(token_of(str(name))), name, name))
     yield
     admin_db.execute(_NOBODY)

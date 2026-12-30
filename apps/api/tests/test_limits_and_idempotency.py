@@ -62,7 +62,10 @@ class PayView(ApiView):
 
 
 @pytest.fixture
-def _probe(admin_db: Admin) -> Iterator[None]:
+def _probe(admin_db: Admin, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(
+        views, "hold_session", lambda: True
+    )  # These people have no session. tests/test_sessions.py has.
     admin_db.execute(
         """
         create table app.probe (id serial primary key, company_id uuid not null, amount bigint not null);

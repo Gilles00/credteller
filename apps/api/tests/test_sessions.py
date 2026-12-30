@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import psycopg
 import pytest
 from django.conf import settings
+from django.db import connection
 from django.http.response import HttpResponseBase
 from django.test import Client, RequestFactory
 from rest_framework.response import Response
 
+from credteller.core import views
 from credteller.core.access import Feature, Need, Only, Right, StaffFeature, by_method, change, see
 from credteller.core.limits import Limit
-from credteller.core.sessions import COOKIE
+from credteller.core.sessions import COOKIE, token_hash
 from credteller.core.views import Access, ApiView
-from tests.conftest import token_of
+from tests.conftest import ADMIN_URL, SIGNED_IN, token_of
 from tests.test_static_rules import endpoints, get_resolver
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people")]
@@ -47,9 +51,8 @@ def opens(name: str | None, need: Need, access: Access = Access.LENDER, method: 
         "get": lambda *_: Response({}),
         "post": lambda *_: Response({}),
     }
-    request = RequestFactory().generic(method, "/x", headers=OWN)
-    if name is not None:
-        request.COOKIES[COOKIE] = token_of(name)
+    signed_in = {} if name is None else {"Cookie": f"{COOKIE}={token_of(name)}"}
+    request = RequestFactory().generic(method, "/x", headers=OWN | signed_in)
     return type("Opened", (ApiView,), parts).as_view()(request).status_code
 
 
@@ -143,9 +146,30 @@ def test_something_that_is_no_token_asks_the_database_nothing(token: str, monkey
     from credteller.core import sessions
 
     monkeypatch.setattr(sessions, "execute", None)
-    request = RequestFactory().get("/v1/me")
-    request.COOKIES[COOKIE] = token
+    request = RequestFactory().get("/v1/me", headers={"Cookie": f"{COOKIE}={token}"})
     assert sessions.who_is_it(request, sessions.Role.LENDER) is None
+
+
+ODD = ["\u2000", "\u00a0", "\u0085", "\u3000", "\x1f", "\x0b", "x", "__host-ct=x; X"]
+
+
+@pytest.mark.parametrize("odd", ODD)
+@pytest.mark.parametrize("as_the_server_reads_it", [True, False])
+def test_a_cookie_that_only_looks_like_ours_is_not_ours(odd: str, as_the_server_reads_it: bool) -> None:
+    """A browser lets another site of our domain set one with such a name: to its eyes it has no `__Host-`."""
+    if as_the_server_reads_it:
+        odd = odd.encode().decode("latin-1")
+    ours, theirs = f"{COOKIE}={token_of('Brian Kato')}", f"{odd}{COOKIE}={token_of('Ritah Nankya')}"
+    for cookies in (f"{ours}; {theirs}", f"{theirs}; {ours}", f"{ours};{theirs}", f"a=b; {ours}; {theirs}; c"):
+        answer = Client().get("/v1/me", headers={"Cookie": cookies})
+        assert (answer.status_code, answer.json().get("name")) == (200, "Brian Kato"), cookies
+    assert Client().get("/v1/me", headers={"Cookie": theirs}).status_code == 401
+
+
+def test_two_cookies_of_our_name_are_nobodys() -> None:
+    brian, ritah = (f"{COOKIE}={token_of(name)}" for name in ("Brian Kato", "Ritah Nankya"))
+    for cookies in (f"{brian}; {ritah}", f"{brian}; {COOKIE}=x", f"{COOKIE}; {brian}", f"{brian}; {brian}"):
+        assert Client().get("/v1/me", headers={"Cookie": cookies}).status_code == 401, cookies
 
 
 def test_a_lenders_token_opens_nothing_of_staff_nor_the_other_way_round() -> None:
@@ -326,6 +350,121 @@ def test_signing_out_ends_this_session_and_no_other(name: str, path: str, admin_
     # With the same token as before, as someone who had copied it.
     assert sign_out(name, path).status_code == 401
     assert admin_db.execute("select count(*) from private.session").fetchall() == [(5,)]
+
+
+def test_signing_out_six_times_at_the_same_moment() -> None:
+    def send(_: int) -> int:
+        try:
+            status: int = sign_out("Brian Kato").status_code
+            return status
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(6) as pool:
+        answers = list(pool.map(send, range(6)))
+    assert 204 in answers
+    assert set(answers) <= {204, 401}
+
+
+# At the same moment.
+
+TURN = "update app.user set status = %s where name = 'Patience Atuhaire'"
+SIGN_OUT = "delete from private.session where user_id = (select id from app.user where name = 'Patience Atuhaire')"
+
+
+def working(work: Callable[[], None]) -> type[ApiView]:
+    """An endpoint of which the work takes long enough for something else to happen."""
+
+    def post(*_: object) -> Response:
+        work()
+        return Response({})
+
+    parts = {
+        "access": Access.LENDER,
+        "limit": Limit("test-working", per_address=1000, per_user=1000, per_lender=1000),
+        "needs": by_method(post=change(Feature.COLLECTIONS)),
+        "safe_twice": "it does nothing",
+        "post": post,
+    }
+    return type("Working", (ApiView,), parts)
+
+
+@pytest.mark.parametrize(("ends", "values"), [(TURN, ("off",)), (TURN, ("paused",)), (SIGN_OUT, ())])
+def test_work_does_not_start_for_someone_who_just_went_out(
+    ends: str, values: tuple[str, ...], admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After the server saw who it is, and before the work."""
+    count = views.count_person
+
+    def and_then_they_go_out(*args: Any) -> None:
+        count(*args)
+        admin_db.execute(ends, values)
+
+    monkeypatch.setattr(views, "count_person", and_then_they_go_out)
+    done: list[str] = []
+    headers = OWN | {"Cookie": f"{COOKIE}={token_of('Patience Atuhaire')}"}
+    answer = working(lambda: done.append("work")).as_view()(RequestFactory().generic("POST", "/x", headers=headers))
+    assert (answer.status_code, done) == (401, [])
+
+
+def test_an_app_that_asks_who_it_is_at_that_moment_hears_nobody(
+    admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(views, "count_person", lambda *_: admin_db.execute(TURN, ("off",)))
+    assert as_("Patience Atuhaire").get("/v1/me").status_code == 401
+
+
+def test_turning_off_waits_for_work_that_started(admin_db: Admin) -> None:
+    waited: list[str] = []
+
+    def at_once(statement: str, values: tuple[str, ...] = ()) -> None:
+        with admin_db.transaction():
+            admin_db.execute("set local lock_timeout = '100ms'")
+            admin_db.execute(statement, values)
+
+    def work() -> None:
+        for ends, values in ((TURN, ("off",)), (SIGN_OUT, ())):
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                at_once(ends, values)
+            waited.append(ends)
+        # Another request of the same person doesn't wait: also not to write down that the session was used.
+        at_once("update private.session set last_used_at = now()")
+
+    headers = OWN | {"Cookie": f"{COOKIE}={token_of('Patience Atuhaire')}"}
+    answer = working(work).as_view()(RequestFactory().generic("POST", "/x", headers=headers))
+    assert (answer.status_code, len(waited)) == (200, 2)
+    admin_db.execute(TURN, ("off",))
+    assert as_("Patience Atuhaire").get("/v1/me").status_code == 401
+
+
+def test_who_is_turned_off_while_the_server_looks_is_nobody(admin_db: Admin) -> None:
+    admin_db.execute("update private.session set last_used_at = now() - interval '5 minutes'")
+
+    def ask() -> int:
+        try:
+            status: int = as_("Patience Atuhaire").get("/v1/me").status_code
+            return status
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(1) as pool:
+        with admin_db.transaction():
+            admin_db.execute(TURN, ("off",))
+            answer = pool.submit(ask)
+            until = time.monotonic() + 4
+            while admin_db.execute("select count(*) from pg_locks where not granted").fetchall() == [(0,)]:
+                assert time.monotonic() < until, "the request didn't wait"
+                time.sleep(0.01)
+        assert answer.result() == 401
+
+
+def test_a_session_that_was_being_made_does_not_come_back(admin_db: Admin) -> None:
+    with psycopg.connect(ADMIN_URL) as late:
+        late.execute(SIGNED_IN, (token_hash(token_of("late")), "Patience Atuhaire", ""))
+        admin_db.execute(TURN, ("off",))  # It can't see the one that isn't there yet.
+    assert as_("late").get("/v1/me").status_code == 401
+    admin_db.execute(TURN, ("active",))
+    assert as_("late").get("/v1/me").status_code == 401
 
 
 def test_no_answer_and_no_line_in_the_log_has_the_token(capfd: pytest.CaptureFixture[str]) -> None:

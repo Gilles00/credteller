@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 
 from credteller.core.limits import HEALTH, Limit
-from credteller.core.views import Access, ApiView
+from credteller.core.views import CHANGES, Access, ApiView
 
 PACKAGE = Path(__file__).resolve().parents[1] / "credteller"
 DB_MODULE = PACKAGE / "core" / "db.py"
@@ -109,6 +110,30 @@ def test_every_endpoint_says_who_may_open_it() -> None:
     assert {route for route, view in views if view.access is Access.PUBLIC} == public
     # Nothing under v1, because the apps pass that on.
     assert {route for route, view in views if view.access is Access.CLOCK} == {"internal/jobs/<slug:queue>"}
+
+
+def test_every_change_is_refused_from_another_site() -> None:
+    # The full list of what takes a change from anywhere. A new one is added here on purpose, in review.
+    anywhere = {"v1/problems"}
+    views = endpoints(get_resolver())
+    assert {route for route, view in views if view.from_anywhere} == anywhere
+    tried = set()
+    for route, view in views:
+        if route in anywhere or view.access is Access.CLOCK:  # The clock's calls are signed.
+            continue
+        for method in CHANGES:
+            if hasattr(view, method):
+                # Without a database: this comes before the first query.
+                request = RequestFactory().generic(method.upper(), "/", headers={"Sec-Fetch-Site": "cross-site"})
+                answer = view.as_view()(request).render()
+                assert (answer.status_code, json.loads(answer.content)["code"]) == (403, "NOT_ALLOWED"), route
+                tried.add(route)
+    assert tried >= {"v1/sign-out", "v1/staff/sign-out"}
+
+
+def test_only_signing_out_lets_go_of_the_session() -> None:
+    views = endpoints(get_resolver())
+    assert {route for route, view in views if view.ends_session} == {"v1/sign-out", "v1/staff/sign-out"}
 
 
 def test_an_endpoint_for_the_clock_stays_closed_until_it_checks_the_signature() -> None:

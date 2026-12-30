@@ -103,6 +103,7 @@ class SignOutView(ApiView):
     limit = SIGN_OUT
     needs = by_method(post=Only.SIGNED_IN)
     safe_twice = GONE
+    ends_session = True
 
     @extend_schema(operation_id="signOut", request=None, responses=SIGNED_OUT)
     def post(self, _request: Request) -> Response:
@@ -114,6 +115,7 @@ class StaffSignOutView(ApiView):
     limit = SIGN_OUT
     needs = by_method(post=Only.SIGNED_IN)
     safe_twice = GONE
+    ends_session = True
 
     @extend_schema(operation_id="staffSignOut", request=None, responses=SIGNED_OUT)
     def post(self, _request: Request) -> Response:
