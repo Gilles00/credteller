@@ -164,7 +164,8 @@ end;
 $$;
 grant execute on function private.my_roles(), private.save_role(uuid, text, jsonb), private.take_role_away(uuid) to ct_lender;
 
--- As before (M1.5b), but it holds the row of the lender first.
+-- As before (M1.5b), but it holds the row of the lender first, and who is off can be changed too: otherwise they would have to
+-- get in again before their role can be taken away. They stay off. `not_there` is for who is invited, the owner, and nobody.
 create or replace function private.change_user(p_user uuid, p_role uuid, p_branches uuid[]) returns text
 language plpgsql security definer set search_path = ''
 as $$
@@ -182,7 +183,7 @@ begin
   perform from app.company c where c.id = v_company for no key update;
   -- Held, so that of two changes at the same moment each has the right old value in its line.
   perform from app.user u where u.id = p_user and u.company_id = v_company for no key update;
-  select m.* into v_before from private.my_user(p_user) m where m.status in ('active', 'paused');
+  select m.* into v_before from private.my_user(p_user) m where m.status in ('active', 'paused', 'off');
   if not found then
     return 'not_there';
   end if;

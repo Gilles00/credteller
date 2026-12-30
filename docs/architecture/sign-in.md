@@ -101,7 +101,7 @@ Lenders' users and staff join by a link in an email (D69). It works once, for 3 
 For the owner only, who is asked again first. Nobody changes the owner's row this way, so nobody changes their own role or turns themselves off.
 
 - `private.change_user` gives another role or other branches. It ends no session: the next request reads both again.
-  Who works at all branches and gets that same list keeps all of them, also one that comes later.
+  Who works at all branches and gets that same list keeps all of them, also one that comes later. Who is off can be changed too, and stays off.
 - `private.turn_off_user` turns access off. It takes `private.sessions_lock` of that person and then their row, and so does `private.set_new_password`. The other way round, the two
   could wait for each other. Who is invited is cancelled instead, and never turned off.
 - `private.turn_on_user` turns it on again, with the role and branches of before. It holds the row of the lender first, as an invitation does, because it takes a place.

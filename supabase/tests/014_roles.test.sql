@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(84);
+select plan(96);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -34,6 +34,7 @@ create function pg_temp.ready(p text) returns uuid language sql as $$ select id 
 create function pg_temp.own(p text, p_company text default '01') returns uuid language sql as $$ select id from app.role where name = p and company_id = pg_temp.id(p_company) $$;
 
 insert into app.company (id, legal_name) values (pg_temp.id('01'), 'Kato Quick Loans'), (pg_temp.id('02'), 'Ntinda Small Loans');
+insert into app.branch (id, company_id, name) values (pg_temp.id('b1'), pg_temp.id('01'), 'Mbarara');
 insert into app.user (id, company_id, is_owner, all_branches, status, name, email) values
   (pg_temp.id('0a'), pg_temp.id('01'), true, true, 'active', 'Brian Kato', 'brian@example.com'),
   (pg_temp.id('0d'), pg_temp.id('02'), true, true, 'active', 'Ritah Nankya', 'ritah@example.com');
@@ -119,6 +120,17 @@ select is(pg_temp.kato(pg_temp.saving(null, 'Cashier', '{}')), 'name_taken', 'th
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Field officer'), 'teller', '{}')), 'name_taken', 'two never have the same');
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Teller'), 'cashier', '{"collections": "change", "borrowers": "change", "loans": "see"}')), 'saved', 'only the copy can have it back');
 
+-- The other kind of plan.
+create or replace function private.plan_of(p_company uuid) returns table (kind text, users_each_branch integer)
+language sql stable set search_path = '' as $$ select 'network_only'::pg_catalog.text, 2 $$;
+select is(pg_temp.ntinda(pg_temp.roles()), 'Records officer 0 0 ready, Checker 0 0 ready', 'Network only has roles of its own');
+select is(pg_temp.ntinda(pg_temp.saving(null, 'Clerk', jsonb_build_object(f, 'no'))), 'not_in_plan', 'without ' || f)
+from unnest(array['collections', 'applications', 'approve', 'loans', 'late_loans', 'reports', 'loan_settings']) f;
+select is(pg_temp.ntinda(pg_temp.saving(pg_temp.ready('Checker'), 'Checker', '{"borrowers": "see", "checks": "change", "network": "see", "billing": "see"}')), 'saved', 'and with the other four');
+select is(pg_temp.ntinda(pg_temp.saving(pg_temp.ready('Loan officer'), 'Loan officer', '{}')), 'not_there', 'a role for loans isn''t there');
+create or replace function private.plan_of(p_company uuid) returns table (kind text, users_each_branch integer)
+language sql stable set search_path = '' as $$ select 'loans_and_network'::pg_catalog.text, 3 $$;
+
 -- What the plan lost.
 create or replace function private.features_of(p_company uuid) returns text[] language sql stable set search_path = '' as $$ select array['collections', 'borrowers'] $$;
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('cashier'), 'cashier', '{"loans": "change"}')), 'not_in_plan', 'a role can''t get what the plan doesn''t have');
@@ -131,7 +143,8 @@ select is(pg_temp.kato(pg_temp.taking(pg_temp.ready('Accountant'))), 'not_there'
 select is(pg_temp.kato(pg_temp.taking(pg_temp.own('cashier'))), 'in_use', 'so does one that someone has');
 update app.user set role_id = pg_temp.ready('Accountant') where id = pg_temp.id('0c');
 select is(pg_temp.kato(pg_temp.taking(pg_temp.own('cashier'))), 'in_use', 'also someone who is off');
-update app.user set role_id = pg_temp.ready('Accountant') where id = pg_temp.id('0e');
+select is(pg_temp.kato(format('select private.change_user(%L, %L, array[%L]::uuid[])', pg_temp.id('0e'), pg_temp.ready('Accountant'), pg_temp.id('b1'))), 'changed', 'who gets another role');
+select is((select status from app.user where id = pg_temp.id('0e')), 'off', 'and stays off');
 select is(pg_temp.kato(pg_temp.taking(pg_temp.own('cashier'))), 'gone', 'then it goes');
 select is(pg_temp.kato(pg_temp.taking(pg_temp.own('Field officer'))), 'gone', 'and so does one of their own');
 select is(pg_temp.kato(pg_temp.roles()), 'Branch manager 1 0 ready, Loan officer 0 0 ready, Cashier 0 0 ready, Accountant 1 1 ready', 'the ready-made one is there again');

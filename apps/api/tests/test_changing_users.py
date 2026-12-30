@@ -144,10 +144,11 @@ def test_of_two_changes_each_line_has_the_value_of_before(admin_db: Connection) 
     assert admin_db.execute(lines).fetchall() == [("Cashier", "Accountant"), ("Accountant", "Loan officer")]
 
 
-def test_who_is_being_turned_off_is_not_changed(admin_db: Connection) -> None:
+def test_who_is_being_turned_off_can_get_another_role_and_stays_off(admin_db: Connection) -> None:
     with meanwhile(admin_db, turn_off) as pool:
         changed = pool.submit(alone, lambda there: by_owner(there, CHANGE, "Accountant"))
-    assert changed.result() == "not_there"
+    assert changed.result() == "changed"
+    assert ask(admin_db, LEFT) == ("off", 0)
 
 
 @pytest.mark.usefixtures("_no_email_left")
