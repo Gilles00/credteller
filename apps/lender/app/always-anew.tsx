@@ -8,11 +8,17 @@ import { useEffect } from 'react';
  */
 export function AlwaysAnew(): null {
   useEffect(() => {
+    // Kept blank, because the browser shows what it kept until the new page is there.
+    const leaves = ({ persisted }: PageTransitionEvent): void => {
+      if (persisted) document.documentElement.hidden = true;
+    };
     const comesBack = ({ persisted }: PageTransitionEvent): void => {
       if (persisted) window.location.reload();
     };
+    window.addEventListener('pagehide', leaves);
     window.addEventListener('pageshow', comesBack);
     return () => {
+      window.removeEventListener('pagehide', leaves);
       window.removeEventListener('pageshow', comesBack);
     };
   }, []);

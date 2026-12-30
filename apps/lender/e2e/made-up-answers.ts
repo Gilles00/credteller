@@ -16,7 +16,11 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 
 export const TICKET = 'a'.repeat(64);
 export const next = (step: NextStep['next'], businesses: NextStep['businesses'] = []) => ({
-  json: { next: step, businesses, ...(step === 'new_password' ? { ticket: TICKET } : {}) } satisfies NextStep,
+  json: {
+    next: step,
+    businesses,
+    ...(step === 'new_password' || step === 'choose' ? { ticket: TICKET } : {}),
+  } satisfies NextStep,
 });
 export const problem = (status: number, name: ErrorCode, wait?: number) => ({
   status,

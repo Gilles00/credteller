@@ -69,16 +69,19 @@ export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProp
     oneAtATime,
   };
   if (step?.next === 'new_password') return <NewPassword ticket={step.ticket} {...same} />;
-  if (step?.next === 'choose') return <ChooseBusiness businesses={step.businesses} {...same} />;
+  if (step?.next === 'choose') return <ChooseBusiness ticket={step.ticket} businesses={step.businesses} {...same} />;
   return children(goOn);
 }
 
 interface ChooseBusinessProps extends StepProps {
+  /** It came with the right code, and the API needs it back. */
+  ticket: string | undefined;
   businesses: NextStep['businesses'];
 }
 
 /** For who works at more than one (Q31). Not drawn in Figma: the option cards of Lender sign-up 7, on this page. */
 function ChooseBusiness({
+  ticket,
   businesses,
   goOn,
   onRestart,
@@ -102,7 +105,7 @@ function ChooseBusiness({
         setMissing(id === '');
         if (id === '') return;
         run(async () => {
-          const answer = await api('signInBusiness', { body: { id } });
+          const answer = await api('signInBusiness', { body: { id, ...(ticket ? { ticket } : {}) } });
           if (answer.ok) return goOn(answer.data);
           if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));
           else setTrouble(troubleOf(answer));
