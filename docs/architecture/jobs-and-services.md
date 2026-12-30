@@ -83,6 +83,11 @@ File names are random. No bucket is public.
   queue holds only its number. The table says what became of it: sent, arrived, didn't arrive, or not sent, and why. After 30 days it goes.
 - **A code or a link is never in the table,** the queue or a log. The API works both out from `secret_id` and the kind of message, with a key that the database doesn't have. So an
   invitation's code is no good for signing in.
+- **What became of it:** the clock has the companies asked, every minute about the last 15 minutes and every 15 minutes about the last day (`ask_news`). They never call us, because
+  a public address for that would be one more door. "Didn't arrive" is only what a company says itself.
+- **The other company comes first** for 5 minutes when one doesn't take a message, and for an hour when 3 people got nothing from it in the last 10 minutes. Only people who got an
+  email from us in the last 30 days count, because anyone can type an address that doesn't work. A company comes last only when another one can take over. We are told at most once an
+  hour. Three is right for the 180 emails a day of now: look at it again when that number grows.
 - **Limits** count when a worker gets a message to send: 10 an hour for one address, and for all together what the free plan takes in a day, of which notices get half. No more
   than 500 codes wait at one time.
 - **SMS is only for borrowers,** and the lender pays for it. It isn't needed before M7.

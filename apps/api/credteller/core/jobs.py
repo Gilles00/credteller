@@ -28,7 +28,7 @@ from credteller.core.limits import Limit
 from credteller.core.problems import tell
 from credteller.core.signing import is_fresh, is_signed
 from credteller.core.views import Access, ApiView
-from credteller.messages.send import send
+from credteller.messages.send import ask_news, send
 
 log = structlog.get_logger("credteller.jobs")
 
@@ -65,7 +65,11 @@ HANDLERS: dict[str, Callable[[Piece], None]] = {"clean_up": clean_up}
 # Work that asks another company something, which can take seconds. It runs outside any transaction, so that it keeps no
 # connection from others meanwhile, and gives back what then writes the outcome down, inside the transaction of its
 # piece. When that breaks off, the company is asked again: only for work where twice is better than never.
-ASKS: dict[str, Callable[[Piece], Callable[[], object]]] = {"send_code": send, "send_notice": send}
+ASKS: dict[str, Callable[[Piece], Callable[[], object]]] = {
+    "send_code": send,
+    "send_notice": send,
+    "ask_news": ask_news,
+}
 QUEUES = frozenset({"nightly", "codes", "notices"})
 
 

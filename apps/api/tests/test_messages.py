@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterator
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -30,7 +31,9 @@ Admin = psycopg.Connection[tuple[object, ...]]
 @pytest.fixture
 def _empty(admin_db: Admin) -> Iterator[None]:
     def empty() -> None:
-        admin_db.execute("truncate private.message, private.job_run, private.job_call, private.failed_work")
+        admin_db.execute(
+            "truncate private.carrier, private.message, private.job_run, private.job_call, private.failed_work"
+        )
         admin_db.execute("truncate private.rate_limit, pgmq.q_codes, pgmq.q_notices, net.http_request_queue")
         admin_db.execute("delete from vault.secrets")
         admin_db.execute("drop function if exists private.ask_for_test()")
@@ -122,9 +125,15 @@ def test_a_company_that_does_not_answer_is_asked_again(admin_db: Admin, monkeypa
 class Company:
     """Stands in for an email company: keeps what it gets, or fails as it is told."""
 
-    def __init__(self, name: str, problem: Exception | None = None) -> None:
-        self.name, self.problem = name, problem
+    def __init__(self, name: str, problem: Exception | None = None, news: dict[str, str] | None = None) -> None:
+        self.name, self.problem, self.says = name, problem, news or {}
         self.got: list[tuple[str, Email]] = []
+
+    def news(self, _since: datetime) -> dict[str, str]:
+        assert not connection.in_atomic_block
+        if self.problem:
+            raise self.problem
+        return self.says
 
     def send(self, to: str, email: Email) -> str | None:
         assert not connection.in_atomic_block
@@ -253,3 +262,96 @@ def test_in_development_a_page_does_the_work_and_shows_the_email(admin_db: Admin
     assert client.get("/dev/email/999").status_code == 404
     assert client.get("/dev/email", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert "unsafe" not in client.get("/v1/health").headers["Content-Security-Policy"]
+
+
+def test_a_company_that_failed_comes_last_for_a_while(admin_db: Admin, settings: Any) -> None:
+    first, second = Company("brevo", TimeoutError()), Company("mailjet")
+    settings.EMAIL_CARRIERS = [first, second]
+    put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 1, "failed": 0})
+    first.problem = None
+    put(admin_db, kind="sign_in_code", to="grace@example.com")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert (len(first.got), len(second.got)) == (0, 2), "nobody else waits for the one that is away"
+    admin_db.execute("update private.carrier set last_until = now()")
+    put(admin_db, kind="sign_in_code", to="brian@example.com")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert (len(first.got), len(second.got)) == (1, 2)
+
+
+def test_when_both_come_last_the_one_that_only_failed_for_a_moment_is_first(admin_db: Admin, settings: Any) -> None:
+    first, second = Company("mailjet"), Company("brevo")
+    settings.EMAIL_CARRIERS = [first, second]
+    admin_db.execute("select private.carrier_last('mailjet', '1 hour'), private.carrier_last('brevo', '5 minutes')")
+    put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert (len(first.got), len(second.got)) == (0, 1)
+
+
+def test_a_company_that_refuses_one_message_keeps_its_place(admin_db: Admin, settings: Any) -> None:
+    settings.EMAIL_CARRIERS = [Company("brevo", refused("brevo")), Company("mailjet")]
+    put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert admin_db.execute("select count(*) from private.carrier").fetchone() == (0,)
+
+
+def sent(admin_db: Admin, *numbers: str, carrier: str = "brevo") -> None:
+    for number in numbers:
+        admin_db.execute(
+            "insert into private.message (kind, sent_to, good_until, state, carrier, carrier_ref, sent_at, tried_at)"
+            " values ('test', %s, now(), 'sent', %s, %s, now(), now())",
+            (f"{number}@example.com", carrier, number),
+        )
+
+
+def states(admin_db: Admin) -> dict[object, object]:
+    return dict(admin_db.execute("select carrier_ref, concat_ws(' ', state, reason) from private.message").fetchall())
+
+
+def test_the_companies_say_what_became_of_an_email(admin_db: Admin, settings: Any) -> None:
+    sent(admin_db, "1", "2", "3")
+    settings.EMAIL_CARRIERS = [Company("brevo", news={"1": "arrived", "2": "no_such_address", "x": "bounced"})]
+    admin_db.execute("select private.put_ask_news()")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert states(admin_db) == {"1": "arrived", "2": "did_not_arrive no_such_address", "3": "sent"}
+
+
+def test_a_company_that_gives_no_news_does_not_stop_the_other(
+    admin_db: Admin, settings: Any, told: list[dict[str, Any]]
+) -> None:
+    sent(admin_db, "1")
+    sent(admin_db, "2", carrier="mailjet")
+    settings.EMAIL_CARRIERS = [Company("brevo", TimeoutError()), Company("mailjet", news={"2": "arrived"})]
+    admin_db.execute("select private.put_ask_news()")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert states(admin_db) == {"1": "sent", "2": "arrived"}
+    assert [each["tags"]["event"] for each in told] == ["no_news_from_brevo"]
+
+
+def test_when_emails_stop_arriving_the_other_company_comes_first_and_we_are_told(
+    admin_db: Admin, settings: Any, told: list[dict[str, Any]]
+) -> None:
+    """R28."""
+    sent(admin_db, "1", "2", "3", "4")
+    admin_db.execute(
+        "insert into private.message (kind, sent_to, good_until, state, carrier, sent_at)"
+        " select kind, sent_to, good_until, 'arrived', 'brevo', now() - interval '1 day' from private.message"
+    )
+    first, second = Company("brevo", news=dict.fromkeys("123", "bounced")), Company("mailjet")
+    settings.EMAIL_CARRIERS = [first, second]
+    for _ in range(2):
+        admin_db.execute("select private.put_ask_news()")
+        assert work() == (200, {"done": 1, "failed": 0})
+    assert [each["tags"]["event"] for each in told] == ["emails_do_not_arrive_with_brevo"], "once"
+    put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert (len(first.got), len(second.got)) == (0, 1)
+
+
+def test_strange_news_of_one_company_does_not_stop_the_other(admin_db: Admin, settings: Any) -> None:
+    sent(admin_db, "1")
+    sent(admin_db, "2", carrier="mailjet")
+    settings.EMAIL_CARRIERS = [Company("brevo", ValueError()), Company("mailjet", news={"2": "arrived"})]
+    admin_db.execute("select private.put_ask_news()")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert states(admin_db) == {"1": "sent", "2": "arrived"}

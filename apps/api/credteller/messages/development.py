@@ -37,6 +37,9 @@ class Page:
         SHOWN.appendleft((number, timezone.now(), to, email))
         return str(number)
 
+    def news(self, since: datetime) -> dict[str, str]:
+        return {}
+
 
 class ShowStyles:
     """The API's answers may not style anything. An email on this page has to."""
