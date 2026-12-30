@@ -174,6 +174,21 @@ test('the link in the email signs in after a tap, and never by itself', async ({
   expect(opened).toEqual([{ proof: 'made-up_proof' }]);
 });
 
+test('a main admin who opens a link, or asks for another email, still comes to the app', async ({ page }) => {
+  await page.clock.install();
+  await answers(page, 'sign-in/link', next('app'));
+  await page.goto('/sign-in/link#made-up_proof');
+  await button(page, 'Continue').click();
+  await expect(appCode(page)).toBeVisible();
+  await answers(page, 'sign-in', next('code'), next('app'));
+  await signIn(page);
+  await expect(code(page)).toBeVisible();
+  await page.clock.runFor(46_000);
+  await button(page, 'Resend email').click();
+  await expect(appCode(page)).toBeVisible();
+  await expect(page.getByText('We sent')).toHaveCount(0);
+});
+
 test('the address never leads to another site', async ({ page }) => {
   await answers(page, 'sign-in', next('app'));
   await answers(page, 'sign-in/app', { json: { next: 'signed_in', write_down: [] } });

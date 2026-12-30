@@ -11,13 +11,16 @@ import { CodePage } from './code-page.tsx';
 import { TroubleBanner, type Trouble } from './trouble.tsx';
 import { useWhenOver } from './waiting.ts';
 
+const PASSWORD_STAYS = 15 * 60 * 1000;
+
 /**
  * Figma, Lender sign-up 15 and 16, Admin 60a and 60b, Sales rep 13a and 13b. Another email needs the password again, so it stays in the memory of this page, and nowhere
- * else, until the code was right, another email is wanted, or the code has ended.
+ * else, until the code was right here, another email address is wanted, or 15 minutes after it was typed.
  */
 export function SignIn({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind' | 'to' | 'ownStep'>): ReactNode {
   const { title, text, needsPassword, note } = kind.signIn;
   const [password, setPassword] = useState('');
+  const [forgetAt, setForgetAt] = useState(0);
   const [noPassword, setNoPassword] = useState(false);
   const { emailField, trouble, submit, asked, instead, sent, resend, restart, restartWithoutCode, oneAtATime } =
     useCodeByEmail(
@@ -35,8 +38,10 @@ export function SignIn({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind' | 'to'
     restart(problem);
   };
 
-  useWhenOver(asked && password !== '' && !busy ? sent.until : undefined, () => {
-    startAgain({ code: 'CODE_ENDED', until: undefined });
+  // Counted from the typing, so that asking for another email doesn't make it longer.
+  useWhenOver(password !== '' && !busy ? forgetAt : undefined, () => {
+    if (asked) startAgain({ code: 'CODE_ENDED', until: undefined });
+    else setPassword('');
   });
 
   if (asked) {
@@ -95,6 +100,7 @@ export function SignIn({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind' | 'to'
         value={password}
         onChange={(event) => {
           setPassword(event.target.value);
+          setForgetAt(Date.now() + PASSWORD_STAYS);
           setNoPassword(false);
         }}
         error={noPassword ? 'Type your password.' : undefined}
