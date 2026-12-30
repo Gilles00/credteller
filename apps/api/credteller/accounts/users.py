@@ -87,9 +87,15 @@ class UsersSerializer(serializers.Serializer[object]):
     roles = RoleToGiveSerializer(many=True)
 
 
-def _one_line(name: str) -> None:
-    if any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in name):
-        raise serializers.ValidationError("Only one line.")
+# Two signs that nobody sees, but that some scripts need between their letters.
+_JOINERS = {"\u200c", "\u200d"}
+
+
+def _can_be_read(name: str) -> None:
+    """On one line, with a letter, and without the signs that turn a text around or hide in it."""
+    kinds = [unicodedata.category(char) for char in name if char not in _JOINERS]
+    if {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"} & set(kinds) or not any(kind.startswith("L") for kind in kinds):
+        raise serializers.ValidationError("Not a name on one line.")
 
 
 def phone_number(typed: str) -> str:
@@ -121,7 +127,7 @@ class InviteAgainSerializer(ForgotPasswordSerializer):
 
 
 class NewUserSerializer(InviteAgainSerializer):
-    name = serializers.CharField(max_length=100, validators=[_one_line])
+    name = serializers.CharField(max_length=100, validators=[_can_be_read])
     phone = PhoneField(required=False, max_length=30)
     role = serializers.UUIDField()
     branches = ShortList(child=serializers.UUIDField(), min_length=1, max_length=200)

@@ -17,7 +17,6 @@ from credteller.accounts.passwords import LONGEST, check_new, hash_of
 from credteller.accounts.sign_in import (
     BROWSER,
     CODES,
-    FOR_ONE,
     NEW_PASSWORD,
     REFUSED,
     SEPARATE,
@@ -30,16 +29,20 @@ from credteller.accounts.sign_in import (
 )
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.core.errors import ApiError
-from credteller.core.limits import address_code, count_visitor
+from credteller.core.limits import Limit, address_code, count_visitor
 from credteller.core.sessions import token_hash, token_in
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, TOO_MANY, Access, ApiView
 from credteller.core.visitor import visitor_address
 from credteller.messages.codes import id_in
+from credteller.messages.send import MOST_TO_ONE_AN_HOUR
 
 _WHOSE = "select name, role from private.staff_invitation(%s)"
 _INVITED = "select name, email, business, role, branches, added_by from private.invitation(%s)"
 _START_JOIN = "select state, wait from private.start_join(%s, %s, %s, %s)"
 _JOIN = "select private.join_staff(%s, %s)"
+
+# Apart from FOR_ONE in sign_in.py, so that who holds a link stops nobody from signing in at another lender.
+JOIN_FOR_ONE = Limit("join_for_one", per_address=MOST_TO_ONE_AN_HOUR, seconds=3600)
 
 RESEND_SECONDS = 45  # As in private.start_join.
 
@@ -180,7 +183,7 @@ class InvitationCodeView(ApiView):
         with request_transaction(Caller()):
             address = str(_invited(invitation)["email"])
         count_visitor(CODES, visitor_address(request._request))
-        count_visitor(FOR_ONE, address)
+        count_visitor(JOIN_FOR_ONE, address)
         browser, old = secrets.token_urlsafe(32), token_in(request._request, BROWSER)
         asked = (invitation, address_code(address), token_hash(browser), token_hash(old) if old else None)
         with request_transaction(Caller()):

@@ -234,25 +234,29 @@ $$;
 grant execute on function private.my_places(), private.my_users(), private.my_roles(), private.invite_user(text, text, text, uuid, uuid[]),
   private.invite_again(uuid, text), private.cancel_invitation(uuid) to ct_lender;
 
--- An invitation that is gone, because it was sent again, cancelled or corrected, isn't sent any more if it still waits.
+-- An invitation that is gone, because it was sent again, cancelled or corrected, isn't sent any more if it still waits. One
+-- that a worker has in hand may leave all the same, so it stays and counts. message_to_send stops its next try.
 create function private.stop_its_message() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
-  perform private.message_not_sent(old.message_id, 'replaced');
+  update private.message m set state = 'not_sent', reason = 'replaced'
+  where m.id = old.message_id and m.state = 'waiting' and m.tried_at is null;
   return null;
 end;
 $$;
 create trigger message_stops after delete on private.user_invitation for each row execute function private.stop_its_message();
 
--- What counts together for one address in an hour. Otherwise someone could use up the codes with which somebody signs in.
+-- What counts together for one address in an hour. Otherwise someone could use up the codes with which somebody signs in. A
+-- new kind is a notice until it is named here.
 create function private.counted_as(p_kind text) returns text
 language sql immutable set search_path = ''
 as $$
   select case when p_kind in ('confirm_code', 'staff_confirm_code') then 'confirm'
     when p_kind in ('invitation', 'staff_invitation') then 'invitation'
     when p_kind = 'join_code' then 'join'
-    else 'other' end
+    when p_kind in ('sign_in_code', 'staff_sign_in_code', 'new_password_code', 'staff_new_password_code') then 'sign_in'
+    else 'notice' end
 $$;
 
 -- As before (M1.2b), with these counts. Invitations count for each lender apart, so that none sees what another one sent.
@@ -274,6 +278,9 @@ begin
     v_reason := 'nobody';
   elsif v_message.good_until <= pg_catalog.now() then
     v_reason := 'too_late';
+  elsif v_message.kind = 'invitation' and v_message.tried_at is not null
+      and not exists (select 1 from private.user_invitation i where i.message_id = p_id) then
+    v_reason := 'replaced';
   elsif (select pg_catalog.count(*) from private.message m
       where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to) and m.id <> p_id
         and private.counted_as(m.kind) = private.counted_as(v_message.kind)
@@ -436,5 +443,31 @@ begin
     next_step := 'ended';
   end if;
   return next;
+end;
+$$;
+
+-- As before (M1.2b). A code for joining was never counted as a request to sign in, so there is none to take back.
+create or replace function private.code_was_right(p_kind text, p_browser_hash bytea, p_id uuid, p_typed boolean, p_token_hash bytea)
+returns table (next_step text, businesses jsonb)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_challenge private.login_challenge;
+begin
+  update private.login_challenge c set step = 'proven', good_until = pg_catalog.now() + interval '15 minutes'
+  where c.browser_hash = p_browser_hash and c.kind = p_kind and c.id = p_id and c.step = 'code'
+    and c.email is not null and private.went_out(c.message_id) and c.good_until > pg_catalog.now()
+  returning * into v_challenge;
+  if not found then
+    return query select 'ended'::pg_catalog.text, null::pg_catalog.jsonb;
+    return;
+  end if;
+  if p_typed then
+    perform private.take_back_try(p_kind, v_challenge.subject);
+  end if;
+  if v_challenge.purpose <> 'join' then
+    perform private.take_back_request(v_challenge.subject);
+  end if;
+  return query select g.next_step, g.businesses from private.go_on(v_challenge, p_token_hash) g;
 end;
 $$;
