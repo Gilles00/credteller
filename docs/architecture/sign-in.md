@@ -25,7 +25,9 @@ and authenticator codes follow the standard (RFC 6238).
 - Each request reads the session, the user, the role and the plan **fresh**. Turning a user off, or changing a role, works on
   their next tap.
 - A new token is made at sign-in, after the second step, and when the role changes. The old one stops at once.
-- Unused for 12 hours (lenders) or 30 minutes (staff): signed out. After 30 days, always.
+- Unused for 12 hours (lenders) or 30 minutes (staff): signed out. After 30 days, always. When it was last used is written down once a minute at most.
+- One function answers whose token it is and what they may do: `private.who_is_it`. Turning someone off deletes their sessions in the same transaction, so
+  turning them on again brings none back.
 - The list of phones (F57) is this table. Signing one out deletes its row.
 - Release 2: the Flutter app sends the same kind of token in the `Authorization` header and keeps it in the phone's safe
   storage.
