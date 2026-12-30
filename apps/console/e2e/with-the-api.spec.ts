@@ -59,8 +59,19 @@ test('who was invited joins with the link in the email, once, and then signs in'
   await expect(page.getByText('That email or password is wrong')).toBeVisible();
   await signIn(page, email, PASSWORD);
   await typeTheCode(page, email);
-  await expect(page.getByRole('navigation').first()).toBeVisible();
+  // The menu of the role, and then out again.
+  const links = page.getByRole('navigation').getByRole('link').filter({ visible: true });
+  await expect(links.first()).toHaveText(role === 'Support' ? 'Overview' : 'Today');
+  await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0);
   expect(await me(page)).toMatchObject({ name, role, is_main_admin: false });
+  await page.goto('/more');
+  await expect(links.first()).toBeVisible();
+  // As the button to sign out will do. No page has it yet.
+  const out = await page.request.post('/api/v1/staff/sign-out', { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+  expect(out.status()).toBe(204);
+  await links.first().click();
+  await expect(page).toHaveURL(/\/sign-in(\?back=%2Ftoday)?$/);
+  await expect(page.getByText(name)).toHaveCount(0);
 });
 
 test('a main admin gets in with the authenticator app, and never with a code by email alone', async ({ page }) => {
@@ -80,18 +91,18 @@ test('a main admin gets in with the authenticator app, and never with a code by 
   const written = (await page.getByRole('listitem').first().textContent()) ?? '';
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Go on' }).click();
-  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Overview' })).toBeVisible();
   expect(await me(page)).toMatchObject({ name: 'Sarah Nambi', is_main_admin: true });
 
   // From now on the app, or one of those codes. A code of the app works once, so this is the next one.
   await signIn(page, 'sarah@example.com', PASSWORD);
   await appCode.fill(codeOf(address, 1));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Overview' })).toBeVisible();
   await signIn(page, 'sarah@example.com', PASSWORD);
   await page.getByRole('button', { name: 'I lost my phone' }).click();
   await page.getByLabel('Code that you wrote down').fill(written);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Overview' })).toBeVisible();
   expect(await me(page)).toMatchObject({ name: 'Sarah Nambi', is_main_admin: true });
 });
