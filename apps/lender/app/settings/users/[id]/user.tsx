@@ -150,9 +150,10 @@ function About({ user, me, onSignOut }: { user: OneUser; me: Me; onSignOut: (pho
             bare
             facts={[
               { label: 'Role', value: user.role, onlyOn: 'phone' },
+              { label: 'Branch', value: branchesOf(user, me), onlyOn: 'phone' },
               { label: 'Phone', value: user.phone ?? 'Not given' },
               { label: 'Email', value: user.email },
-              { label: 'Branch', value: branchesOf(user, me) },
+              { label: 'Branch', value: branchesOf(user, me), onlyOn: 'desktop' },
               { label: 'Signs in with', value: 'A code by email', onlyOn: 'desktop' },
               {
                 label: 'Last signed in',
@@ -214,7 +215,7 @@ function About({ user, me, onSignOut }: { user: OneUser; me: Me; onSignOut: (pho
             return (
               <div key={feature} className="flex items-center justify-between gap-3">
                 <dt className="ct-body-default text-text-secondary">{name}</dt>
-                <dd>
+                <dd className="flex">
                   <Tag tone={colour}>{words}</Tag>
                 </dd>
               </div>

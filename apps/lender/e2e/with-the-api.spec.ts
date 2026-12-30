@@ -183,7 +183,11 @@ test('the menu and the name come from the API, and who is signed out goes to the
   await expect(page.getByText('Patience Atuhaire')).toHaveCount(0);
 });
 
-test('an owner invites someone, who joins with the link and the code, once', async ({ page, browser, isMobile }) => {
+test('an owner invites someone, who joins once, gets another role, and is out when access is turned off', async ({
+  page,
+  browser,
+  isMobile,
+}) => {
   const [name, email] = isMobile ? ['Allan Mugume', 'allan@example.com'] : ['Grace Ainebyona', 'grace@example.com'];
   const first = await newest(page);
   await page.goto('/sign-in?back=/settings/users');
@@ -214,9 +218,31 @@ test('an owner invites someone, who joins with the link and the code, once', asy
   await expect(theirs.getByRole('heading', { name: "You can't open Users and roles" })).toBeVisible();
   await theirs.goto(link);
   await expect(theirs.getByText("This invitation doesn't work any more")).toBeVisible();
-  await other.close();
 
   await page.reload();
   await expect(page.getByText(name).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Invited', { exact: true }).filter({ visible: true })).toHaveCount(0);
+
+  // What the owner does works on their next request, in the session that they have.
+  const openThem = async (): Promise<void> => {
+    await page
+      .getByRole('link', { name: isMobile ? new RegExp(name) : `Open ${name}` })
+      .filter({ visible: true })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  };
+  await openThem();
+  await expect(page.getByText(/^(Chrome|A browser).* on /)).toBeVisible();
+  await page.getByRole('button', { name: 'Change role or branch' }).filter({ visible: true }).click();
+  await page.getByLabel('New role').selectOption('Loan officer');
+  await page.getByLabel('Branch').selectOption('Ishaka');
+  await page.getByRole('button', { name: 'Change role', exact: true }).click();
+  await expect(page).toHaveURL('/settings/users');
+  expect(await me(theirs)).toMatchObject({ name, role: 'Loan officer', branches: [{ name: 'Ishaka' }] });
+  await openThem();
+  await page.getByRole('button', { name: 'Turn off access' }).filter({ visible: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn off access' }).click();
+  await expect(page).toHaveURL('/settings/users');
+  expect(await me(theirs)).toMatchObject({ code: 'NOT_SIGNED_IN' });
+  await other.close();
 });

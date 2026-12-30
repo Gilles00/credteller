@@ -18,9 +18,9 @@ export function Facts({ facts, bare }: { facts: readonly Fact[]; bare?: boolean 
     <dl className={cn('flex flex-col gap-3', !bare && 'rounded-lg bg-surface-subtle p-4')}>
       {facts.map(({ label, value, onlyOn }) => (
         <div
-          key={label}
+          key={label + (onlyOn ?? '')}
           className={cn(
-            'flex justify-between gap-3',
+            'flex items-center justify-between gap-3',
             onlyOn === 'phone' && 'lg:hidden',
             onlyOn === 'desktop' && 'max-lg:hidden',
           )}
