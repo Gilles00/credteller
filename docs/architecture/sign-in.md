@@ -84,6 +84,12 @@ Lenders' users and staff join by a link in an email (D69). It works once, for 3 
   looks for the invitation.
 - **Staff** choose a password with it (`/staff/join`), and then sign in like everyone else. The link itself signs nobody in, so whoever it was passed on to doesn't get in: the
   code goes to the address of the person who was invited. That person gets their account back with "Forgot your password?", which ends the other password.
+- **Lenders' users** are invited by the owner, who is asked again first: `private.invite_user`, `private.invite_again` and `private.cancel_invitation`. Each holds the row of the lender or of the
+  person, so that of two at the same moment one gets the last place. Whatever else takes a place, or makes fewer of them, has to hold the row of the lender first. An invitation counts as a place
+  (`private.places_of`). Cancelling takes the person's row away: they never got in, and the record keeps who it was.
+- They join with the link and then a code to the same address (`private.start_join`). The code is one of signing in, with the same tries, lock and browser: `private.login_challenge` with the purpose
+  `join`. When it is right they are a user, and signed in (`private.join_lender`). A link that was sent again, cancelled or too old meanwhile joins nobody, also with a right code.
+- When the email company says that an invitation didn't arrive, the owner gets an email about it.
 - **The first main admin** has nobody who can invite them. Who keeps the database runs `private.invite_first_main_admin(name, email)`. It refuses as soon as a main admin has
   joined, also when that one is turned off.
 
