@@ -1,6 +1,6 @@
 import type { Answer, NextStep } from '@credteller/api-client';
 
-/** Who gets in with these pages. Each app has its own, so that none of them knows the calls or the words of another. */
+/** Who gets in with these pages. Each app has its own, so that none of them carries the pages or the words of another. */
 export interface Kind {
   calls: {
     code: (code: string) => Promise<Answer<NextStep>>;

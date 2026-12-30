@@ -39,12 +39,13 @@ if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no i
 A page of the lender app or the console reads through one place, `packages/account/src/data.tsx`:
 
 ```ts
-const { data, error, refetch } = useRead(['me'], (signal) => api('me', { signal }));
+const { data, error, refetch } = useWhoIsIt((signal) => api('me', { signal })); // Who is signed in. Anything else: useRead(['its name'], …).
 // Data: show it, whatever the error. None yet: <Loading />, or with an error <DidNotLoad onRetry={…}> and wordsFor(error.failure.code).text.
 ```
 
 It tries twice more when nobody answered, unless that took long. What was read is in memory only: a refusal takes it away, the pages to sign in empty it, and any other error leaves it on the
-screen. Whoever isn't signed in any more goes to the sign-in page and then back. A page stands inside `LenderFrame`, which gives it `me`: who is signed in and what they may do. The page
+screen. Whoever isn't signed in any more goes to the sign-in page and then back. A page stands inside `LenderFrame`, which gives it `me`: who is signed in and what they may do. It asks with
+`useWhoIsIt`, never with `useRead`: when someone else signed in at the same browser, that loads the app anew, so that nothing of the one before is left. The page
 itself starts with `onlySignedIn` on the server, so that a browser without a session gets nothing of it.
 
 - A call or a field that the contract doesn't have doesn't compile, and an app can't use `fetch` by itself (ESLint).

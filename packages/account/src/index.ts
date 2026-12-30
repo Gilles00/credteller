@@ -11,3 +11,4 @@ export type { Kind } from './kind.ts';
 export { OpenedLink } from './opened-link.tsx';
 export { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 export { useOneAtATime, useWhenOver, type OneAtATime } from './waiting.ts';
+export { useWhoIsIt } from './who-is-it.ts';
