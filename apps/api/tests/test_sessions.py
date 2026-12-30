@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
 
 import psycopg
@@ -435,6 +435,56 @@ def test_turning_off_waits_for_work_that_started(admin_db: Admin) -> None:
     assert (answer.status_code, len(waited)) == (200, 2)
     admin_db.execute(TURN, ("off",))
     assert as_("Patience Atuhaire").get("/v1/me").status_code == 401
+
+
+def go_out() -> None:
+    """Signing out, on a connection of its own: the API has only two here."""
+    with psycopg.connect(ADMIN_URL) as phone:
+        phone.execute(
+            "select set_config('ct.actor_id', user_id::text, true), set_config('ct.session_id', id::text, true)"
+            " from private.session where token_hash = %s",
+            (token_hash(token_of("Patience Atuhaire")),),
+        )
+        phone.execute("set local role ct_lender")
+        phone.execute("select private.end_session()")
+
+
+def turn_off() -> None:
+    with psycopg.connect(ADMIN_URL, autocommit=True) as owner:
+        owner.execute(TURN, ("off",))
+
+
+@pytest.mark.parametrize("ends", [turn_off, go_out])
+def test_a_later_request_does_not_pass_a_sign_out_that_waits(ends: Callable[[], Any], admin_db: Admin) -> None:
+    """Or someone could stay signed in by always having the next request on its way."""
+
+    def and_let_go(ask: Callable[[], Any]) -> Any:
+        try:
+            return ask()
+        finally:
+            connection.close()
+
+    def until_waiting(how_many: int, unless: Future[Any]) -> None:
+        until = time.monotonic() + 4
+        while admin_db.execute("select count(*) >= %s from pg_locks where not granted", (how_many,)).fetchall() == [
+            (False,)
+        ]:
+            assert not unless.done(), "it didn't wait"
+            assert time.monotonic() < until
+            time.sleep(0.01)
+
+    later: list[Future[Any]] = []
+
+    def work() -> None:
+        ending = pool.submit(and_let_go, ends)
+        until_waiting(1, unless=ending)
+        later.append(pool.submit(and_let_go, lambda: as_("Patience Atuhaire").get("/v1/me").status_code))
+        until_waiting(2, unless=later[0])
+
+    headers = OWN | {"Cookie": f"{COOKIE}={token_of('Patience Atuhaire')}"}
+    with ThreadPoolExecutor(2) as pool:
+        first = working(work).as_view()(RequestFactory().generic("POST", "/x", headers=headers))
+        assert (first.status_code, later[0].result()) == (200, 401)
 
 
 def test_who_is_turned_off_while_the_server_looks_is_nobody(admin_db: Admin) -> None:
