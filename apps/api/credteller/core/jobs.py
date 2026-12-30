@@ -6,6 +6,7 @@ once. A piece of work is done and taken out of the queue in one transaction: bot
 
 from __future__ import annotations
 
+import functools
 import json
 import time
 from collections.abc import Callable, Mapping
@@ -27,6 +28,7 @@ from credteller.core.limits import Limit
 from credteller.core.problems import tell
 from credteller.core.signing import is_fresh, is_signed
 from credteller.core.views import Access, ApiView
+from credteller.messages.send import send
 
 log = structlog.get_logger("credteller.jobs")
 
@@ -59,7 +61,11 @@ def clean_up(_piece: Piece) -> None:
 
 # One function for each row of private.job, with the same name. It runs inside the transaction of its piece.
 HANDLERS: dict[str, Callable[[Piece], None]] = {"clean_up": clean_up}
-QUEUES = frozenset({"nightly"})
+# Work that asks another company something, which can take seconds. It runs outside any transaction, so that it keeps no
+# connection from others meanwhile, and gives back what then writes the outcome down, inside the transaction of its
+# piece. When that breaks off, the company is asked again: only for work where twice is better than never.
+ASKS: dict[str, Callable[[Piece], Callable[[], object]]] = {"send_code": send, "send_notice": send}
+QUEUES = frozenset({"nightly", "codes", "notices"})
 
 
 def signed_call(request: HttpRequest, queue: str) -> UUID | None:
@@ -76,8 +82,10 @@ def signed_call(request: HttpRequest, queue: str) -> UUID | None:
 
 def _do(run_id: int, job: str, company_id: UUID | None, actor_id: UUID | None, data: str) -> bool:
     try:
+        piece = Piece(run_id, job, company_id, actor_id, json.loads(data))
+        work = ASKS[job](piece) if job in ASKS else functools.partial(HANDLERS[job], piece)
         with system_transaction():
-            HANDLERS[job](Piece(run_id, job, company_id, actor_id, json.loads(data)))
+            work()
             execute(_FINISH, (run_id,))
     except Exception as exc:  # noqa: BLE001 - one piece that fails doesn't stop the others, and comes back by itself
         # The kind only: an error's own words can quote a person's data.

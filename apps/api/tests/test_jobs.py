@@ -274,5 +274,6 @@ def test_a_failure_waits_for_the_piece_before_it_holds_the_run(admin_db: Admin) 
 
 def test_the_code_and_the_database_know_the_same_work(admin_db: Admin) -> None:
     known = admin_db.execute("select name, queue from private.job").fetchall()
-    assert {name for name, _ in known} == set(jobs.HANDLERS)
+    assert {name for name, _ in known} == {*jobs.HANDLERS, *jobs.ASKS}
+    assert not jobs.HANDLERS.keys() & jobs.ASKS.keys()
     assert {queue for _, queue in known} == jobs.QUEUES

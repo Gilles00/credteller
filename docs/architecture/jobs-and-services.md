@@ -11,7 +11,7 @@ sequenceDiagram
   participant Q as Queue (pgmq)
   participant D as Django /internal/jobs
   C->>Q: put the day's work in, in small pieces
-  C->>D: every minute, when work waits: a signed call
+  C->>D: every minute, when work waits: a signed call. For a code at once
   loop up to 20 pieces
     D->>Q: take one, hidden from others for 2 minutes
     D->>D: do it and take it out of the queue, in one transaction as ct_worker
@@ -25,7 +25,10 @@ sequenceDiagram
   CredTeller (an SMS, an email) can't be undone, so that needs its own protection against going out twice.
 - The call is signed (HMAC over the time, a one-time value and the body: [jobs.md](../contracts/jobs.md)), works for 5 minutes and only once. `/internal/` can't
   be reached through the apps.
-- Only the clock has calls made. The database refuses anyone else who puts one in the list of calls (`net.http_request_queue`), or changes it.
+- Only the clock has calls made, and `private.put_message` for a code, which can't wait a minute. The database refuses anyone else who puts one in the list of
+  calls (`net.http_request_queue`), or changes it.
+- Work that asks another company something (`ASKS` in `jobs.py`) does that outside any transaction, so that it keeps no connection from others while it waits.
+  What came of it is written down in the transaction that takes the piece out of the queue. When that breaks off, the company is asked again.
 - A piece whose kind of work was taken away while it waited goes to the list of failures, and holds nothing up.
 - Night work (late interest, adding up every loan, data health) is cut into one piece for each lender.
 - Each try writes when it started and ended, and what kind of error it was, never its words (`private.job_run`). `private.late_jobs()` names the
@@ -76,6 +79,11 @@ File names are random. No bucket is public.
   and in tests nothing is sent: messages go to a page that shows them.
 - **Email carries every code and invitation (D83),** so it has two companies behind its module, and changes to the second by itself when
   codes stop arriving (R28). A code goes straight away, never behind a queue of notices.
+- **One way in:** a database function that knows why calls `private.put_message`. No role of the API may run that itself. The message waits in `private.message`, and the
+  queue holds only its number. The table says what became of it: sent, arrived, didn't arrive, or not sent, and why. After 30 days it goes.
+- **A code or a link is never in the table,** the queue or a log. The API works both out from `secret_id`, with a key that the database doesn't have.
+- **Limits** count when a message is sent: 10 an hour for one address, and for all together what the free plan takes in a day, of which notices get half. No more
+  than 500 codes wait at one time.
 - **SMS is only for borrowers,** and the lender pays for it. It isn't needed before M7.
 - Staging sends only to addresses and numbers on a list, so that a test can never reach a real person, and so that nobody else can sign in
   there.

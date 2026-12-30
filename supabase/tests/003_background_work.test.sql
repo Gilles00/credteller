@@ -107,7 +107,8 @@ select is_empty(
 select results_eq(
   $$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'private'::regnamespace
     and has_function_privilege('ct_worker', p.oid, 'execute') order by 1$$,
-  array['clean_up', 'fail_work', 'finish_work', 'late_jobs', 'put_work', 'take_work', 'use_call'],
+  array['clean_up', 'fail_work', 'finish_work', 'late_jobs', 'message_not_sent', 'message_sent', 'message_to_send',
+    'put_work', 'take_work', 'use_call'],
   'what the worker can do in this schema');
 select is_empty(
   $$select r || ' ' || p.proname from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff']) r
