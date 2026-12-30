@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(116);
+select plan(128);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_visitor(p_sql text) returns text language plpgsql as $$
@@ -43,9 +43,10 @@ insert into private.password (id, user_id, staff_user_id, hash) values
 
 -- What the API asks, as a visitor. p_browser is what the cookie of a browser holds.
 create function pg_temp.start(p_email text, p_browser text, p_old text default null, p_passed text default '{}', p_kind text default 'lender',
-  p_purpose text default 'sign_in') returns text language sql as $$
-  select pg_temp.as_visitor(format('select concat_ws('' '', state, wait) from private.start_challenge(%L, %L, %L, %L, %L, %L, %L)',
-    p_kind, p_purpose, p_email, pg_temp.subject(p_email), p_passed, pg_temp.hash(p_browser), pg_temp.hash(p_old)))
+  p_purpose text default 'sign_in', p_visitor text default 'aa') returns text language sql as $$
+  select pg_temp.as_visitor(format('select private.password_was_right(%L, %L)', p_kind, pg_temp.subject(p_email))) where p_passed <> '{}';
+  select pg_temp.as_visitor(format('select concat_ws('' '', state, wait) from private.start_challenge(%L, %L, %L, %L, %L, %L, %L, %L)',
+    p_kind, p_purpose, p_email, pg_temp.subject(p_email), p_passed, pg_temp.hash(p_browser), pg_temp.hash(p_old), repeat(p_visitor, 32)))
 $$;
 create function pg_temp.try(p_browser text, p_typed boolean default true, p_kind text default 'lender') returns text language sql as $$
   select pg_temp.as_visitor(format('select concat_ws('' '', state, words, can_be_right) from private.try_code(%L, %L, %L)', p_kind, pg_temp.hash(p_browser), p_typed))
@@ -288,6 +289,58 @@ select pg_temp.post();
 select is(pg_temp.right('s2', p_kind => 'staff') || pg_temp.new_password('s2', p_kind => 'staff'), 'new_passwordapp', 'a main admin still needs the app');
 select is((select count(*) from private.session where staff_user_id is not null), 0::bigint, 'and isn''t in');
 
+-- What the endpoints need besides: how often one address is asked for, from where, and whether a new password can be set.
+create function pg_temp.asked(p_email text) returns text language sql as $$
+  select coalesce(max(hits), 0)::text from private.rate_limit where name = 'sign_in_for_one' and subject = pg_temp.subject(p_email)
+$$;
+create function pg_temp.ask(p_email text) returns text language sql as $$
+  select pg_temp.as_visitor(format('select private.count_request(''sign_in_for_one'', ''address'', 10, 3600, %L)', pg_temp.subject(p_email)))
+$$;
+create function pg_temp.may(p_browser text, p_kind text default 'lender') returns text language sql as $$
+  select pg_temp.as_visitor(format('select private.may_set_password(%L, %L)', p_kind, pg_temp.hash(p_browser)))
+$$;
+create function pg_temp.what(p_email text) returns text language sql as $$
+  select string_agg(concat_ws(' ', state, reason), ', ' order by created_at, reason nulls first) from private.message where sent_to = p_email
+$$;
+delete from private.login_challenge;
+delete from private.message;
+select pg_temp.ask('patience@example.com'), pg_temp.ask('patience@example.com'), pg_temp.ask('ruth@example.com'), pg_temp.ask('ruth@example.com'), pg_temp.ask('nobody@example.com');
+select pg_temp.start('patience@example.com', 'q1');
+select pg_temp.start('patience@example.com', 'q2');
+select pg_temp.start('nobody@example.com', 'q3');
+select pg_temp.post();
+select pg_temp.right('q3');
+select is(pg_temp.asked('patience@example.com') || pg_temp.asked('nobody@example.com'), '21', 'what was asked for an address is counted, whoever has it');
+select pg_temp.right('q1', 'q1');
+select is(pg_temp.asked('patience@example.com') || pg_temp.asked('ruth@example.com'), '12', 'and taken back for who got in');
+select pg_temp.right('q2', 'q2', p_typed => false);
+select is(pg_temp.asked('patience@example.com') || pg_temp.asked('ruth@example.com') || pg_temp.asked('nobody@example.com'), '021', 'also with the link, down to nothing');
+
+select pg_temp.start('brian@example.com', 'n1', p_purpose => 'new_password');
+select pg_temp.start('ruth@example.com', 'n2');
+select pg_temp.post();
+select is(pg_temp.may('n1') || pg_temp.may('nothing'), 'falsefalse', 'nobody sets a password before the code');
+select pg_temp.right('n1'), pg_temp.right('n2');
+select is(pg_temp.may('n1') || pg_temp.may('n1', 'staff') || pg_temp.may('n2'), 'truefalsefalse', 'after it this browser may, on its own side');
+select pg_temp.later('15 minutes');
+select is(pg_temp.may('n1'), 'false', 'for 15 minutes');
+
+delete from private.message;
+select pg_temp.start(e, e) from unnest(array['patience@example.com', 'ruth@example.com']) e;
+select count(*) from private.message m, private.message_to_send(m.id, 100, 9);
+select pg_temp.start('brian@example.com', 'v3', p_purpose => 'new_password');
+select pg_temp.start('brian@example.com', 'v4', p_purpose => 'new_password', p_visitor => 'bb');
+update private.message set created_at = created_at + interval '1 second' where visitor like 'b%';
+select count(*) from private.message m, private.message_to_send(m.id, 100, 9) where m.state = 'waiting' and m.tried_at is null;
+select is(pg_temp.what('brian@example.com'), 'not_sent too_many_from_there, waiting', 'one internet address gets a quarter of the day, and another one its own');
+select is((select string_agg(distinct left(visitor, 2), ' ') from private.message), 'aa bb', 'because each message says from where');
+insert into private.message (kind, sent_to, good_until, state, reason, tried_at) values ('test', 'refused@example.com', now(), 'not_sent', 'refused', now());
+set local role ct_worker;
+select is(private.emails_today(), 3, 'the worker sees how many went out today');
+reset role;
+update private.message set tried_at = tried_at - interval '1 day' where visitor like 'a%';
+select is(private.emails_today(), 1, 'and only those');
+
 -- Who may do what, and the nightly work.
 select is_empty(
   $$select r || ' ' || t from unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r, unnest(string_to_array('login_challenge sign_in_try password', ' ')) t
@@ -295,14 +348,24 @@ select is_empty(
 select results_eq(
   $$select (p.proname || ' ' || r) collate "default" from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
     where p.pronamespace = 'private'::regnamespace and has_function_privilege(r, p.oid, 'execute') and p.proname in ('count_try', 'take_back_try', 'locked_for', 'who_signs_in',
-      'words_for_code', 'went_out', 'try_password', 'start_challenge', 'try_code', 'start_session', 'go_on', 'code_was_right', 'choose_business', 'set_new_password', 'end_old_session') order by 1$$,
-  array['choose_business ct_public', 'code_was_right ct_public', 'end_old_session ct_public', 'set_new_password ct_public', 'start_challenge ct_public', 'try_code ct_public', 'try_password ct_public'],
+      'words_for_code', 'went_out', 'try_password', 'start_challenge', 'try_code', 'start_session', 'go_on', 'code_was_right', 'choose_business', 'set_new_password', 'end_old_session', 'password_was_right', 'take_back_request', 'may_set_password', 'emails_today') order by 1$$,
+  array['choose_business ct_public', 'code_was_right ct_public', 'emails_today ct_worker', 'end_old_session ct_public', 'may_set_password ct_public',
+    'password_was_right ct_public', 'set_new_password ct_public', 'start_challenge ct_public', 'try_code ct_public', 'try_password ct_public'],
   'and only a visitor''s request gets in');
+delete from private.message;
+delete from private.job_run;
+insert into private.message (kind, sent_to, good_until, state, reason, created_at)
+select 'test', reason || age || '@example.com', now(), 'not_sent', reason, now() - make_interval(hours => age) from unnest(array['nobody', 'too_late']) reason, unnest(array[23, 25]) age;
+insert into private.job_run (job, queue, msg_id, try, started_at, ended_at, error)
+select job, 'codes', age, 1, now() - make_interval(hours => age), now() - make_interval(hours => age), error
+from (values ('send_code', 23, null), ('send_code', 25, null), ('send_code', 26, 'Broken'), ('clean_up', 27, null)) x (job, age, error);
 select pg_temp.later('2 hours');
 select pg_temp.start('patience@example.com', 'alive');
 select pg_temp.try('alive');
 select private.clean_up();
 select is((select count(*) from private.login_challenge) || ' ' || (select count(*) from private.sign_in_try), '1 1', 'what is still good stays');
+select is((select string_agg(split_part(sent_to, '@', 1), ' ' order by sent_to) from private.message where kind = 'test'), 'nobody23 too_late23 too_late25', 'a message for nobody goes after a day');
+select is((select string_agg(msg_id::text, ' ' order by msg_id) from private.job_run), '23 26 27', 'and a run that sent a code well');
 select pg_temp.later('2 hours');
 select private.clean_up();
 select is((select count(*) from private.login_challenge) + (select count(*) from private.sign_in_try), 0::bigint, 'what ended is taken out');
