@@ -167,6 +167,7 @@ test('who leaves in another way makes the browser forget it too, and who is thro
 
   await toTheNewPassword(page);
   await answers(page, 'new-password', next('signed_in'));
+  await signInAs(page, OWNER);
   await first(page).fill('horse battery 9');
   await second(page).fill('horse battery 9');
   await save(page).click();
@@ -176,6 +177,7 @@ test('who leaves in another way makes the browser forget it too, and who is thro
 
 test('the 15 minutes don’t end while the password is being saved', async ({ page }) => {
   await page.clock.install();
+  await signInAs(page, OWNER);
   await toTheNewPassword(page);
   let answer = (): void => undefined;
   await page.route('**/api/v1/new-password', async (route) => {
