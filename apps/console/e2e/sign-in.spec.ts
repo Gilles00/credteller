@@ -126,10 +126,12 @@ test('the step of the app ends after 15 minutes, and nothing that was typed stay
 
 test('someone who goes back from the app types the password again', async ({ page }) => {
   const asked = await answers(page, 'sign-in', next('app'), next('code'));
+  const ended = await answers(page, 'sign-in/forget', { status: 204 });
   await signIn(page);
   await expect(page.getByText('Open your authenticator app')).toBeVisible();
   await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
   await expect(password(page)).toHaveValue('');
+  await expect.poll(() => ended.length).toBe(1); // Nobody goes on from there with what the page had.
   await page.getByLabel('Email').fill('moses@example.com');
   await password(page).fill(PASSWORD);
   await button(page, 'Continue').click();

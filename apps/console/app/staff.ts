@@ -14,6 +14,7 @@ export const STAFF: Kind = {
     link: (proof) => api('staffSignInLink', { body: { proof } }),
     forgotPassword: (email) => api('staffForgotPassword', { body: { email } }),
     newPassword: (password, ticket) => api('staffNewPassword', { body: { password, ...(ticket ? { ticket } : {}) } }),
+    forget: () => api('staffSignInForget'),
   },
   shortestPassword: 12,
   emailLabel: 'Email',

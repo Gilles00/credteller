@@ -49,7 +49,7 @@ export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, chi
   const [step, setStep] = useState<(NextStep & { until: number | undefined }) | undefined>(
     () => first && { ...first, until: Date.now() + STEP_WORKS },
   );
-  const [busy] = oneAtATime;
+  const [busy, run] = oneAtATime;
   const goOn: GoOn = (next) => {
     if (next.next === 'signed_in') {
       // Loads the app anew, so that nothing that was typed here, and nothing of who was in before, stays in memory.
@@ -77,7 +77,13 @@ export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, chi
     },
     onRestart: restart,
     onBack: () => {
-      if (!busy) restart();
+      if (busy) return;
+      restart();
+      // Whoever uses this browser next can't go on from there. One at a time, so that it never takes a newer cookie.
+      run(async () => {
+        await kind.calls.forget();
+        return undefined;
+      });
     },
     oneAtATime,
   };
