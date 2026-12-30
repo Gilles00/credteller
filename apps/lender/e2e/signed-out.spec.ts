@@ -159,6 +159,8 @@ test('an error on our side leaves the page as it is', async ({ page }) => {
 test('someone else at the same browser gets the app anew', async ({ page }) => {
   await thenLoans(page, { json: CASHIER });
   await expect(page.locator('html[data-before]')).toHaveCount(0);
+  // Before the styles are there, the titles of a phone and of a desktop show both.
+  await expect(page.getByText('This page is being built.')).toBeVisible();
   await expect(title(page, 'Loans')).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Borrowers' })).toBeVisible();
 });
