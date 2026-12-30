@@ -18,6 +18,8 @@ function change(from, to) {
 test('what an app may use can’t go', async () => {
   const gone = {
     'an address': ['  /health/late:', '  /health/slow:'],
+    'the name of a call': ['operationId: workLate', 'operationId: workBehind'],
+    'a header': ['        Retry-After:', '        Wait:'],
     'a field': ['        version: { type: string, description: The Git commit that is running }\n', ''],
     'a field that isn’t always there': ['        detail: { type: string }\n', ''],
     'a field’s promise to be there': ['[status, environment, version, database]', '[status, environment, database]'],
@@ -29,6 +31,16 @@ test('what an app may use can’t go', async () => {
   for (const [what, [from, to]] of Object.entries(gone)) {
     assert.notDeepEqual(await change(from, to), [], `${what} went, and nobody said so`);
   }
+});
+
+test('what is called old first can’t go either', async () => {
+  const old = (more) => contract.replace('operationId: workLate', (name) => `deprecated: true\n      ${more}${name}`);
+  const after = contract.replace(/ {2}\/health\/late:\n(?: {4}.*\n)+/, '');
+  assert.notEqual(after, contract);
+  assert.deepEqual(await takenAway(contract, old('')), []);
+  assert.match((await takenAway(old(''), after)).join('\n'), /^GET \/health\/late: /);
+  // With a day to end that has passed, oasdiff would let it go. So there can't be such a day.
+  assert.match((await takenAway(contract, old("x-sunset: '2026-01-01'\n      "))).join('\n'), /x-sunset/);
 });
 
 test('a request that was good stays good', async () => {

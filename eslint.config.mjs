@@ -38,10 +38,16 @@ export default tseslint.config(
   // What an app asks is checked against the contract only when it goes through the client.
   {
     files: ['apps/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
     rules: {
       'no-restricted-globals': [
         'error',
-        { name: 'fetch', message: 'Ask the API through @credteller/api-client (docs/contracts/README.md).' },
+        {
+          globals: [
+            { name: 'fetch', message: 'Ask the API through @credteller/api-client (docs/contracts/README.md).' },
+          ],
+          checkGlobalObject: true, // window.fetch too
+        },
       ],
     },
   },

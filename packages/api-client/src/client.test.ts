@@ -17,6 +17,7 @@ function answers(status: number, body: string | null, type: string) {
 const problem = (status: number, body: object) => answers(status, JSON.stringify(body), 'application/problem+json');
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -56,6 +57,43 @@ describe('a call', () => {
   });
 });
 
+describe('what a call needs besides its body', () => {
+  it('is sent: the key that makes sending twice safe', async () => {
+    const asked = answers(204, null, 'text/plain');
+    // No call of the contract has a key yet.
+    const api = createApi('/api/v1') as unknown as (name: string, asks: object) => Promise<unknown>;
+    await api('tellProblem', { body: PROBLEM, key: '0b7c' });
+    expect(new Headers(asked.mock.calls[0]?.[1].headers).get('Idempotency-Key')).toBe('0b7c');
+  });
+
+  it('is a way to stop it, and it stops by itself after half a minute', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      (_: string, { signal }: RequestInit) =>
+        new Promise((_done, stopped) => {
+          if (signal?.aborted) stopped(new Error('before'));
+          signal?.addEventListener('abort', () => {
+            stopped(new Error('meanwhile'));
+          });
+        }),
+    );
+    const api = createApi('/api/v1');
+    const ended = vi.fn();
+    expect(await api('health', { signal: AbortSignal.abort() })).toMatchObject({ code: 'NO_ANSWER' });
+    const caller = new AbortController();
+    const stopped = api('health', { signal: caller.signal });
+    caller.abort();
+    expect(await stopped).toMatchObject({ code: 'NO_ANSWER' });
+    void api('health').then(ended);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ code: 'NO_ANSWER' }));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe('what goes wrong', () => {
   const api = createApi('/api/v1');
 
@@ -73,18 +111,23 @@ describe('what goes wrong', () => {
     expect(await api('health')).toMatchObject({ code: 'INTERNAL' });
   });
 
-  it('is UNAVAILABLE when something in front of the API says so', async () => {
-    answers(502, 'Bad gateway', 'text/plain');
-    expect(await api('health')).toMatchObject({ code: 'UNAVAILABLE' });
+  it('has the code of its number when something in front of the API says so', async () => {
+    for (const [status, code] of [
+      [413, 'TOO_LARGE'],
+      [429, 'TOO_MANY_REQUESTS'],
+      [502, 'UNAVAILABLE'],
+      [500, 'INTERNAL'],
+    ] as const) {
+      answers(status, 'Not from Django', 'text/plain');
+      expect(await api('health')).toMatchObject({ code });
+    }
   });
 
-  it('is NO_ANSWER without internet, with half an answer, and after the caller stopped it', async () => {
+  it('is NO_ANSWER without internet, and with half an answer', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
     expect(await api('health')).toMatchObject({ code: 'NO_ANSWER' });
     answers(200, '{"status":', 'application/json');
     expect(await api('health')).toMatchObject({ code: 'NO_ANSWER' });
-    vi.stubGlobal('fetch', (_: string, { signal }: RequestInit) => Promise.reject(signal?.reason as Error));
-    expect(await api('health', { signal: AbortSignal.abort() })).toMatchObject({ code: 'NO_ANSWER' });
   });
 });
 
@@ -97,6 +140,7 @@ describe('an address', () => {
   });
 
   it('never leads to another address', () => {
-    for (const loan of ['', '.', '..']) expect(addressOf('/loans/{loan}', { path: { loan } })).toBeUndefined();
+    for (const loan of ['', '.', '..', '\uD800'])
+      expect(addressOf('/loans/{loan}', { path: { loan } })).toBeUndefined();
   });
 });

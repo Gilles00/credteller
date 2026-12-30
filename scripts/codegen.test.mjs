@@ -71,6 +71,9 @@ test('it stops at what it doesn’t know, and says where', () => {
   assert.throws(call({ responses: { 404: {} } }), /no answer/);
   assert.throws(call({ responses: { 200: { content: { 'text/csv': {} } } } }), /text\/csv/);
   assert.throws(call({ operationId: 'not-a-name' }), /can't be a name/);
+  assert.throws(call({ responses: { 200: { $ref: '#/components/responses/Page' } } }), /get \/x 200: .*\$ref/);
+  assert.throws(call({ requestBody: { $ref: '#/components/requestBodies/Loan' } }), /get \/x body: .*\$ref/);
+  assert.throws(call({ callbacks: {} }), /callbacks/);
   assert.throws(
     () =>
       made(

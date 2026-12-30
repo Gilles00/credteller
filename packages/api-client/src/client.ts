@@ -31,6 +31,14 @@ interface AnyAsks {
 
 const DEADLINE_MS = 30_000;
 
+const IN_FRONT: Readonly<Record<number, ErrorCode>> = {
+  413: 'TOO_LARGE',
+  429: 'TOO_MANY_REQUESTS',
+  502: 'UNAVAILABLE',
+  503: 'UNAVAILABLE',
+  504: 'UNAVAILABLE',
+};
+
 const failed = (code: FailureCode, fields: NonNullable<Problem['fields']> = {}) =>
   ({ ok: false, code, fields }) as const;
 
@@ -40,8 +48,9 @@ function known(code: unknown): code is ErrorCode {
 
 /** The address under the API's own, or nothing when a value could lead to another address. */
 export function addressOf(pattern: string, { path = {}, query = {} }: AnyAsks): string | undefined {
-  // A browser reads `.` and `..` as a way to another folder, also when they are encoded.
-  if (Object.values(path).some((value) => /^\.{0,2}$/.test(String(value)))) return undefined;
+  // A browser reads `.` and `..` as a way to another folder, also when they are encoded. Half a letter can't be encoded.
+  const strange = (value: string) => /^\.{0,2}$/.test(value) || !value.isWellFormed();
+  if (Object.values(path).some((value) => strange(String(value)))) return undefined;
   const address = pattern.replaceAll(/\{([^}]+)\}/g, (_, name: string) => encodeURIComponent(String(path[name])));
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
@@ -62,7 +71,7 @@ async function read(response: Response): Promise<Answer<unknown>> {
     return failed(known(code) ? code : 'INTERNAL', fields);
   }
   // Not from the API itself, but from something in front of it.
-  return failed([502, 503, 504].includes(response.status) ? 'UNAVAILABLE' : 'INTERNAL');
+  return failed(IN_FRONT[response.status] ?? 'INTERNAL');
 }
 
 /**
@@ -72,26 +81,35 @@ async function read(response: Response): Promise<Answer<unknown>> {
 export function createApi(base: string, headers?: Headers): Api {
   const ask = async (name: Name, asks: AnyAsks = {}): Promise<Answer<unknown>> => {
     const [method, pattern] = ADDRESSES[name];
-    const address = addressOf(pattern, asks);
-    if (address === undefined) return failed('NOT_FOUND');
-    const sent = new Headers(headers);
-    if (asks.body !== undefined) sent.set('Content-Type', 'application/json');
-    if (asks.key !== undefined) sent.set('Idempotency-Key', asks.key);
-    const deadline = AbortSignal.timeout(DEADLINE_MS);
+    // Not AbortSignal.any: a phone from 2023 doesn't have it.
+    const stop = new AbortController();
+    const end = () => {
+      stop.abort();
+    };
+    const deadline = setTimeout(end, DEADLINE_MS);
+    asks.signal?.addEventListener('abort', end);
+    if (asks.signal?.aborted) end();
     try {
-      return await read(
-        await fetch(`${base}${address}`, {
-          method,
-          headers: sent,
-          ...(asks.body === undefined ? {} : { body: JSON.stringify(asks.body) }),
-          // Answers are about one person: nothing keeps them. And the API never sends anyone to another address.
-          cache: 'no-store',
-          redirect: 'error',
-          signal: asks.signal ? AbortSignal.any([asks.signal, deadline]) : deadline,
-        }),
-      );
+      const address = addressOf(pattern, asks);
+      if (address === undefined) return failed('NOT_FOUND');
+      const sent = new Headers(headers);
+      if (asks.body !== undefined) sent.set('Content-Type', 'application/json');
+      if (asks.key !== undefined) sent.set('Idempotency-Key', asks.key);
+      const response = await fetch(`${base}${address}`, {
+        method,
+        headers: sent,
+        ...(asks.body === undefined ? {} : { body: JSON.stringify(asks.body) }),
+        // Answers are about one person: nothing keeps them. And the API never sends anyone to another address.
+        cache: 'no-store',
+        redirect: 'error',
+        signal: stop.signal,
+      });
+      return await read(response);
     } catch {
       return failed('NO_ANSWER');
+    } finally {
+      clearTimeout(deadline);
+      asks.signal?.removeEventListener('abort', end);
     }
   };
   return ask as Api;

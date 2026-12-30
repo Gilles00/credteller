@@ -82,6 +82,11 @@ function json(content, where) {
 
 /** What a call needs, and what it answers when all is well. */
 function callOf(contract, operation, shared, where) {
+  only(
+    operation,
+    'operationId tags summary description security deprecated parameters requestBody responses'.split(' '),
+    where,
+  );
   const groups = { path: [], query: [] };
   let key = false;
   for (const given of [...shared, ...(operation.parameters ?? [])]) {
@@ -99,6 +104,7 @@ function callOf(contract, operation, shared, where) {
     return `readonly ${group}${required.length > 0 ? '' : '?'}: ${objectOf({ properties, required }, `${where} ${group}`)};`;
   });
   if (operation.requestBody) {
+    only(operation.requestBody, ['description', 'required', 'content'], `${where} body`);
     const { content, required = false } = operation.requestBody;
     rows.push(`readonly body${required ? '' : '?'}: ${json(content, `${where} body`)};`);
   }
@@ -106,6 +112,7 @@ function callOf(contract, operation, shared, where) {
     rows.push('/** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */');
   if (key) rows.push('readonly key: string;');
   const good = Object.entries(operation.responses).filter(([status]) => status.startsWith('2'));
+  for (const [status, answer] of good) only(answer, ['description', 'headers', 'content'], `${where} ${status}`);
   if (good.length === 0) throw new Error(`${where}: no answer for when all is well`);
   rows.push(`readonly answer: ${union(good.map(([status, { content }]) => json(content, `${where} ${status}`)))};`);
   return `{\n${rows.join('\n')}\n}`;

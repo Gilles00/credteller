@@ -24,6 +24,8 @@ const LEVELS = {
   'optional-response-header-removed': 'err',
   'response-property-enum-value-removed': 'err',
   'response-mediatype-enum-value-removed': 'err',
+  // The apps' calls have these names.
+  'api-operation-id-removed': 'err',
   // Called old first, and then taken away: also only in /v2.
   'api-path-removed-with-deprecation': 'err',
   'api-removed-with-deprecation': 'err',
@@ -61,6 +63,8 @@ async function oasdiff() {
 
 /** What was taken away between two contracts, one line for each. Nothing when a change only adds. */
 export async function takenAway(before, after) {
+  // oasdiff says nothing about what goes after this date.
+  if (/x-sunset/i.test(after)) return ['x-sunset is a day to take something away, and within /v1 nothing goes'];
   const program = await oasdiff();
   const folder = mkdtempSync(path.join(tmpdir(), 'credteller-contract-'));
   try {
