@@ -265,9 +265,11 @@ its documentation names no switch for either. In its settings, take what there i
    |---|---|
    | `EMAIL_CARRIERS` | `mailjet,brevo` |
    | `EMAIL_FROM` | `staging@credteller.com` |
-   | `EMAIL_KEY_MAILJET` (Sensitive) | The public and the private key, with a colon between them |
-   | `EMAIL_KEY_BREVO` (Sensitive) | The key |
+   | `EMAIL_KEY_MAILJET` (Sensitive) | The API key and the secret key, with a colon between them and no space |
+   | `EMAIL_KEY_BREVO` (Sensitive) | The API key. It begins with `xkeysib-`. The one that begins with `xsmtpsib-` is for SMTP, and doesn't work here |
    | `EMAIL_ONLY_TO` (Sensitive) | Who may get email from staging: your own addresses in small letters, with commas between them. `name+anything@…` counts as `name@…`, so one mailbox can play many people |
+
+   No SMTP settings: the API talks to both companies over HTTPS, which also tells it what became of an email.
 
 5. The next merge to `develop` uses them. Sooner: **Actions →** the last run of `develop` **→ Re-run all jobs**. A wrong setting stops the deployment and says which.
 
