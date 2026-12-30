@@ -8,6 +8,8 @@ export interface Kind {
     link: (proof: string) => Promise<Answer<NextStep>>;
     forgotPassword: (email: string) => Promise<Answer<NextStep>>;
     newPassword: (password: string, ticket: string | undefined) => Promise<Answer<NextStep>>;
+    /** This browser can't go on from the step where it is. */
+    forget: () => Promise<unknown>;
   };
   /** How many characters a password has at least. The API decides. */
   shortestPassword: number;

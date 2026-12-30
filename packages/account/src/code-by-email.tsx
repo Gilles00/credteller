@@ -71,6 +71,7 @@ export function useCodeByEmail(
   const restart = (problem?: Trouble): void => {
     setTrouble(problem);
     setAsked(false);
+    setInstead(undefined);
   };
 
   return {

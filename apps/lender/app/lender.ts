@@ -8,6 +8,7 @@ export const LENDER: Kind = {
     link: (proof) => api('signInLink', { body: { proof } }),
     forgotPassword: (email) => api('forgotPassword', { body: { email } }),
     newPassword: (password, ticket) => api('newPassword', { body: { password, ...(ticket ? { ticket } : {}) } }),
+    forget: () => api('signInForget'),
   },
   shortestPassword: 8,
   emailLabel: 'Your email',

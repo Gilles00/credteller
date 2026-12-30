@@ -123,10 +123,12 @@ test('what was typed is gone after 15 minutes, and also from the page of a link'
 });
 
 test('back from a new password opens the start, and the code that was used is no use any more', async ({ page }) => {
+  const ended = await answers(page, 'sign-in/forget', { status: 204 });
   await toTheNewPassword(page);
   await first(page).fill('horse battery 9');
   await changeEmail(page).click();
   await expect(title(page, 'Forgot your password?')).toBeVisible();
+  await expect.poll(() => ended.length).toBe(1);
   // So "too soon" for another one can't open its page again.
   await answers(page, 'forgot-password', problem(429, 'TOO_MANY_REQUESTS', 30), next('code'));
   await button(page, 'Send code').click();
@@ -223,7 +225,17 @@ test('a link for a new password goes on to it, and one for two businesses to the
   await page.goto('/sign-in/link?again#abc');
   await button(page, 'Continue').click();
   await expect(title(page, 'Choose a business')).toBeVisible();
+  let end = (): void => undefined;
+  await page.route('**/api/v1/sign-in/forget', async (route) => {
+    await new Promise<void>((resolve) => (end = resolve));
+    await route.fulfill({ status: 204 });
+  });
   await changeEmail(page).click();
+  // It takes the cookie of this step, so the next one waits for it.
+  await expect(title(page, 'Continue to CredTeller')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/sign-in\/link/);
+  end();
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
 });
 
