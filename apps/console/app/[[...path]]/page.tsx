@@ -1,28 +1,23 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { List } from '@credteller/ui';
+import { onlySignedIn, type Search } from '@credteller/account/signed-in';
 
-import { ConsoleFrame } from '../console-frame.tsx';
-import { whoIsIt } from '../me.ts';
-import { canOpen, menusFor, pageAt } from '../pages.ts';
+import { pageAt } from '../pages.ts';
+import { NotBuiltYet } from './not-built-yet.tsx';
+
+interface Props {
+  params: Promise<{ path?: string[] }>;
+  searchParams: Promise<Search>;
+}
 
 // Stands in for every page that isn't built yet, so that each menu item leads somewhere. A page that gets a folder of its
 // own takes the place of this one, milestone by milestone.
-export default async function Page({ params }: Readonly<{ params: Promise<{ path?: string[] }> }>): Promise<ReactNode> {
+export default async function Page({ params, searchParams }: Readonly<Props>): Promise<ReactNode> {
   const { path = [] } = await params;
-  const page = pageAt(`/${path.join('/')}`);
+  const address = `/${path.join('/')}`;
+  const page = pageAt(address);
   if (!page) notFound();
-  const me = await whoIsIt();
-  const { first, more } = menusFor(me);
-  if (page.href === '/' && !canOpen(me, page)) redirect(first.href);
-  return (
-    <ConsoleFrame me={me} page={page}>
-      {page.href === '/more' ? (
-        <List label="More" items={more.map(({ href, label, icon }) => ({ key: href, title: label, icon, href }))} />
-      ) : (
-        <p className="ct-body-default text-text-secondary">This page is being built.</p>
-      )}
-    </ConsoleFrame>
-  );
+  await onlySignedIn(address, await searchParams);
+  return <NotBuiltYet page={page} />;
 }
