@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable, Iterator
 from email.message import Message
 from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
@@ -17,6 +18,7 @@ from django.test import override_settings
 from psycopg import sql
 
 from credteller.core import problems
+from credteller.core.sessions import token_hash
 from credteller.settings.env import Sentry
 
 ADMIN_URL = os.environ.get("TEST_ADMIN_DATABASE_URL", "")
@@ -108,3 +110,51 @@ def fake_sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeSentry]:
     monkeypatch.setattr(problems, "_memory", problems._Memory())
     with override_settings(SENTRY=Sentry(key="a" * 32, host="o1.ingest.us.sentry.io", project="7")):
         yield fake
+
+
+# The people of the examples in Figma, each signed in with the token of their name. None of them is real.
+KATO = UUID("6f1e1c1e-0000-4000-8000-000000000001")
+NTINDA = UUID("6f1e1c1e-0000-4000-8000-000000000002")
+_PEOPLE = """
+    insert into app.company (id, legal_name) values (%(kato)s, 'Kato Quick Loans'), (%(ntinda)s, 'Ntinda Small Loans');
+    insert into app.branch (company_id, name)
+      values (%(kato)s, 'Mbarara'), (%(kato)s, 'Ishaka'), (%(ntinda)s, 'Kampala');
+    insert into app.user (company_id, is_owner, all_branches, status, name, email) values
+      (%(kato)s, true, true, 'active', 'Brian Kato', 'brian@example.com'),
+      (%(ntinda)s, true, true, 'active', 'Ritah Nankya', 'ritah@example.com');
+    insert into app.user (company_id, role_id, status, name, email)
+      select %(kato)s, id, 'active', 'Patience Atuhaire', 'patience@example.com' from app.role where name = 'Cashier';
+    insert into app.user_branch (company_id, user_id, branch_id)
+      select u.company_id, u.id, b.id from app.user u join app.branch b using (company_id)
+      where u.name = 'Patience Atuhaire' and b.name = 'Mbarara';
+    insert into app.staff_user (role_id, status, name, email)
+      select r.id, 'active', p.name, p.email from (values ('Main admin', 'Sarah Nambi', 'sarah@example.com'),
+        ('Finance officer', 'Peace Akello', 'peace@example.com'), ('Sales rep', 'Esther Nakimuli', 'esther@example.com')
+      ) p (role, name, email) join app.staff_role r on r.name = p.role;
+"""
+SIGNED_IN = """
+    insert into private.session (token_hash, user_id, staff_user_id)
+    select %s, (select id from app.user where name = %s), (select id from app.staff_user where name = %s)
+"""
+_NOBODY = """
+    delete from private.session; delete from app.user_branch; delete from app.user; delete from app.staff_user;
+    delete from app.branch; delete from app.role where company_id is not null; delete from app.company;
+    truncate private.rate_limit, private.idempotency_key;
+"""
+
+
+def token_of(name: str) -> str:
+    return (name.replace(" ", "-") + "-").ljust(43, "x")
+
+
+@pytest.fixture
+def people(database: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> Iterator[None]:
+    with admin_db.transaction():
+        for statement in _PEOPLE.split(";\n"):
+            if statement.strip():
+                admin_db.execute(statement, {"kato": KATO, "ntinda": NTINDA})
+        names = admin_db.execute("select name from app.user union all select name from app.staff_user").fetchall()
+        for (name,) in names:
+            admin_db.execute(SIGNED_IN, (token_hash(token_of(str(name))), name, name))
+    yield
+    admin_db.execute(_NOBODY)

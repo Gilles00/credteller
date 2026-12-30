@@ -1,11 +1,12 @@
-"""The base of every endpoint. An endpoint must say who may open it and how often, or the app doesn't start."""
+"""The base of every endpoint. It must say who may open it, what they need and how often, or the app doesn't start."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 from typing import Any, ClassVar
 
+from django.conf import settings
 from django.db import DatabaseError
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
@@ -17,14 +18,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from credteller.core.db import Caller, request_transaction
+from credteller.core.access import Feature, Need, Needs, Only, Person, Right, StaffFeature, by_method
+from credteller.core.db import Caller, Role, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.idempotency import once
 from credteller.core.limits import Limit, count_person, count_visitor
+from credteller.core.origin import comes_from
 from credteller.core.permissions import DenyAll
+from credteller.core.sessions import hold_session, who_is_it
 from credteller.core.visitor import visitor_address
 
 CHANGES = frozenset({"post", "put", "patch", "delete"})
+NOT_SIGNED_IN = OpenApiResponse(description="Nobody is signed in, or not any more")
+NOT_ALLOWED = OpenApiResponse(description="Not with this role, or not from this app")
+NOT_JSON = OpenApiResponse(description="A body that isn't JSON")
 TOO_MANY = OpenApiResponse(description="Too many requests. Retry-After says how many seconds to wait")
 
 
@@ -36,17 +43,34 @@ class Access(StrEnum):
     CLOCK = "clock"  # Nobody's session: a call that the database signed (credteller/core/jobs.py).
 
 
+# Who has an account here so far. Borrowers follow in M11, and until then theirs stay closed.
+SIGNED_IN = {Access.LENDER: Role.LENDER, Access.STAFF: Role.STAFF}
+# The app of each kind of person (settings.APP_ORIGINS). A visitor can be in any of the three.
+APPS = {Access.LENDER: ("lender",), Access.STAFF: ("console",), Access.BORROWER: ("web",)}
+# What each kind of person can be given. Both have a feature "network", so one of the wrong kind would look right.
+KINDS: Mapping[Access, tuple[type, ...]] = {Access.LENDER: (Feature,), Access.STAFF: (StaffFeature, Right)}
+
+
 class ApiView(APIView):
     """Runs the handler inside the request's one transaction, as the person who sent it."""
 
     access: ClassVar[Access]
     limit: ClassVar[Limit]
+    # What someone needs for each method (credteller/core/access.py).
+    needs: ClassVar[Mapping[str, Need]] = by_method()
     uses_database: ClassVar[bool] = True
     # For an endpoint that takes only something small, so that nobody can make it read something large.
     most_bytes: ClassVar[int | None] = None
     # Something that changes needs an Idempotency-Key, and its answer is kept for a while. Where that can't be, say here
     # why sending it twice does no harm: for a visitor, who has no kept answers, and where the answer holds a secret.
     safe_twice: ClassVar[str | None] = None
+    # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
+    from_anywhere: ClassVar[str | None] = None
+
+    # Only for signing out: it takes away the session that every other request holds on to.
+    ends_session: ClassVar[bool] = False
+
+    person: Person  # Who is signed in. Not there for a visitor.
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -63,13 +87,42 @@ class ApiView(APIView):
         changes = any(hasattr(cls, method) for method in CHANGES)
         if changes and not cls.safe_twice and not signed_in:
             raise TypeError(f"{cls.__name__} can't keep its answers: say in safe_twice why sending twice does no harm")
-        # Also closed for the clock: its endpoint opens itself, once it has checked the signature.
-        cls.permission_classes = [AllowAny] if cls.access is Access.PUBLIC else [DenyAll]
+        cls._check_needs()
+        # Open for who has an account, because _answer looks at the session and the role before the handler runs. Closed
+        # for the clock: its endpoint opens itself, once it has checked the signature.
+        cls.permission_classes = [AllowAny] if cls.access in {Access.PUBLIC, *SIGNED_IN} else [DenyAll]
 
-    def caller(self, _request: Request) -> Caller:
+    @classmethod
+    def _check_needs(cls) -> None:
+        methods = {method for method in ("get", *CHANGES) if hasattr(cls, method)}
+        if set(cls.needs) != (methods if cls.access not in {Access.PUBLIC, Access.CLOCK} else set()):
+            raise TypeError(f"{cls.__name__} must say what each of its methods needs: needs = by_method(get=…)")
+        for need in cls.needs.values():
+            what = need.feature if isinstance(need, Needs) else need
+            if not isinstance(what, (Only, *KINDS.get(cls.access, ()))):
+                raise TypeError(f"{cls.__name__} needs {what!r}, which nobody who opens it can have")
+
+    def caller(self, request: Request) -> Caller:
         if self.access is Access.PUBLIC:
             return Caller()
-        raise ApiError("NOT_SIGNED_IN")  # M1 reads the session here, and checks role, plan and branch before once().
+        person = who_is_it(request._request, SIGNED_IN[self.access])
+        if person is None:
+            raise ApiError("NOT_SIGNED_IN")
+        self.person = person
+        return person.caller
+
+    def _check_role(self, method: str) -> None:
+        need = self.needs.get("get" if method == "head" else method)
+        if need is None:
+            raise MethodNotAllowed(method)
+        if not self.person.may(need):
+            raise ApiError("NOT_ALLOWED")
+
+    def _check_origin(self, request: HttpRequest) -> None:
+        if self.access is Access.CLOCK or self.from_anywhere:
+            return
+        if not comes_from(request, [settings.APP_ORIGINS[app] for app in APPS.get(self.access, settings.APP_ORIGINS)]):
+            raise ApiError("NOT_ALLOWED")
 
     def _count_visitor(self, request: HttpRequest) -> None:
         try:
@@ -82,10 +135,16 @@ class ApiView(APIView):
     def _answer(self, request: Request, handler: Callable[..., Response]) -> Response:
         if not self.uses_database or self.access is Access.CLOCK:  # Background work has a transaction for each piece.
             return handler(request, *self.args, **self.kwargs)
+        method = (request.method or "").lower()
         caller = self.caller(request)
         count_person(self.limit, caller)
+        if self.access is not Access.PUBLIC:
+            self._check_role(method)
         with request_transaction(caller):
-            if (request.method or "").lower() in CHANGES and not self.safe_twice:
+            # Again, and now for as long as the work takes: they can be signed out since `caller` looked.
+            if self.access is not Access.PUBLIC and not self.ends_session and not hold_session():
+                raise ApiError("NOT_SIGNED_IN")
+            if method in CHANGES and not self.safe_twice:
                 return once(request._request, lambda: handler(request, *self.args, **self.kwargs))
             return handler(request, *self.args, **self.kwargs)
 
@@ -98,11 +157,15 @@ class ApiView(APIView):
             handler = getattr(self, method, None) if method in self.http_method_names else None
             if handler is None:
                 raise MethodNotAllowed(drf_request.method or "")
+            if method in CHANGES:
+                self._check_origin(request)
             # All of the body, before the first query: from then on this request holds one of the few connections to the
             # database, and a phone that sends slowly must not keep it from others.
             if self.most_bytes is not None and len(request.body) > self.most_bytes:
                 raise ApiError("TOO_LARGE")
-            _ = request.body
+            body = request.body
+            if body and method in CHANGES and request.content_type != "application/json":
+                raise ApiError("BAD_REQUEST")
             self._count_visitor(request)
             self.initial(drf_request, *args, **kwargs)
             response = self._answer(drf_request, handler)

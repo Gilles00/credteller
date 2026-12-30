@@ -69,7 +69,9 @@ def sentry(fake_sentry: FakeSentry, monkeypatch: pytest.MonkeyPatch) -> FakeSent
 
 
 def go_wrong(kind: str = "mistake") -> Any:
-    client = Client(headers={"x-forwarded-for": "102.1.2.3", "cookie": f"session={PHONE}"})
+    client = Client(
+        headers={"x-forwarded-for": "102.1.2.3", "cookie": f"session={PHONE}", "sec-fetch-site": "same-origin"}
+    )
     url = f"/v1/broken/Nakato-{NIN}?kind={kind}&q={PHONE}"
     return client.post(url, {"phone": PHONE}, content_type="application/json")
 
