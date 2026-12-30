@@ -27,6 +27,11 @@ begin
   if not found then
     return 'not_there';
   end if;
+  -- Who comes back begins anew. A row that someone works with at this moment is left: they still see this person as off, and
+  -- waiting for it could be waiting in a circle.
+  delete from private.login_challenge d where d.id in (
+    select c.id from private.login_challenge c join app.user u on u.email = c.email
+    where u.id = p_user and c.kind = 'lender' and c.purpose in ('sign_in', 'new_password') for update of c skip locked);
   perform private.write_down('user_turned_on', p_user);
   return 'on';
 end;
