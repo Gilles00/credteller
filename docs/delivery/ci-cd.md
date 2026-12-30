@@ -50,7 +50,7 @@ staging after the merge. The API has no previews of its own: a preview would nee
 | web | `pnpm audit`, the contract, that it takes nothing away and that the apps' types are made from it, ESLint, TypeScript, unit tests, the build, every app opened in Chrome |
 | security | Secrets in the code or its history, known holes in every lockfile, safe workflows |
 
-`codeql.yml` reads the code for security mistakes at the same time. `security.yml` runs every morning.
+`codeql.yml` reads the code for security mistakes at the same time. A false alarm is left out there by its rule and its file, with the reason, once Gordon says so; it is dismissed in the Security tab too. `security.yml` runs every morning.
 
 **The repository is public, and so are the logs of these checks.** They never show a secret, and for CodeQL only a number; the results
 are in the Security tab, which only we see. Nobody outside can start a check without Gordon's yes, and a pull request never gets a secret.

@@ -82,8 +82,9 @@ records out, closing the account, and an admin's change of prices or free access
 when most codes of the last 10 minutes didn't arrive (R28). Main admins don't depend on email. An owner who can't open their email any more
 is let back in by two staff members (F57).
 
-Passwords: at least 8 characters for owners and 12 for staff, and never one that is known from a leak. Only the first five
-characters of its hash are sent to the leak service, so the password can't be known from it. They are in `private.password`, and not in the table of the users,
+Passwords: at least 8 characters for owners and 12 for staff, with a letter and a number, and never one that is known from a leak. Only the first five
+characters of its hash are sent to the leak service (Have I Been Pwned), so the password can't be known from it. When that service doesn't answer, no new password is set, and
+it can be tried again; signing in never needs it. Each hash takes 46 MB and about a tenth of a second, and at most four are made at once in one server. They are in `private.password`, and not in the table of the users,
 where a later right to read could show them. One email address has one password, also when it owns two businesses. A new one signs that address out everywhere, with whoever is getting in at that moment, and
 an old one that was still being compared is worth nothing.
 

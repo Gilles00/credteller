@@ -11,6 +11,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from uuid import UUID
 
 from django.conf import settings
@@ -67,25 +68,48 @@ def _name(names: Mapping[str, str], which: str, longest: int = LONGEST_NAME) -> 
     return name if len(name) <= longest else name[: longest - 1].rstrip() + "…"
 
 
-def _sign_in_code(names: Mapping[str, str]) -> Words:
+_ONCE = (
+    "The code and the button work once, for 15 minutes, in the browser where you asked for them. If you didn't ask,"
+    " ignore this email{}. CredTeller will never ask you for the code by phone."
+)
+
+
+def _sign_in_code(app: str, names: Mapping[str, str]) -> Words:
     return Words(
         subject="Your code for CredTeller",
         title="Sign in to CredTeller",
         text=f"Hello {_name(names, 'person') or 'there'}, type this code where you are signing in, or tap the button:",
         button="Sign in",
-        small=(
-            "The code and the button work once, for 15 minutes. If you didn't ask for them, ignore this email."
-            " CredTeller will never ask you for the code by phone."
-        ),
+        small=_ONCE.format(""),
         why="You get this email because someone typed this address to sign in.",
-        app="lender",
+        app=app,
         page="/sign-in/link",
         has_code=True,
     )
 
 
-# One for each kind of message that a database function puts in.
-KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {"sign_in_code": _sign_in_code}
+def _new_password_code(app: str, names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your code for a new password",
+        title="Set a new password",
+        text=f"Hello {_name(names, 'person') or 'there'}, type this code on CredTeller, or tap the button:",
+        button="Set a new password",
+        small=_ONCE.format(": your password stays as it is"),
+        why="You get this email because someone asked for a new password for this address.",
+        app=app,
+        page="/sign-in/link",
+        has_code=True,
+    )
+
+
+# One for each kind of message that a database function puts in. A code is good for its own kind and for no other, so
+# staff and lenders each have theirs (private.words_for_code).
+KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
+    "sign_in_code": partial(_sign_in_code, "lender"),
+    "staff_sign_in_code": partial(_sign_in_code, "console"),
+    "new_password_code": partial(_new_password_code, "lender"),
+    "staff_new_password_code": partial(_new_password_code, "console"),
+}
 
 _TEXT = """{title}
 
