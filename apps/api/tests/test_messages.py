@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterator
 from typing import Any
 from uuid import uuid4
@@ -13,6 +14,9 @@ from django.db import DatabaseError, connection
 
 from credteller.core import jobs
 from credteller.core.db import Caller, execute, request_transaction
+from credteller.messages.carriers import NotTakenError
+from credteller.messages.codes import code_of, token_of
+from credteller.messages.words import Email
 from tests.test_jobs import call, signed
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("database", "_empty")]
@@ -35,7 +39,8 @@ def _empty(admin_db: Admin) -> Iterator[None]:
 
 def put(admin_db: Admin, *, job: str = "send_notice", to: str = "nakato@example.com", kind: str = "test") -> str:
     row = admin_db.execute(
-        "select private.put_message(%s, %s, %s, '{}', '15 minutes', %s)::text", (job, kind, to, uuid4())
+        "select private.put_message(%s, %s, %s, '{\"person\": \"Nakato\"}', '15 minutes', %s)::text",
+        (job, kind, to, uuid4()),
     ).fetchone()
     assert row
     return str(row[0])
@@ -107,3 +112,101 @@ def test_a_company_that_does_not_answer_is_asked_again(admin_db: Admin, monkeypa
     assert admin_db.execute("select error from private.job_run").fetchall() == [("TimeoutError",)]
     waits = "select vt - clock_timestamp() between '55 seconds' and '1 minute' from pgmq.q_notices"
     assert admin_db.execute(waits).fetchone() == (True,)
+
+
+class Company:
+    """Stands in for an email company: keeps what it gets, or fails as it is told."""
+
+    def __init__(self, name: str, problem: Exception | None = None) -> None:
+        self.name, self.problem = name, problem
+        self.got: list[tuple[str, Email]] = []
+
+    def send(self, to: str, email: Email) -> str | None:
+        assert not connection.in_atomic_block
+        if self.problem:
+            raise self.problem
+        self.got.append((to, email))
+        return "<1@company>"
+
+
+def refused(name: str) -> NotTakenError:
+    return NotTakenError(name, 400, refused=True)
+
+
+@pytest.mark.parametrize(
+    "problem", [NotTakenError("brevo", 503), refused("brevo"), TimeoutError(), ConnectionResetError()]
+)
+def test_when_the_first_company_fails_the_second_gets_it(admin_db: Admin, settings: Any, problem: Exception) -> None:
+    first, second = Company("brevo", problem), Company("mailjet")
+    settings.EMAIL_CARRIERS = [first, second]
+    message = put(admin_db, job="send_code", kind="sign_in_code")
+    assert work("codes") == (200, {"done": 1, "failed": 0})
+    assert what(admin_db, message) == ("sent", None, "mailjet")
+    assert [to for to, _ in second.got] == ["nakato@example.com"]
+
+
+def test_the_second_company_gets_nothing_when_the_first_took_it(admin_db: Admin, settings: Any) -> None:
+    first, second = Company("brevo"), Company("mailjet")
+    settings.EMAIL_CARRIERS = [first, second]
+    message = put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert what(admin_db, message) == ("sent", None, "brevo")
+    assert second.got == []
+
+
+def test_when_both_are_away_it_is_tried_again(admin_db: Admin, settings: Any) -> None:
+    settings.EMAIL_CARRIERS = [Company("brevo", refused("brevo")), Company("mailjet", NotTakenError("mailjet", 503))]
+    message = put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 0, "failed": 1})
+    assert what(admin_db, message) == ("waiting", None, None)
+
+
+def test_when_both_refuse_the_message_it_is_not_sent(admin_db: Admin, settings: Any) -> None:
+    settings.EMAIL_CARRIERS = [Company("brevo", refused("brevo")), Company("mailjet", refused("mailjet"))]
+    message = put(admin_db, kind="sign_in_code")
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert what(admin_db, message) == ("not_sent", "refused", None)
+
+
+@pytest.mark.parametrize(
+    ("to", "goes"),
+    [
+        ("nakato@example.com", True),
+        ("Nakato+borrower@Example.com", True),
+        ("other@example.com", False),
+        ("nakato@example.com.evil.test", False),
+        ("other+nakato@example.com", False),
+    ],
+)
+def test_on_staging_only_the_list_gets_email(admin_db: Admin, settings: Any, to: str, goes: bool) -> None:
+    company = Company("brevo")
+    settings.EMAIL_CARRIERS, settings.EMAIL_ONLY_TO = [company], frozenset({"nakato@example.com"})
+    message = put(admin_db, kind="sign_in_code", to=to)
+    assert work() == (200, {"done": 1, "failed": 0})
+    assert what(admin_db, message) == (("sent", None, "brevo") if goes else ("not_sent", "not_on_the_list", None))
+    assert len(company.got) == goes
+
+
+def test_a_code_is_in_no_table_queue_or_log(admin_db: Admin, settings: Any, capfd: pytest.CaptureFixture[str]) -> None:
+    company = Company("mailjet")
+    settings.EMAIL_CARRIERS = [Company("brevo", NotTakenError("brevo", 500)), company]
+    message = put(admin_db, job="send_code", kind="sign_in_code")
+    assert work("codes") == (200, {"done": 1, "failed": 0})
+    row = admin_db.execute("select secret_id from private.message where id = %s", (message,)).fetchone()
+    assert row
+    code, token = code_of(row[0]), token_of(row[0])
+    [(_, email)] = company.got
+    assert token in email.text, "the email itself has it"
+    tables = admin_db.execute(
+        "select format('%I.%I', schemaname, tablename) from pg_tables"
+        " where schemaname in ('app', 'private', 'register', 'audit', 'pgmq', 'net')"
+    ).fetchall()
+    assert ("private.message",) in tables
+    text = "".join(str(admin_db.execute(f"select t::text from {name} t").fetchall()) for (name,) in tables)
+    out = "".join(capfd.readouterr())
+    assert "email_not_taken" in out
+    for place in (text, out):
+        assert token not in place
+        assert f"{code[:3]} {code[3:]}" not in place
+        assert not re.search(rf"(?<![0-9a-f.-]){code}(?![0-9a-f-])", place)
+    assert "nakato@example.com" not in out

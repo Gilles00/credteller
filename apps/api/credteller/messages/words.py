@@ -129,9 +129,10 @@ CredTeller by Loomatic Systems · {{why}}</td></tr>
 """
 
 
-def write(kind: str, names: Mapping[str, str], secret_id: UUID) -> Email:
+def write(kind: str, names: Mapping[str, str], secret_id: UUID | None) -> Email:
     words = KINDS[kind](names)
-    code = code_of(secret_id) if words.has_code else ""
+    code = code_of(secret_id) if secret_id and words.has_code else ""
+    proof = f"#{token_of(secret_id)}" if secret_id else ""
     spaced = f"{code[:3]} {code[3:]}".strip()  # As in Figma. Whoever reads the code takes the space out.
     parts = {
         "title": words.title,
@@ -140,7 +141,7 @@ def write(kind: str, names: Mapping[str, str], secret_id: UUID) -> Email:
         "small": words.small,
         "why": words.why,
         # After #, so that it is in no server's log: neither ours nor one on the way.
-        "link": f"{settings.APP_ORIGINS[words.app]}{words.page}#{token_of(secret_id)}",
+        "link": f"{settings.APP_ORIGINS[words.app]}{words.page}{proof}",
     }
     safe = {name: html.escape(part) for name, part in parts.items()}
     return Email(

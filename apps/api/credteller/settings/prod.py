@@ -1,7 +1,7 @@
 """Settings on Vercel: staging and production, each its own Vercel project. Values come only from Vercel's variables."""
 
 from credteller.settings.base import *  # noqa: F403
-from credteller.settings.env import Env, database_from_url, sentry_from_url
+from credteller.settings.env import Env, carriers_from, database_from_url, origins_from, sentry_from_url
 
 MIN_KEY_LENGTH = 32
 
@@ -41,5 +41,17 @@ if set(JOB_SIGNING_KEYS) & set(VISITOR_SIGNING_KEYS):
 SENTRY = sentry_from_url(env, "SENTRY_DSN")
 if SENTRY is None and APP_ENV == "production":
     env.problem("SENTRY_DSN is not set")
+
+# Where the buttons in emails lead. The deployment hands it on from GitHub, like APP_VERSION.
+APP_ORIGINS = origins_from(env, "APP_ORIGINS")
+# Staging works without a company, for the same reason. Real people need two: a code has to arrive when one is down.
+EMAIL_CARRIERS = carriers_from(env)
+EMAIL_ONLY_TO = frozenset(env.items("EMAIL_ONLY_TO")) if APP_ENV != "production" else None
+if APP_ENV == "production" and len(EMAIL_CARRIERS) < 2:  # noqa: PLR2004
+    env.problem("EMAIL_CARRIERS must name two companies")
+if APP_ENV == "production" and env.items("EMAIL_ONLY_TO"):
+    env.problem("EMAIL_ONLY_TO is for staging")
+if any(address != address.lower() or "+" in address for address in EMAIL_ONLY_TO or ()):
+    env.problem("EMAIL_ONLY_TO must have addresses in small letters, without a +")
 
 env.check()
