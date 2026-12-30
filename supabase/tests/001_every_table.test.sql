@@ -2,12 +2,24 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(11);
+select plan(13);
 
 select is_empty('select private.tables_without_rls()', 'row-level security is on and forced on every table');
 
 create table app.forgotten (id uuid primary key);
 select results_eq('select private.tables_without_rls()', array['app.forgotten'], 'a table without it is found');
+
+-- A change that nobody wrote down is refused at the end of the transaction, on every table of app.
+create function pg_temp.unwatched() returns setof text language sql as $$
+  select c.relname::text from pg_class c where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p') and not exists (
+    select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgenabled = 'O' and pg_get_triggerdef(t.oid) = format(
+      'CREATE CONSTRAINT TRIGGER must_be_written_down AFTER INSERT OR DELETE OR UPDATE ON %s DEFERRABLE INITIALLY DEFERRED '
+      'FOR EACH ROW WHEN ((current_setting(''role''::text) ~~ ''ct\_%%''::text)) EXECUTE FUNCTION private.must_be_written_down()',
+      c.oid::regclass))
+$$;
+select results_eq('select pg_temp.unwatched()', array['forgotten'], 'a table that forgets the record is found');
+drop table app.forgotten;
+select is_empty('select pg_temp.unwatched()', 'and no other does');
 
 -- Also a right on one column only.
 create function pg_temp.reached(p_schemas text[], p_roles text[]) returns setof text language sql as $$

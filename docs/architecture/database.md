@@ -48,6 +48,10 @@ create policy lender on app.follow_up for all to ct_lender
   using (company_id = (select private.company_id()))
   with check (company_id = (select private.company_id()));
 grant select, insert on app.follow_up to ct_lender;
+
+create constraint trigger must_be_written_down after insert or update or delete on app.follow_up
+  deferrable initially deferred for each row when (pg_catalog.current_setting('role') like 'ct\_%')
+  execute function private.must_be_written_down();
 ```
 
 - `company_id` on every row that belongs to a lender, first in its indexes, and part of every reference between them.
@@ -70,6 +74,21 @@ grant select, insert on app.follow_up to ct_lender;
 - Such a function is `security definer`, has `set search_path = ''`, names everything in full, types too (`pg_catalog.uuid`),
   checks the caller itself, and can be run only by the role that needs it.
 - The API's roles make nothing in the database, also no temporary tables, functions or types.
+
+## The record
+
+`audit.entry` says what was done: who, when, what, the old and the new value, and why. It only grows: a trigger refuses every
+change, also to whoever keeps the database.
+
+- **A command writes a line for each thing it changes,** in the same transaction, with `private.write_down`. Who it was and at
+  which lender comes from the session, and can't be given.
+- **Only named fields.** A migration that brings a command adds its kind to `audit.kind`, with the fields that may be in a line. Any other
+  field is refused, and no kind can name a password, a code, a token or a NIN. A full NIN that someone typed in a text is taken out.
+- **No change without a line.** Every table in `app` has the trigger `must_be_written_down`: when one of the API's roles changed
+  something and the transaction wrote no line, the database undoes all of it at the end. It asks for one line, not for the right one: that
+  is for the command's own test.
+- A new password, joining as staff and a new authenticator app write their own line, because nobody is signed in yet.
+- The owner reads the lines of their business, and staff with the right to it those of the staff.
 
 ## The register
 
