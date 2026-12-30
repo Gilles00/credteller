@@ -162,6 +162,11 @@ export function ChangeRole({ me, user, confirm, onDone, onChanged, onClose }: Ch
                 : whatChanges(first, user.access, chosen.access, moved ? { from: now, to: where } : undefined)}
             </Banner>
           </div>
+          {user.status === 'off' ? (
+            <p className="ct-body-default text-text-secondary">
+              {first}&apos;s access stays off. This counts when you turn it on again.
+            </p>
+          ) : null}
         </>
       ) : error ? (
         <DidNotLoad onRetry={refetch}>{wordsFor(error.failure.code).text}</DidNotLoad>

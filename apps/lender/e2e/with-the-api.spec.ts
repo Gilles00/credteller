@@ -199,7 +199,7 @@ test('an owner invites someone, who joins once, gets another role, and is out un
   await page.getByLabel('Full name').fill(name);
   await page.getByLabel('Phone number').fill('0772 640 318');
   await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByLabel('Role').selectOption('Cashier');
+  await page.getByLabel('Role', { exact: true }).selectOption('Cashier');
   await page.getByLabel('Branch').selectOption('Mbarara');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText(`Invitation sent to ${name}`)).toBeVisible();
@@ -257,4 +257,59 @@ test('an owner invites someone, who joins once, gets another role, and is out un
   await expect(theirs).toHaveURL(/\/(collections)?$/);
   expect(await me(theirs)).toMatchObject({ name, role: 'Loan officer', branches: [{ name: 'Ishaka' }] });
   await other.close();
+});
+
+test('an owner makes a role, changes it and takes it away, and a changed Accountant is a copy', async ({
+  page,
+  isMobile,
+}) => {
+  // roles.spec.ts looks at both widths. Signing in once more here would be too often for one address.
+  test.skip(!isMobile, 'what the API does is the same on every width');
+  const name = 'Teller';
+  const last = await newest(page);
+  await page.goto('/sign-in?back=/settings/roles');
+  await ask(page, 'brian@example.com', 'horse battery 9');
+  await typeTheCode(page, 'brian@example.com', last);
+  const open = async (role: string): Promise<void> => {
+    await page
+      .getByRole('link', { name: new RegExp(`^${role}`) })
+      .filter({ visible: true })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: role })).toBeVisible();
+  };
+  const press = (button: string) => page.getByRole('button', { name: button }).filter({ visible: true }).click();
+  const level = (feature: string, word: string) =>
+    page.getByRole('group', { name: feature }).getByRole('radio', { name: word, exact: true });
+  const takeAway = async (): Promise<void> => {
+    await press('Take away');
+    await page.getByRole('dialog').getByRole('button', { name: 'Take away' }).click();
+    await expect(page).toHaveURL('/settings/roles');
+  };
+
+  await page.getByRole('link', { name: 'Create a role' }).filter({ visible: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Start from').selectOption('Accountant');
+  await level('Reports', 'No').click();
+  await press('Save role');
+  await expect(page).toHaveURL('/settings/roles');
+  await open(name);
+  await expect(level('Reports', 'No')).toBeChecked();
+  await expect(level('Plan, checks and payments', 'Change')).toBeChecked();
+  await page.getByLabel('Name', { exact: true }).fill('cashier');
+  await press('Save role');
+  await expect(page.getByText('There is a role with this name already')).toBeVisible();
+  await page.getByRole('link', { name: 'Cancel' }).filter({ visible: true }).click();
+  await open(name);
+  await takeAway();
+  await expect(page.getByText(name, { exact: true })).toHaveCount(0);
+
+  // Someone has this one. They get the copy, which then has to stay.
+  await open('Accountant');
+  await expect(page.getByText('Give them another role first.')).toHaveCount(0);
+  await level('Borrowers and consent forms', 'See').click();
+  await press('Save role');
+  await expect(page).toHaveURL('/settings/roles');
+  await open('Accountant');
+  await expect(level('Borrowers and consent forms', 'See')).toBeChecked();
+  await expect(page.getByText('1 user. Give them another role first.')).toBeVisible();
 });

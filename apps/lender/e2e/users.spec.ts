@@ -34,7 +34,7 @@ const open = async (page: Page, name: string): Promise<void> => {
 async function fill(page: Page): Promise<void> {
   await page.getByLabel('Full name').fill(' Patience Atuhaire ');
   await page.getByLabel('Email', { exact: true }).fill('patience@example.com');
-  await page.getByLabel('Role').selectOption('Cashier');
+  await page.getByLabel('Role', { exact: true }).selectOption('Cashier');
   await page.getByLabel('Branch').selectOption('Mbarara');
 }
 
@@ -68,7 +68,7 @@ test('the owner sees everyone, where they work, and how many more fit', async ({
     await expect(shown(page, 'Not yet')).toBeVisible();
     await expect(shown(page, /19 Dec.*16:40/)).toHaveCount(3);
     await expect(page.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/settings/plans');
-    await expect(page.locator('nav a[aria-current=page]:visible')).toHaveText('Settings');
+    await expect(page.locator('nav[aria-label=Menu] a[aria-current=page]:visible')).toHaveText('Settings');
   }
   await fits(page);
 });
@@ -114,7 +114,7 @@ test('an owner adds a cashier, who gets one invitation also after a lost answer'
   await button(page, 'Send invitation').click();
   await expect(box.getByText('Type their full name, on one line.')).toBeVisible();
   await expect(page.getByLabel('Full name')).toBeFocused();
-  await expect(page.getByLabel('Role')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Role', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   expect(bodies).toEqual([]);
   await fill(page);
   await expect(box.getByText('What a cashier can do')).toBeVisible();

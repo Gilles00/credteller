@@ -92,9 +92,9 @@ export function Frame(props: FrameProps): ReactNode {
           {props.children}
         </main>
         {props.action ? (
-          <div className="sticky bottom-0 flex flex-col border-t border-border-default bg-surface-card px-4 pt-4 pb-[calc(var(--ct-space-16)+env(safe-area-inset-bottom))] lg:hidden">
+          <footer className="sticky bottom-0 flex flex-col border-t border-border-default bg-surface-card px-4 pt-4 pb-[calc(var(--ct-space-16)+env(safe-area-inset-bottom))] lg:hidden">
             {props.action}
-          </div>
+          </footer>
         ) : null}
         {back || bar.length === 0 ? null : <BottomBar items={bar} current={barCurrent} />}
       </div>
