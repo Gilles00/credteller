@@ -12,13 +12,13 @@ catalog:
   '@types/node': 26.6.12
   '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
-  lucide-react: 1.94.0
+  lucide-react: 1.95.0
   next: 16.5.3
   react: 19.3.1
   react-dom: 19.3.1
   tailwindcss: 4.3.5
   typescript: 7.1.2
-  vite: 8.4.4
+  vite: 8.4.5
   vitest: 5.1.2
 
 # A release is installed only 7 days after it came out, so that a hijacked release is found by others first. Strict:
