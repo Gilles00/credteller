@@ -1,7 +1,7 @@
 'use client';
 
 import { ShieldCheck } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { createApi } from '@credteller/api-client';
 import { AccountPage, Button, Input, LINK, Link, Note } from '@credteller/ui';
@@ -10,6 +10,7 @@ import { AfterCode } from './after-code.tsx';
 import { useCodeByEmail } from './code-by-email.tsx';
 import { CodePage } from './code-page.tsx';
 import { TroubleBanner, type Trouble } from './trouble.tsx';
+import { useWhenOver } from './waiting.ts';
 
 const api = createApi('/api/v1');
 
@@ -28,16 +29,8 @@ export function SignIn({ to }: { to: string }): ReactNode {
     restart(problem);
   };
 
-  const keepsPassword = asked && password !== '' && !busy;
-  useEffect(() => {
-    if (!keepsPassword) return undefined;
-    // By the clock, because a computer that slept doesn't count.
-    const timer = setInterval(() => {
-      if (Date.now() >= sent.until) startAgain({ code: 'CODE_ENDED', until: undefined });
-    }, 1000);
-    return () => {
-      clearInterval(timer);
-    };
+  useWhenOver(asked && password !== '' && !busy ? sent.until : undefined, () => {
+    startAgain({ code: 'CODE_ENDED', until: undefined });
   });
 
   if (asked) {
@@ -88,6 +81,9 @@ export function SignIn({ to }: { to: string }): ReactNode {
       <div className="flex">
         <Link
           href={to === '/' ? '/forgot-password' : `/forgot-password?back=${encodeURIComponent(to)}`}
+          onClick={(event) => {
+            if (busy) event.preventDefault(); // An answer on its way could take the cookie of the other page.
+          }}
           className={LINK}
         >
           Forgot your password?

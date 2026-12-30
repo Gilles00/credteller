@@ -10,6 +10,7 @@ import {
   button,
   changeEmail,
   code,
+  forgotten,
   isPhone,
   next,
   problem,
@@ -94,6 +95,46 @@ test('who took too long for the new password starts again, and is told why', asy
   await expect(page.getByText('That code has ended')).toBeVisible();
 });
 
+test('what was typed is gone after 15 minutes, and also from the page of a link', async ({ page }) => {
+  await page.clock.install();
+  await toTheNewPassword(page);
+  await first(page).fill('horse battery 9');
+  await page.clock.runFor(14 * 60_000);
+  await expect(first(page)).toHaveValue('horse battery 9');
+  await page.clock.runFor(61_000);
+  await expect(title(page, 'Forgot your password?')).toBeVisible();
+  await expect(page.getByText('That code has ended')).toBeVisible();
+
+  await answers(page, 'sign-in/link', next('new_password'));
+  await page.goto('/sign-in/link#abc');
+  await button(page, 'Continue').click();
+  await expect(title(page, 'Set a new password')).toBeVisible();
+  await page.clock.runFor(15 * 60_000 + 1000);
+  // The link did work, so it isn't the link that is wrong.
+  await expect(page.getByText('That code has ended')).toBeVisible();
+  await expect(page.getByText("That link doesn't work")).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+});
+
+test('back from a new password makes the browser forget the code first, and then opens the start', async ({ page }) => {
+  test.skip(!isPhone(page), 'Figma draws the way back on a phone only');
+  await toTheNewPassword(page);
+  let answer = (): void => undefined;
+  let asked = 0;
+  await page.route('**/api/v1/sign-in/forget', async (route) => {
+    asked += 1;
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill(forgotten);
+  });
+  await changeEmail(page).click();
+  await expect.poll(() => asked).toBe(1);
+  await changeEmail(page).click();
+  await expect(title(page, 'Set a new password')).toBeVisible();
+  answer();
+  await expect(title(page, 'Forgot your password?')).toBeVisible();
+  expect(asked).toBe(1);
+});
+
 test('two taps save a new password once', async ({ page }) => {
   await toTheNewPassword(page);
   const saved = await answers(page, 'new-password', problem(503, 'UNAVAILABLE'));
@@ -136,6 +177,7 @@ test('a link for a new password goes on to it, and one for two businesses to the
   await page.goto('/sign-in/link?again#abc');
   await button(page, 'Continue').click();
   await expect(title(page, 'Choose a business')).toBeVisible();
+  await answers(page, 'sign-in/forget', forgotten);
   await changeEmail(page).click();
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
 });

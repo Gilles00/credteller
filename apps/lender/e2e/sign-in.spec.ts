@@ -9,6 +9,7 @@ import {
   axe,
   button,
   changeEmail,
+  forgotten,
   code,
   isPhone,
   next,
@@ -88,6 +89,8 @@ test('while an email is on its way nothing else can be asked', async ({ page }) 
   await button(page, 'Continue').click();
   await expect(page.getByLabel('Your email')).not.toBeEditable();
   await expect(page.getByLabel('Password')).not.toBeEditable();
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
   answer();
   await expect(title(page, 'Enter your sign-in code')).toBeVisible();
   await page.clock.runFor(46_000);
@@ -127,8 +130,10 @@ test('the password is kept in this page only, and no longer than another email c
   await code(page).fill('482193');
   await button(page, 'Sign in').click();
   await expect(title(page, 'Choose a business')).toBeVisible();
+  const forgot = await answers(page, 'sign-in/forget', forgotten);
   await changeEmail(page).click();
   await expect(password).toHaveValue('');
+  expect(forgot).toHaveLength(1);
 
   await toTheCode(page, 'horse battery 9');
   await page.clock.runFor(14 * 60_000);
@@ -278,7 +283,9 @@ test('the address never leads to another site', async ({ page }) => {
   await expect(page).toHaveURL('/');
 });
 
-test('nothing is wider than a small phone, and every target is at least 44 px', async ({ page }) => {
+test('the pages to sign in: nothing is wider than a small phone, and every target is at least 44 px', async ({
+  page,
+}) => {
   await answers(page, 'sign-in', next('code'));
   if (isPhone(page)) await page.setViewportSize({ width: 320, height: 640 });
   const small = (): Promise<unknown> =>
@@ -299,4 +306,19 @@ test('nothing is wider than a small phone, and every target is at least 44 px', 
   expect(await wider()).toBeLessThanOrEqual(0);
   await button(page, "I can't get my codes").click();
   await expect(page.getByText('Call CredTeller.')).toBeVisible();
+
+  await answers(page, 'sign-in/link', problem(410, 'CODE_ENDED'), next('new_password'));
+  for (const address of ['/forgot-password', '/sign-in/link#abc']) {
+    await page.goto(address);
+    expect(await small(), address).toEqual([]);
+    expect(await wider(), address).toBeLessThanOrEqual(0);
+  }
+  await button(page, 'Continue').click();
+  await expect(page.getByText("That link doesn't work")).toBeVisible();
+  expect(await wider()).toBeLessThanOrEqual(0);
+  await page.reload();
+  await button(page, 'Continue').click();
+  await expect(title(page, 'Set a new password')).toBeVisible();
+  expect(await small()).toEqual([]);
+  expect(await wider()).toBeLessThanOrEqual(0);
 });

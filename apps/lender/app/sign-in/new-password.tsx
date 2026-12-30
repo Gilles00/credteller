@@ -10,24 +10,34 @@ import { AccountPage, Button, Icon, Input } from '@credteller/ui';
 
 import type { GoOn } from './after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
-import type { OneAtATime } from './waiting.ts';
+import { useWhenOver, type OneAtATime } from './waiting.ts';
 
 const api = createApi('/api/v1');
 
+// How long the API waits for it after the code.
+const MOST = 15 * 60 * 1000;
+
 export interface NewPasswordProps {
   goOn: GoOn;
-  /** Back to the start, also when it took too long. */
-  onRestart: (trouble?: Trouble) => void;
+  /** It took too long, so back to the start. */
+  onRestart: (trouble: Trouble) => void;
+  /** Someone wants to go back. */
+  onBack: () => void;
   oneAtATime: OneAtATime;
 }
 
 /** Figma, Lender sign-up 19. The API signs them out everywhere else. */
-export function NewPassword({ goOn, onRestart, oneAtATime: [busy, run] }: NewPasswordProps): ReactNode {
+export function NewPassword({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: NewPasswordProps): ReactNode {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [refused, setRefused] = useState<string>();
   const [differs, setDiffers] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
+  const [until] = useState(() => Date.now() + MOST);
+  // What was typed doesn't stay on a page that nobody uses any more.
+  useWhenOver(busy ? undefined : until, () => {
+    onRestart({ code: 'CODE_ENDED', until: undefined });
+  });
 
   const save = (): void => {
     const missing = missingIn(password);
@@ -50,13 +60,7 @@ export function NewPassword({ goOn, onRestart, oneAtATime: [busy, run] }: NewPas
   return (
     <AccountPage
       title="Set a new password"
-      back={{
-        label: 'Change email',
-        onlyOnPhone: true,
-        onBack: () => {
-          if (!busy) onRestart();
-        },
-      }}
+      back={{ label: 'Change email', onlyOnPhone: true, onBack }}
       action={
         <Button type="submit" loading={busy}>
           Save and sign in

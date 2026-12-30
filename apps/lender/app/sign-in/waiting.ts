@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 type Work = () => Promise<'leaving' | undefined>;
 export type OneAtATime = [busy: boolean, run: (work: Work) => void];
@@ -40,6 +40,21 @@ export function useSecondsLeft(until: number): number {
     };
   }, [until]);
   return Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+/** Does this once the moment has come, as long as there is one. By the clock, because a computer that slept doesn't count. */
+export function useWhenOver(moment: number | undefined, then: () => void): void {
+  useEffect(() => {
+    if (moment === undefined) return undefined;
+    const timer = setInterval(() => {
+      if (Date.now() < moment) return;
+      clearInterval(timer);
+      then();
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  });
 }
 
 /** 0:45, or 1:02:03 when it takes longer than an hour. */
