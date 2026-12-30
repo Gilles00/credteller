@@ -1,9 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { AccountPage, Banner, Button, Link, buttonClasses } from '@credteller/ui';
+import { AccountPage, Banner, Button, buttonClasses } from '@credteller/ui';
 
 import { AfterCode, type AfterCodeProps } from './after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
@@ -15,7 +14,6 @@ import { useOneAtATime } from './waiting.ts';
  * Lender sign-up 2c.
  */
 export function OpenedLink({ kind, ownStep }: Pick<AfterCodeProps, 'kind' | 'ownStep'>): ReactNode {
-  const router = useRouter();
   const [trouble, setTrouble] = useState<Trouble>();
   const oneAtATime = useOneAtATime();
   const [busy, run] = oneAtATime;
@@ -32,8 +30,8 @@ export function OpenedLink({ kind, ownStep }: Pick<AfterCodeProps, 'kind' | 'own
     setLeaving(true);
   };
   useEffect(() => {
-    if (leaving && !busy) router.push('/sign-in'); // Once the step has ended, which takes the cookie of this one.
-  }, [leaving, busy, router]);
+    if (leaving && !busy) window.location.assign('/sign-in'); // Once the step has ended, which takes the cookie of this one.
+  }, [leaving, busy]);
   // A newer link, opened in the same tab, changes only what stands after the #.
   useEffect(() => {
     const another = (): void => {
@@ -52,9 +50,9 @@ export function OpenedLink({ kind, ownStep }: Pick<AfterCodeProps, 'kind' | 'own
           title="Continue to CredTeller"
           action={
             ended ? (
-              <Link href="/sign-in" className={buttonClasses('primary', 'default')}>
+              <a href="/sign-in" className={buttonClasses('primary', 'default')}>
                 Sign in
-              </Link>
+              </a>
             ) : (
               <Button type="submit" loading={busy || leaving}>
                 Continue

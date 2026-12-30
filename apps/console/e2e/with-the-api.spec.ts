@@ -55,6 +55,7 @@ test('who was invited joins with the link in the email, once, and then signs in'
   await page.goto(link);
   await expect(page.getByText("This invitation doesn't work any more")).toBeVisible();
   await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.waitForURL('/sign-in');
   await signIn(page, email, 'horse battery 8');
   await expect(page.getByText('That email or password is wrong')).toBeVisible();
   await signIn(page, email, PASSWORD);

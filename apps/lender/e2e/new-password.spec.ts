@@ -40,6 +40,7 @@ test('an owner who forgot the password sets a new one, and goes on where they we
   await signInAs(page, OWNER);
   await page.goto('/sign-in?back=/loans?late=yes');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.waitForURL(/\/forgot-password/);
   await expect(title(page, 'Forgot your password?')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in' }).filter({ visible: true })).toHaveAttribute(
     'href',

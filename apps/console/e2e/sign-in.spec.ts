@@ -152,6 +152,7 @@ test('a forgotten password: the code, a new one of 12 characters, and for a main
   const saved = await answers(page, 'new-password', next('app'));
   await page.goto('/sign-in?back=/users');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.waitForURL(/\/forgot-password/);
   await expect(title(page, 'Forgot your password?')).toBeVisible();
   await expect(page.getByText('Only owners')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);

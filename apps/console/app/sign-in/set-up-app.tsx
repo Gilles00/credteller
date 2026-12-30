@@ -2,7 +2,7 @@
 
 import encodeQR from 'qr';
 import { ShieldCheck } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { TroubleBanner, api, troubleOf, useRead, type StepProps, type Trouble } from '@credteller/account';
 import { AccountPage, Button, CODE_LENGTH, Checkbox, CodeField, LINK, Loading, Note } from '@credteller/ui';
@@ -181,9 +181,11 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
   useEffect(() => {
     leaves.current = written;
   }, [written]);
-  useEffect(() => {
+  // Before the codes can be seen, so that no tap on Back comes first.
+  useLayoutEffect(() => {
     // Only their hashes are kept, so nobody can show them again. The browser asks before it closes or loads anew, and the
-    // way back leads here again: this page stands twice in its history.
+    // way back leads here again: this page stands twice in its history. Who is quicker than that is asked by the browser,
+    // because the pages before this one are loaded anew: their links to signing in are plain ones.
     const ask = (event: BeforeUnloadEvent): void => {
       if (!leaves.current) event.preventDefault();
     };

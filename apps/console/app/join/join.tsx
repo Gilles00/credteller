@@ -38,9 +38,9 @@ export function Join(): ReactNode {
 }
 
 const toSignIn = (
-  <Link href="/sign-in" className={buttonClasses('primary', 'default')}>
+  <a href="/sign-in" className={buttonClasses('primary', 'default')}>
     Sign in
-  </Link>
+  </a>
 );
 const nothing = (event: { preventDefault: () => void }): void => {
   event.preventDefault();
@@ -71,9 +71,9 @@ function Saved(): ReactNode {
     <AccountPage
       title="Your password is saved"
       action={
-        <Link ref={signIn} href="/sign-in" aria-describedby={saysId} className={buttonClasses('primary', 'default')}>
+        <a ref={signIn} href="/sign-in" aria-describedby={saysId} className={buttonClasses('primary', 'default')}>
           Sign in
-        </Link>
+        </a>
       }
       onSubmit={nothing}
     >
