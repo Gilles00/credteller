@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(83);
+select plan(90);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -112,7 +112,25 @@ select is(pg_temp.kato(pg_temp.changing('0c', 'Branch manager', '{b2}')), 'chang
 select is(pg_temp.as_person('ct_lender', pg_temp.id('01'), pg_temp.id('0c'), 'select string_agg(name, '' '') from app.branch'), 'Ishaka', 'they see only that branch from then on');
 update app.user set all_branches = true where id = pg_temp.id('0c');
 select is(pg_temp.kato(pg_temp.changing('0c', 'Branch manager', '{b1}')), 'changed', 'who had all of them');
+select results_eq($$select old, new from audit.entry where old ->> 'branches' = 'all'$$,
+  $$values ('{"branches": "all"}'::jsonb, '{"branches": ["Mbarara"]}'::jsonb)$$, 'which the record says');
 select is(private.branches_of(pg_temp.id('0c')), array['Mbarara'], 'has only this one then');
+
+update app.user set all_branches = true where id = pg_temp.id('0c');
+select is(pg_temp.kato(pg_temp.changing('0c', 'Branch manager', '{b1,b2}')), 'changed', 'who has all of them and gets the same ones');
+select is(private.branches_of(pg_temp.id('0c')), null, 'keeps all, also later ones');
+update app.user set all_branches = false, role_id = pg_temp.role('Checker') where id = pg_temp.id('0c');
+select is(pg_temp.kato(pg_temp.changing('0c', 'Checker', '{b2}')), 'changed', 'who has a role that the plan lost can still change branch');
+update app.user set role_id = pg_temp.role('Branch manager') where id = pg_temp.id('0c');
+select pg_temp.kato(pg_temp.changing('0c', 'Branch manager', '{b1}'));
+
+-- Paused.
+update app.user set status = 'paused' where id = pg_temp.id('0b');
+select is(pg_temp.kato(pg_temp.changing('0b', 'Cashier', '{b2}')), 'changed', 'who is paused can be changed');
+select is(pg_temp.kato(pg_temp.turning_off('0b')), 'true', 'and turned off');
+select is((select status from app.user where id = pg_temp.id('0b')), 'off', 'for good');
+update app.user set status = 'active' where id = pg_temp.id('0b');
+insert into private.session (id, token_hash, user_id, device) values (pg_temp.id('f3'), sha256('grace'), pg_temp.id('0b'), 'Safari on iPhone');
 
 -- One phone.
 select is(pg_temp.kato(pg_temp.signing_out('0c', 'f3')), 'false', 'a phone of someone else stays');
@@ -131,7 +149,7 @@ select is(pg_temp.is_in(t), null, 'who is out: ' || t) from unnest(array['moses 
 select is(pg_temp.sessions(), 'f3 f4', 'nobody else is');
 select is(pg_temp.places(), '3', 'the place is free');
 select is(private.start_session('lender', pg_temp.id('0c'), sha256('back')), false, 'and they don''t get in again');
-select results_eq($$select user_id, about_id from audit.entry where action = 'user_turned_off'$$, $$values (pg_temp.id('0a'), pg_temp.id('0c'))$$, 'it is written down');
+select results_eq($$select user_id, about_id from audit.entry where action = 'user_turned_off' and about_id = pg_temp.id('0c')$$, $$values (pg_temp.id('0a'), pg_temp.id('0c'))$$, 'it is written down');
 select is(pg_temp.kato(pg_temp.sees('0c')), 'Moses Tugume, moses@example.com, Branch manager, Mbarara, 1, off, change', 'their name stays');
 select is(pg_temp.kato(pg_temp.turning_off('0c')), 'false', 'a second time there is nothing to do');
 select is(pg_temp.kato(pg_temp.changing('0c', 'Cashier')), 'not_there', 'nor to change');
