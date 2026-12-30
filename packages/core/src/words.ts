@@ -28,6 +28,10 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   },
   WRONG_OWN_PASSWORD: { title: 'That password is wrong', text: 'Check it and try again.' },
   CODE_ENDED: { title: 'That code has ended', text: 'Ask for a new one, and use it in this browser.' },
+  INVITATION_ENDED: {
+    title: "This invitation doesn't work any more",
+    text: "Do you have a password already? Then sign in. If that doesn't work, tap “Forgot your password?” there, or ask the person who invited you for a new invitation.",
+  },
   LEAKED_PASSWORD: { title: 'This password is known from a leak', text: 'Choose another one.' },
   NOT_CONFIRMED: { title: 'Is it still you?', text: 'Show it once more to go on.' },
   UNAVAILABLE: OUR_SIDE,

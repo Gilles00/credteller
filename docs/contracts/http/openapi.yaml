@@ -502,6 +502,73 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /staff/invitation:
+    post:
+      operationId: staffInvitation
+      tags: [sign-in]
+      summary: Whom this invitation is for
+      description: >-
+        For the page that the link in the email opens, after a tap. The proof is what stands after the # in the link, and
+        works in any browser, as often as one likes, until they have joined.
+      security: []
+      x-safe-twice: It only looks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenedLink' }
+      responses:
+        '200':
+          description: Someone who hasn't joined yet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffInvitation' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/InvitationEnded' }
+        '422':
+          description: A field is wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/join:
+    post:
+      operationId: staffJoin
+      tags: [sign-in]
+      summary: Who was invited chooses a password
+      description: >-
+        Signs nobody in. They sign in next, with this password and the second step, so whoever the link was passed on to
+        doesn't get in. At least 12 characters, with a letter and a number.
+      security: []
+      x-safe-twice: The invitation works once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Join' }
+      responses:
+        '204':
+          description: The password is set
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/InvitationEnded' }
+        '422':
+          description: LEAKED_PASSWORD, or the password doesn't follow the rules
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /staff/forgot-password:
     post:
       operationId: staffForgotPassword
@@ -800,6 +867,12 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    InvitationEnded:
+      description: >-
+        INVITATION_ENDED. It was used, is older than 3 days, a newer one was sent, or the person may not join any more
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Unavailable:
       description: >-
         The database can't be reached, for a new password the list of leaked ones can't, or too many passwords are being looked at.
@@ -872,6 +945,19 @@ components:
       required: [proof]
       properties:
         proof: { type: string, minLength: 1, maxLength: 200 }
+    StaffInvitation:
+      type: object
+      required: [name, role]
+      properties:
+        name: { type: string }
+        role: { type: string, description: The name of the role }
+    Join:
+      type: object
+      additionalProperties: false
+      required: [proof, password]
+      properties:
+        proof: { type: string, minLength: 1, maxLength: 200, description: The one of the link }
+        password: { type: string, minLength: 12, maxLength: 200 }
     ChosenBusiness:
       type: object
       additionalProperties: false
@@ -1085,6 +1171,7 @@ components:
         - WRONG_APP_CODE
         - WRONG_OWN_PASSWORD
         - CODE_ENDED
+        - INVITATION_ENDED
         - LEAKED_PASSWORD
         - NOT_CONFIRMED
         - INTERNAL

@@ -43,6 +43,18 @@ export type OpenedLink = {
   readonly proof: string;
 };
 
+export type StaffInvitation = {
+  readonly name: string;
+  /** The name of the role */
+  readonly role: string;
+};
+
+export type Join = {
+  /** The one of the link */
+  readonly proof: string;
+  readonly password: string;
+};
+
 export type ChosenBusiness = {
   /** One of `businesses` */
   readonly id: string;
@@ -188,6 +200,7 @@ export const ErrorCodeValues = [
   'WRONG_APP_CODE',
   'WRONG_OWN_PASSWORD',
   'CODE_ENDED',
+  'INVITATION_ENDED',
   'LEAKED_PASSWORD',
   'NOT_CONFIRMED',
   'INTERNAL',
@@ -294,6 +307,16 @@ export interface Calls {
   readonly staffSignInForget: {
     readonly answer: undefined;
   };
+  /** Whom this invitation is for */
+  readonly staffInvitation: {
+    readonly body: OpenedLink;
+    readonly answer: StaffInvitation;
+  };
+  /** Who was invited chooses a password */
+  readonly staffJoin: {
+    readonly body: Join;
+    readonly answer: undefined;
+  };
   /** A code to set a new password with */
   readonly staffForgotPassword: {
     readonly body: ForgotPassword;
@@ -354,6 +377,8 @@ export const ADDRESSES = {
   staffSignInCode: ['POST', '/staff/sign-in/code'],
   staffSignInLink: ['POST', '/staff/sign-in/link'],
   staffSignInForget: ['POST', '/staff/sign-in/forget'],
+  staffInvitation: ['POST', '/staff/invitation'],
+  staffJoin: ['POST', '/staff/join'],
   staffForgotPassword: ['POST', '/staff/forgot-password'],
   staffNewPassword: ['POST', '/staff/new-password'],
   staffSignInApp: ['POST', '/staff/sign-in/app'],
