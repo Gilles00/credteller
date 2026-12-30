@@ -10,6 +10,7 @@ import unicodedata
 from collections.abc import Sequence
 from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
+from threading import BoundedSemaphore
 from uuid import UUID
 
 import structlog
@@ -38,6 +39,8 @@ class Hasher(Argon2PasswordHasher):
 
 
 _HASHER = Hasher()
+# Each takes 46 MB while it works. More at once than this aren't done sooner, and could use up the memory of the server.
+_ROOM = BoundedSemaphore(4)
 
 
 def _plain(password: str) -> str:
@@ -46,14 +49,24 @@ def _plain(password: str) -> str:
 
 
 def hash_of(password: str) -> str:
-    return _HASHER.encode(_plain(password), _HASHER.salt())
+    with _ROOM:
+        return _HASHER.encode(_plain(password), _HASHER.salt())
 
 
-def whose(password: str, known: Sequence[tuple[UUID, str]]) -> list[UUID]:
-    """The people of whom this is the password. With nobody to compare it takes as long: the same work, for nothing."""
+def _is_of(password: str, kept: str) -> bool:
+    with _ROOM:
+        return _HASHER.verify(_plain(password), kept)
+
+
+def which(password: str, known: Sequence[tuple[UUID, str]]) -> list[UUID]:
+    """Which of these it is. With none to compare it takes as long: the same work, for nothing.
+
+    An address has one password, also when it owns two businesses, so the same hash is looked at once.
+    """
     if not known:
         hash_of(password)
-    return [person for person, kept in known if _HASHER.verify(_plain(password), kept)]
+    right = {kept: _is_of(password, kept) for kept in {kept for _, kept in known}}
+    return [number for number, kept in known if right[kept]]
 
 
 def check_new(kind: str, password: str) -> None:

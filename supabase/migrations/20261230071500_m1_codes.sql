@@ -11,13 +11,14 @@ create table private.password (
   check (pg_catalog.num_nonnulls(user_id, staff_user_id) = 1)
 );
 
--- How often something was tried for one email address since someone last got in with it. Also for an address that nobody
+-- How often something wrong was tried for one email address, until 15 minutes without a try. Also for an address that nobody
 -- has, and anyone can type one, so the API makes a keyed code of it: `subject`.
 create table private.sign_in_try (
   kind text not null check (kind in ('lender', 'staff')),
   subject text not null check (subject ~ '^[0-9a-f]{64}$'),
   wrong integer not null check (wrong >= 0),
   last_at timestamptz not null,
+  before_at timestamptz, -- when the try before the last was, for when the last turns out right
   locked_until timestamptz,
   primary key (kind, subject)
 );
@@ -33,7 +34,8 @@ create table private.login_challenge (
   step text not null check (step in ('code', 'app', 'proven')),
   subject text not null,
   email text, -- null: nobody gets in with what was typed
-  passed uuid[] not null default '{}', -- the people of whom the password was right
+  -- The rows of private.password that were right. A new password is a new row, so then an old one is worth nothing here.
+  passed uuid[] not null default '{}',
   message_id uuid,
   created_at timestamptz not null default now(),
   good_until timestamptz not null default now() + interval '15 minutes'
@@ -62,6 +64,7 @@ begin
       when t.locked_until is null and t.last_at >= v_now - interval '15 minutes' and t.wrong + 1 >= 5
         then v_now + interval '15 minutes'
     end,
+    before_at = case when t.locked_until <= v_now or t.last_at < v_now - interval '15 minutes' then null else t.last_at end,
     last_at = v_now
   returning * into v_try;
   return case when v_try.wrong <= 5 then 0
@@ -69,11 +72,12 @@ begin
 end;
 $$;
 
--- It was right, so it doesn't count. The others stay until someone gets in: who knows the password may not try codes for ever.
+-- It was right, so all is as if it never was. The wrong ones stay, also when someone gets in: who knows the password may not
+-- try codes for ever, and a stranger who counts along may not see that this address let someone in.
 create function private.take_back_try(p_kind text, p_subject text) returns void
 language sql set search_path = ''
 as $$
-  update private.sign_in_try t set wrong = greatest(t.wrong - 1, 0),
+  update private.sign_in_try t set wrong = greatest(t.wrong - 1, 0), last_at = coalesce(t.before_at, t.last_at),
     locked_until = case when t.wrong > 5 then t.locked_until end
   where t.kind = p_kind and t.subject = p_subject
 $$;
@@ -89,15 +93,15 @@ $$;
 
 -- Everyone who gets in with this address: with Q31 one person can work for two lenders.
 create function private.who_signs_in(p_kind text, p_email text)
-returns table (id uuid, name text, business text, by_password boolean, by_app boolean)
+returns table (id uuid, name text, business text, by_password boolean, password_id uuid, by_app boolean)
 language sql stable set search_path = ''
 as $$
-  select u.id, u.name, c.legal_name, u.is_owner, false
-  from app.user u join app.company c on c.id = u.company_id
+  select u.id, u.name, c.legal_name, u.is_owner, p.id, false
+  from app.user u join app.company c on c.id = u.company_id left join private.password p on p.user_id = u.id
   where p_kind = 'lender' and u.email = p_email and u.status = 'active'
   union all
-  select u.id, u.name, null, true, r.is_main_admin
-  from app.staff_user u join app.staff_role r on r.id = u.role_id
+  select u.id, u.name, null, true, p.id, r.is_main_admin
+  from app.staff_user u join app.staff_role r on r.id = u.role_id left join private.password p on p.staff_user_id = u.id
   where p_kind = 'staff' and u.email = p_email and u.status = 'active'
 $$;
 
@@ -106,25 +110,32 @@ create function private.words_for_code(p_kind text, p_purpose text) returns text
 language sql immutable set search_path = ''
 as $$ select case p_kind when 'staff' then 'staff_' else '' end || p_purpose || '_code' $$;
 
+-- A code that never went out in an email is guessed, so it can't be right.
+create function private.went_out(p_message uuid) returns boolean
+language sql stable set search_path = ''
+as $$
+  select exists (select 1 from private.message m where m.id = p_message and m.tried_at is not null and m.state <> 'not_sent')
+$$;
+
 -- A password is tried: counts it, and gives the API what it has to compare with. Nothing: it compares with one of nobody.
 create function private.try_password(p_kind text, p_email text, p_subject text)
-returns table (wait integer, people uuid[], hashes text[])
+returns table (wait integer, passwords uuid[], hashes text[])
 language plpgsql security definer set search_path = ''
 as $$
 begin
   wait := private.count_try(p_kind, p_subject);
   if wait = 0 then
-    select pg_catalog.array_agg(w.id order by w.id), pg_catalog.array_agg(p.hash order by w.id) into people, hashes
-    from private.who_signs_in(p_kind, p_email) w
-    join private.password p on w.id = coalesce(p.user_id, p.staff_user_id)
+    select pg_catalog.array_agg(p.id order by p.id), pg_catalog.array_agg(p.hash order by p.id) into passwords, hashes
+    from private.who_signs_in(p_kind, p_email) w join private.password p on p.id = w.password_id
     where w.by_password;
   end if;
   return next;
 end;
 $$;
 
--- Someone wants to get in, or a new password. p_passed: the people of whom the password was right. The answer is the same
--- whether anybody has the address or not. `state`: code, app (only for who knew the password), locked or too_soon.
+-- Someone wants to get in, or a new password. p_passed: which of try_password were right, only straight after it, because
+-- that try is taken back here. The answer is the same whether anybody has the address or not. `state`: code, app (only for
+-- who knew the password), locked or too_soon.
 create function private.start_challenge(
   p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea
 ) returns table (state text, wait integer)
@@ -136,6 +147,8 @@ declare
   v_who record;
   v_known pg_catalog.bool;
 begin
+  -- First the challenge and then the count, as code_was_right does.
+  perform from private.login_challenge c where c.browser_hash = p_old_browser_hash for update;
   if p_passed <> '{}' then
     perform private.take_back_try(p_kind, p_subject);
   end if;
@@ -154,12 +167,12 @@ begin
     return;
   end if;
   select w.* into v_who from private.who_signs_in(p_kind, p_email) w
-  where case p_purpose when 'sign_in' then not w.by_password or w.id = any (p_passed) else w.by_password end
+  where case p_purpose when 'sign_in' then not w.by_password or w.password_id = any (p_passed) else w.by_password end
   order by w.name, w.id limit 1;
   v_known := found;
   state := case when v_known and v_who.by_app and p_purpose = 'sign_in' then 'app' else 'code' end;
   if state = 'code' then
-    -- For nobody the same work. The API sends nothing to .invalid, and what was typed isn't kept.
+    -- For nobody the same work. Nothing is sent to .invalid (message_to_send), and what was typed isn't kept.
     v_message := private.put_message('send_code', private.words_for_code(p_kind, p_purpose),
       case when v_known then p_email else 'nobody@credteller.invalid' end,
       pg_catalog.jsonb_build_object('person', case when v_known then v_who.name else '' end), interval '15 minutes', v_id);
@@ -173,7 +186,7 @@ end;
 $$;
 
 -- What waits for a code in this browser. p_typed: a code that someone typed counts as a try, and a link doesn't, because
--- nobody can guess one. `can_be_right`: a code that never went out in an email is guessed. `state`: try, locked or ended.
+-- nobody can guess one. `state`: try, locked or ended.
 create function private.try_code(p_kind text, p_browser_hash bytea, p_typed boolean)
 returns table (state text, wait integer, id uuid, words text, can_be_right boolean)
 language plpgsql security definer set search_path = ''
@@ -193,8 +206,7 @@ begin
   state := case when wait > 0 then 'locked' else 'try' end;
   id := v_challenge.id;
   words := private.words_for_code(p_kind, v_challenge.purpose);
-  can_be_right := v_challenge.email is not null and exists (select 1 from private.message m
-    where m.id = v_challenge.message_id and m.tried_at is not null and m.state <> 'not_sent');
+  can_be_right := v_challenge.email is not null and private.went_out(v_challenge.message_id);
   return next;
 end;
 $$;
@@ -236,7 +248,7 @@ begin
   select pg_catalog.count(*), pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', w.id, 'name', w.business)
     order by w.business, w.id) into v_count, businesses
   from private.who_signs_in(p_challenge.kind, p_challenge.email) w
-  where (not w.by_password or w.id = any (p_challenge.passed)) and w.id = coalesce(p_person, w.id);
+  where (not w.by_password or w.password_id = any (p_challenge.passed)) and w.id = coalesce(p_person, w.id);
   if v_count > 1 then
     next_step := 'choose';
     return next;
@@ -250,7 +262,6 @@ begin
     next_step := 'app';
   elsif v_count = 1 and private.start_session(p_challenge.kind, v_one.id, p_token_hash) then
     delete from private.login_challenge c where c.id = p_challenge.id;
-    delete from private.sign_in_try t where t.kind = p_challenge.kind and t.subject = p_challenge.subject;
     next_step := 'signed_in';
   else
     next_step := 'ended';
@@ -269,7 +280,7 @@ declare
 begin
   update private.login_challenge c set step = 'proven', good_until = pg_catalog.now() + interval '15 minutes'
   where c.browser_hash = p_browser_hash and c.kind = p_kind and c.id = p_id and c.step = 'code'
-    and c.email is not null and c.good_until > pg_catalog.now()
+    and c.email is not null and private.went_out(c.message_id) and c.good_until > pg_catalog.now()
   returning * into v_challenge;
   if not found then
     return query select 'ended'::pg_catalog.text, null::pg_catalog.jsonb;
@@ -307,8 +318,15 @@ as $$
 declare
   v_challenge private.login_challenge;
   v_who record;
-  v_passed pg_catalog.uuid[] := '{}';
+  v_password pg_catalog.uuid;
+  v_passed pg_catalog.uuid[] := '{}'::pg_catalog.uuid[];
 begin
+  -- Everyone who is half way in with this address, in one order. Who is getting in at this moment has a session once we are
+  -- past this, and it ends below with the others.
+  perform from private.login_challenge c
+  where c.kind = p_kind and c.email = (select o.email from private.login_challenge o
+    where o.browser_hash = p_browser_hash and o.kind = p_kind)
+  order by c.id for update;
   select * into v_challenge from private.login_challenge c
   where c.browser_hash = p_browser_hash and c.kind = p_kind and c.purpose = 'new_password' and c.step = 'proven'
     and c.good_until > pg_catalog.now() for update;
@@ -322,10 +340,11 @@ begin
     perform pg_catalog.pg_advisory_xact_lock(private.sessions_lock(v_who.id));
     delete from private.session s where coalesce(s.user_id, s.staff_user_id) = v_who.id;
     continue when not v_who.by_password;
-    v_passed := v_passed || v_who.id;
     delete from private.password p where coalesce(p.user_id, p.staff_user_id) = v_who.id;
     insert into private.password (user_id, staff_user_id, hash)
-    values (case when p_kind = 'lender' then v_who.id end, case when p_kind = 'staff' then v_who.id end, p_hash);
+    values (case when p_kind = 'lender' then v_who.id end, case when p_kind = 'staff' then v_who.id end, p_hash)
+    returning id into v_password;
+    v_passed := v_passed || v_password;
   end loop;
   if v_passed = '{}' then
     return query select 'ended'::pg_catalog.text, null::pg_catalog.jsonb;
@@ -339,7 +358,8 @@ begin
 end;
 $$;
 
--- The session that this browser had before it got a new one. Whoever has a token may end it.
+-- The session that this browser had before it got a new one. Whoever has a token may end it. One row by its token, and
+-- nothing else of that person, so it needs no sessions_lock.
 create function private.end_old_session(p_token_hash bytea) returns void
 language sql security definer set search_path = ''
 as $$ delete from private.session s where s.token_hash = p_token_hash $$;
@@ -348,6 +368,42 @@ grant execute on function private.try_password(text, text, text), private.try_co
   private.start_challenge(text, text, text, text, uuid[], bytea, bytea), private.choose_business(bytea, uuid, bytea),
   private.code_was_right(text, bytea, uuid, boolean, bytea), private.set_new_password(text, bytea, text, bytea),
   private.end_old_session(bytea) to ct_public;
+
+-- As before (M1.1), and a message for nobody stops here: it is never sent, and isn't one of those that a day may have.
+create or replace function private.message_to_send(p_id uuid, p_most_to_one integer, p_most_a_day integer)
+returns table (kind text, sent_to text, names jsonb, secret_id uuid)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_message private.message;
+  v_reason pg_catalog.text;
+begin
+  -- One worker after another, so that two never both see room for one more. Only this function waits for this row.
+  perform 1 from private.job j where j.name = 'send_code' for no key update;
+  select * into v_message from private.message m where m.id = p_id and m.state = 'waiting';
+  if not found then
+    return;
+  end if;
+  if pg_catalog.lower(v_message.sent_to) like '%.invalid' then
+    v_reason := 'nobody';
+  elsif v_message.good_until <= pg_catalog.now() then
+    v_reason := 'too_late';
+  elsif (select pg_catalog.count(*) from private.message m
+      where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to) and m.id <> p_id
+        and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 hour') >= p_most_to_one then
+    v_reason := 'too_many';
+  elsif (select pg_catalog.count(*) from private.message m
+      where m.id <> p_id and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 day') >= p_most_a_day then
+    v_reason := 'too_many_today';
+  end if;
+  if v_reason is not null then
+    perform private.message_not_sent(p_id, v_reason);
+    return;
+  end if;
+  update private.message m set tried_at = pg_catalog.now() where m.id = p_id;
+  return query select v_message.kind, v_message.sent_to, v_message.names, v_message.secret_id;
+end;
+$$;
 
 -- As before (M1.2a), with the two lists of this file that end by themselves.
 create or replace function private.clean_up(p_most integer default 5000) returns void

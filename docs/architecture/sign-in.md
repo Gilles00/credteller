@@ -30,7 +30,8 @@ and authenticator codes follow the standard (RFC 6238).
 - A request first holds on to its session (`private.hold_session`), and then does its work, in one transaction. So a sign-out or a turning off either waits
   until that work is done, or stops it. Requests that come later queue behind it. Waiting longer than 5 seconds, it fails and changes nothing, and can be
   tried again. A request that already started finishes with the role it started with.
-- What ends sessions takes the lock `private.sessions_lock` of that person alone, before it touches any of their rows, and doesn't call `hold_session`.
+- What ends sessions takes the lock `private.sessions_lock` of that person alone, before it touches any of their rows, and doesn't call `hold_session`. Only
+  `private.end_old_session` doesn't: it takes out one row, by its token.
 - Unused for 12 hours (lenders) or 30 minutes (staff): signed out. After 30 days, always. When it was last used is written down once a minute at most.
 - One function starts every session: `private.start_session`. It holds the row of the person, so that turning them off waits for it, and then ends it too.
 - One function answers whose token it is and what they may do: `private.who_is_it`. Turning someone off deletes their sessions in the same transaction, and so
@@ -50,11 +51,12 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
 - 6 digits, stored nowhere: the API works them out from a random id, with a key that isn't in the database (`credteller/messages/codes.py`). One use, 15 minutes, a new one after 45
   seconds, and it only works in the browser that asked for it.
 - 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count
-  goes up **before** the code is compared. Codes, passwords and the authenticator app share one count (`private.sign_in_try`). A right one takes only
-  itself back: the others stay until someone gets in, so that who knows a password can't try codes for ever.
+  goes up **before** the code is compared. Codes, passwords and the authenticator app share one count (`private.sign_in_try`). A right one leaves the count
+  as if it never was, and nothing else does: not even getting in. So who knows a password can't try codes for ever, and a stranger who counts along can't see
+  that an address let someone in. It starts again after 15 minutes without a try.
 - The page answers with the same words and in the same time whether the email or the NIN is known or not (R25). So everything also happens for an address that
-  nobody has: the count, the lock, the challenge (`private.login_challenge`), the message and its piece of work. That message goes to `nobody@credteller.invalid`,
-  which is never sent, and what was typed is not kept.
+  nobody has: the count, the lock, the challenge (`private.login_challenge`), the message and its piece of work. That message goes to `nobody@credteller.invalid`:
+  `private.message_to_send` stops it, it doesn't count for the day, and what was typed is not kept.
 - A code can only be right when its email went out. So nobody can guess at codes without using up the emails that one address and one day may have.
 - Limits also count for each internet address, for each email address, and for the whole system in one day. This stops someone from
   filling a person's inbox, or from using up the day's emails so that nobody can sign in.
@@ -79,7 +81,8 @@ is let back in by two staff members (F57).
 
 Passwords: at least 8 characters for owners and 12 for staff, and never one that is known from a leak. Only the first five
 characters of its hash are sent to the leak service, so the password can't be known from it. They are in `private.password`, and not in the table of the users,
-where a later right to read could show them. One email address has one password, also when it owns two businesses. A new one signs that address out everywhere.
+where a later right to read could show them. One email address has one password, also when it owns two businesses. A new one signs that address out everywhere, with whoever is getting in at that moment, and
+an old one that was still being compared is worth nothing.
 
 ## The PIN
 

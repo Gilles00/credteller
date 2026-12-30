@@ -1,0 +1,458 @@
+"""Getting in through the API, as an app does: what works, and above all what must not."""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import psycopg
+import pytest
+from django.db import connection
+from django.test import Client
+
+from credteller.accounts import passwords, sign_in
+from credteller.accounts.passwords import hash_of
+from credteller.accounts.sign_in import BROWSER
+from credteller.core.limits import Limit
+from credteller.core.sessions import COOKIE
+from tests.conftest import NTINDA, token_of
+from tests.test_messages import Company, work
+
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people", "_no_messages", "_no_leaks")]
+
+Admin = psycopg.Connection[tuple[object, ...]]
+OWN = {"Sec-Fetch-Site": "same-origin"}
+PASSWORD = "blue kettle 7 hills"
+NEW = "green ladder 8 rivers"
+NOBODY = "nobody@example.com"
+OUT = (410, "CODE_ENDED")
+
+
+@pytest.fixture
+def _no_messages(admin_db: Admin) -> Iterator[None]:
+    def empty() -> None:
+        admin_db.execute("truncate private.message, private.job_run, private.job_call, private.failed_work")
+        admin_db.execute("truncate pgmq.q_codes, net.http_request_queue")
+
+    empty()
+    yield
+    empty()
+
+
+@pytest.fixture
+def _no_leaks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(passwords, "_is_leaked", lambda _: False)
+
+
+@pytest.fixture
+def post(settings: Any) -> Company:
+    """The email company."""
+    company = Company("mailjet")
+    settings.EMAIL_CARRIERS = [company]
+    return company
+
+
+@pytest.fixture
+def with_password(admin_db: Admin) -> None:
+    for table, column in (("app.user", "user_id"), ("app.staff_user", "staff_user_id")):
+        who = "is_owner" if table == "app.user" else "true"
+        admin_db.execute(
+            f"insert into private.password ({column}, hash) select id, %s from {table} where {who}",  # type: ignore[arg-type]
+            (hash_of(PASSWORD),),
+        )
+
+
+class Browser(Client):
+    """Keeps its cookies, and comes from an internet address of its own."""
+
+    count = 0
+
+    def __init__(self) -> None:
+        Browser.count += 1
+        super().__init__(REMOTE_ADDR=f"198.51.100.{Browser.count % 250 + 1}")
+
+    def ask(self, path: str, **body: object) -> Any:
+        return self.post(f"/v1/{path}", body, content_type="application/json", headers=OWN)
+
+    def next(self, path: str, **body: object) -> object:
+        """What comes next, or the status and the code of the refusal."""
+        answer = self.ask(path, **body)
+        found = answer.json()
+        return found["next"] if answer.status_code == 200 else (answer.status_code, found["code"])
+
+
+def emailed(post: Company) -> tuple[str, str]:
+    """The code and the proof of the link in the last email that went out."""
+    assert work("codes")[0] == 200
+    text = post.got[-1][1].text
+    code, proof = re.search(r"\b\d{3} ?\d{3}\b", text), re.search(r"/sign-in/link#(\S+)", text)
+    assert code
+    assert proof
+    return code.group().replace(" ", ""), proof.group(1)
+
+
+def other(code: str) -> str:
+    return str((int(code) + 1) % 1_000_000).zfill(6)
+
+
+def later(admin_db: Admin, seconds: int) -> None:
+    for column in ("created_at", "good_until"):
+        admin_db.execute(
+            f"update private.login_challenge set {column} = {column} - make_interval(secs => %s)",  # type: ignore[arg-type]
+            (seconds,),
+        )
+
+
+# Getting in.
+
+
+def test_the_code_from_the_email_lets_someone_in_once(post: Company) -> None:
+    browser = Browser()
+    assert browser.next("sign-in", email="Patience@Example.com") == "code"
+    code, _ = emailed(post)
+    assert [to for to, _ in post.got] == ["patience@example.com"]
+    before = browser.cookies[BROWSER].value
+    answer = browser.ask("sign-in/code", code=code)
+    assert (answer.status_code, answer.json()) == (200, {"next": "signed_in", "businesses": []})
+    cookie = answer.cookies[COOKIE]
+    assert (cookie["secure"], cookie["httponly"], cookie["samesite"], cookie["path"], cookie["domain"]) == (
+        *(True, True, "Lax", "/"),
+        "",
+    )
+    assert answer.cookies[BROWSER].value == ""
+    assert answer.headers["Cache-Control"] == "no-store"
+    assert browser.get("/v1/me").json()["name"] == "Patience Atuhaire"
+    browser.cookies[BROWSER] = before
+    assert browser.next("sign-in/code", code=code) == OUT
+
+
+def test_the_link_works_only_in_the_browser_that_asked_and_nobody_else_uses_it_up(post: Company) -> None:
+    browser, scanner = Browser(), Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    code, proof = emailed(post)
+    assert scanner.next("sign-in/link", proof=proof) == OUT
+    assert scanner.next("sign-in/code", code=code) == OUT
+    scanner.ask("sign-in", email="patience@example.com")  # Also when it asked for one itself.
+    emailed(post)
+    assert scanner.next("sign-in/link", proof=proof) == OUT
+    assert browser.next("sign-in/link", proof=proof) == "signed_in"
+    assert browser.next("sign-in/link", proof=proof) == OUT
+
+
+def test_an_owner_needs_the_password_and_the_code(post: Company, with_password: None) -> None:
+    browser = Browser()
+    assert browser.next("sign-in", email="brian@example.com", password=PASSWORD + "x") == (422, "WRONG_PASSWORD")
+    assert BROWSER not in browser.cookies
+    assert browser.next("sign-in", email="brian@example.com", password=PASSWORD) == "code"
+    code, _ = emailed(post)
+    assert browser.get("/v1/me").status_code == 401
+    assert browser.next("sign-in/code", code=other(code)) == (422, "WRONG_CODE")
+    assert browser.next("sign-in/code", code=code) == "signed_in"
+    assert browser.get("/v1/me").json()["name"] == "Brian Kato"
+
+
+def test_a_main_admin_has_no_use_for_an_email(post: Company, with_password: None, admin_db: Admin) -> None:
+    browser = Browser()
+    assert browser.next("staff/sign-in", email="sarah@example.com", password=PASSWORD) == "app"
+    assert admin_db.execute("select count(*) from private.message").fetchone() == (0,)
+    assert browser.next("staff/sign-in/code", code="123456") == OUT
+    assert browser.get("/v1/staff/me").status_code == 401
+
+
+def test_staff_and_lenders_have_nothing_of_each_other(post: Company, with_password: None) -> None:
+    browser = Browser()
+    assert browser.next("sign-in", email="peace@example.com", password=PASSWORD) == (422, "WRONG_PASSWORD")
+    assert browser.next("staff/sign-in", email="peace@example.com", password=PASSWORD) == "code"
+    code, proof = emailed(post)
+    assert browser.next("sign-in/code", code=code) == OUT
+    assert browser.next("sign-in/link", proof=proof) == OUT
+    assert browser.next("staff/sign-in/code", code=code) == "signed_in"
+    assert browser.get("/v1/me").status_code == 401
+    assert browser.get("/v1/staff/me").json()["name"] == "Peace Akello"
+
+
+def test_someone_with_two_lenders_chooses(post: Company, admin_db: Admin) -> None:
+    [(second,)] = admin_db.execute(
+        "insert into app.user (company_id, role_id, status, name, email) select %s, id, 'active', 'Patience Atuhaire',"
+        " 'patience@example.com' from app.role where name = 'Cashier' returning id::text",
+        (NTINDA,),
+    )
+    browser = Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    code, _ = emailed(post)
+    assert browser.next("sign-in/business", id=second) == OUT
+    answer = browser.ask("sign-in/code", code=code)
+    assert answer.json()["next"] == "choose"
+    assert [each["name"] for each in answer.json()["businesses"]] == ["Kato Quick Loans", "Ntinda Small Loans"]
+    assert COOKIE not in browser.cookies
+    [(stranger,)] = admin_db.execute("select id::text from app.user where name = 'Ritah Nankya'")
+    assert browser.next("sign-in/business", id=stranger) == OUT
+    assert browser.next("sign-in/business", id=second) == "signed_in"
+    assert browser.get("/v1/me").status_code == 200
+    assert browser.next("sign-in/business", id=second) == OUT
+
+
+def test_the_session_that_the_browser_had_stops(post: Company, admin_db: Admin) -> None:
+    browser = Browser()
+    browser.cookies[COOKIE] = token_of("Ritah Nankya")
+    browser.ask("sign-in", email="patience@example.com")
+    assert browser.get("/v1/me").json()["name"] == "Ritah Nankya"
+    assert browser.next("sign-in/code", code=emailed(post)[0]) == "signed_in"
+    left = "select count(*) from private.session s join app.user u on u.id = s.user_id where u.name = 'Ritah Nankya'"
+    assert admin_db.execute(left).fetchone() == (0,)
+
+
+# Only for a while, and only the last one.
+
+
+def test_an_older_code_stops_when_a_new_one_is_sent(post: Company, admin_db: Admin) -> None:
+    browser = Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    old, proof = emailed(post)
+    again = browser.ask("sign-in", email="patience@example.com")
+    assert (again.status_code, again.json()["code"]) == (429, "TOO_MANY_REQUESTS")
+    assert 40 <= int(again.headers["Retry-After"]) <= 45
+    later(admin_db, 46)
+    assert browser.next("sign-in", email="patience@example.com") == "code"
+    new, _ = emailed(post)
+    if old != new:  # Once in a million times.
+        assert browser.next("sign-in/code", code=old) == (422, "WRONG_CODE")
+    assert browser.next("sign-in/link", proof=proof) == OUT
+    assert browser.next("sign-in/code", code=new) == "signed_in"
+
+
+@pytest.mark.parametrize("what", ["code", "proof"])
+def test_after_fifteen_minutes_nothing_works(what: str, post: Company, admin_db: Admin) -> None:
+    browser = Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    code, proof = emailed(post)
+    later(admin_db, 15 * 60)
+    path, body = ("sign-in/code", {"code": code}) if what == "code" else ("sign-in/link", {"proof": proof})
+    assert browser.next(path, **body) == OUT
+
+
+def test_a_code_that_never_went_out_is_guessed_and_wrong(post: Company, admin_db: Admin) -> None:
+    from credteller.messages.codes import code_of, token_of
+
+    browser = Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    [(challenge,)] = admin_db.execute("select id from private.login_challenge")
+    assert browser.next("sign-in/code", code=code_of("sign_in_code", challenge)) == (422, "WRONG_CODE")  # type: ignore[arg-type]
+    assert browser.next("sign-in/link", proof=token_of("sign_in_code", challenge)) == OUT  # type: ignore[arg-type]
+
+
+# Nobody gets in by trying.
+
+
+def many(times: int, ask: Callable[[], object]) -> Counter[object]:
+    def one(_: int) -> object:
+        try:
+            return ask()
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(10) as pool:
+        return Counter(pool.map(one, range(times)))
+
+
+def test_of_fifty_wrong_codes_at_the_same_moment_five_are_looked_at(post: Company, admin_db: Admin) -> None:
+    browser = Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    code, proof = emailed(post)
+
+    def wrong() -> object:
+        same = Browser()  # From many computers, each with the cookie of this browser.
+        same.cookies[BROWSER] = browser.cookies[BROWSER].value
+        return same.next("sign-in/code", code=other(code))
+
+    assert many(50, wrong) == {(422, "WRONG_CODE"): 5, (429, "LOCKED"): 45}
+    assert admin_db.execute("select wrong from private.sign_in_try").fetchall() == [(50,)]
+    refused = browser.ask("sign-in/code", code=code)
+    assert (refused.status_code, refused.json()["code"]) == (429, "LOCKED")
+    assert 890 <= int(refused.headers["Retry-After"]) <= 900
+    assert browser.next("sign-in/link", proof=proof) == (429, "LOCKED")
+    assert Browser().next("sign-in", email="patience@example.com") == (429, "LOCKED")
+
+
+def test_of_fifty_wrong_passwords_at_the_same_moment_five_are_looked_at(
+    with_password: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sign_in, "FOR_ONE", Limit("sign_in_for_one", per_address=1000))
+    looked: list[int] = []
+    which = sign_in.which
+    monkeypatch.setattr(sign_in, "which", lambda *args: looked.append(1) or which(*args))
+    answers = many(50, lambda: Browser().next("sign-in", email="brian@example.com", password="not this 1"))
+    assert answers == {(422, "WRONG_PASSWORD"): 5, (429, "LOCKED"): 45}
+    assert len(looked) == 5
+    assert Browser().next("sign-in", email="brian@example.com", password=PASSWORD) == (429, "LOCKED")
+
+
+def test_one_address_can_be_asked_for_ten_times_an_hour_from_wherever(
+    admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert [Browser().next("sign-in", email="patience@example.com") for _ in range(10)] == ["code"] * 10
+    monkeypatch.setattr(sign_in, "execute", None)  # Before anything else is looked at.
+    for path in ("sign-in", "forgot-password", "staff/sign-in"):
+        assert Browser().next(path, email="PATIENCE@example.com") == (429, "TOO_MANY_REQUESTS")
+    assert admin_db.execute("select count(*) from private.message").fetchone() == (10,)
+
+
+# Nobody hears who has an account.
+
+
+@pytest.mark.usefixtures("post", "with_password")
+@pytest.mark.parametrize(
+    ("path", "body", "emails"),
+    [
+        ("sign-in", {}, ["patience@example.com", NOBODY, "brian@example.com", "sarah@example.com"]),
+        ("sign-in", {"password": "not this 1"}, ["brian@example.com", NOBODY, "patience@example.com"]),
+        ("staff/sign-in", {}, ["peace@example.com", NOBODY, "sarah@example.com", "brian@example.com"]),
+        ("staff/sign-in", {"password": "not this 1"}, ["peace@example.com", NOBODY, "sarah@example.com"]),
+        ("forgot-password", {}, ["brian@example.com", NOBODY, "patience@example.com"]),
+        ("staff/forgot-password", {}, ["sarah@example.com", NOBODY, "brian@example.com"]),
+    ],
+)
+def test_every_address_gets_the_same_answer_for_the_same_work(
+    path: str, body: dict[str, str], emails: list[str], admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done: list[object] = []
+    execute, encode, verify = sign_in.execute, passwords._HASHER.encode, passwords._HASHER.verify
+    monkeypatch.setattr(sign_in, "execute", lambda *args: done.append(args[0]) or execute(*args))
+    monkeypatch.setattr(passwords._HASHER, "encode", lambda *args: done.append("hash") or encode(*args))
+    monkeypatch.setattr(passwords._HASHER, "verify", lambda *args: done.append("hash") or verify(*args))
+    trail = """
+        select (select count(*) from private.message), (select count(*) from pgmq.q_codes),
+          (select count(*) from private.login_challenge), (select max(wrong) from private.sign_in_try)
+    """
+
+    def everything(email: str) -> object:
+        done.clear()
+        browser = Browser()
+        answer = browser.ask(path, email=email, **body)
+        headers = {name: value for name, value in answer.headers.items() if name.lower() != "x-request-id"}
+        cookies = {name: (len(each.value), each["max-age"]) for name, each in answer.cookies.items()}
+        left = admin_db.execute(trail).fetchall()
+        # And what the alarm that anyone can open says once the worker came by, and what a wrong code gives.
+        worker = work("codes")
+        alarm = Browser().get("/v1/health/failed")
+        code = browser.next(
+            f"{path.removesuffix('sign-in').removesuffix('forgot-password')}sign-in/code", code="000000"
+        )
+        admin_db.execute("truncate private.message, private.login_challenge, private.sign_in_try")
+        return (answer.status_code, answer.content, headers, cookies), tuple(done), left, worker, alarm.content, code
+
+    first, *others = [everything(email) for email in emails]
+    for email, found in zip(emails[1:], others, strict=True):
+        assert found == first, email
+
+
+def test_nothing_of_it_is_in_the_log(post: Company, with_password: None, capfd: pytest.CaptureFixture[str]) -> None:
+    browser = Browser()
+    browser.ask("sign-in", email="brian@example.com", password=PASSWORD)
+    code, proof = emailed(post)
+    browser.ask("sign-in/code", code=other(code))
+    browser.ask("sign-in/link", proof=proof)
+    out, err = capfd.readouterr()
+    assert "v1/sign-in/link" in out
+    secrets = [
+        PASSWORD,
+        code,
+        other(code),
+        proof,
+        "brian",
+        *(each.value for each in browser.cookies.values() if each.value),
+    ]
+    assert [secret for secret in secrets if secret in out + err] == []
+
+
+# A new password.
+
+
+def test_a_new_password_signs_out_everywhere_and_the_old_one_stops(
+    post: Company, with_password: None, admin_db: Admin
+) -> None:
+    phone, browser = Browser(), Browser()
+    phone.cookies[COOKIE] = token_of("Brian Kato")
+    assert phone.get("/v1/me").status_code == 200
+    assert browser.next("new-password", password=NEW) == OUT
+    assert browser.next("forgot-password", email="brian@example.com") == "code"
+    assert browser.next("new-password", password=NEW) == OUT, "before the code"
+    assert browser.next("sign-in/code", code=emailed(post)[0]) == "new_password"
+    assert browser.get("/v1/me").status_code == 401
+    assert browser.next("new-password", password=NEW) == "signed_in"
+    assert browser.next("new-password", password=PASSWORD) == OUT
+    assert browser.get("/v1/me").json()["name"] == "Brian Kato"
+    assert phone.get("/v1/me").status_code == 401
+    assert Browser().next("sign-in", email="brian@example.com", password=PASSWORD) == (422, "WRONG_PASSWORD")
+    assert Browser().next("sign-in", email="brian@example.com", password=NEW) == "code"
+    hashes = admin_db.execute("select hash from private.password").fetchall()
+    assert NEW not in str(hashes)
+
+
+def test_a_new_password_that_is_no_good_can_be_tried_again(
+    post: Company, with_password: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    browser = Browser()
+    browser.ask("staff/forgot-password", email="peace@example.com")
+    assert browser.next("staff/sign-in/link", proof=emailed(post)[1]) == "new_password"
+    short = browser.ask("staff/new-password", password="eleven char")
+    assert (short.status_code, short.json()["fields"]) == (
+        422,
+        {"password": ["At least 12 characters.", "At least one number."]},
+    )
+    assert browser.next("new-password", password=NEW) == OUT, "of the other kind"
+    monkeypatch.setattr(passwords, "_is_leaked", lambda _: True)
+    assert browser.next("staff/new-password", password=NEW) == (422, "LEAKED_PASSWORD")
+
+    def away(_: str) -> bool:
+        raise TimeoutError
+
+    monkeypatch.setattr(passwords, "_is_leaked", away)
+    assert browser.next("staff/new-password", password=NEW) == (503, "UNAVAILABLE")
+    monkeypatch.setattr(passwords, "_is_leaked", lambda _: False)
+    assert browser.next("staff/new-password", password=NEW) == "signed_in"
+
+
+def test_a_main_admin_with_a_new_password_still_needs_the_app(post: Company, with_password: None) -> None:
+    browser = Browser()
+    browser.ask("staff/forgot-password", email="sarah@example.com")
+    assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "new_password"
+    assert browser.next("staff/new-password", password=NEW) == "app"
+    assert browser.get("/v1/staff/me").status_code == 401
+
+
+# What isn't as it should be.
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("sign-in", {}),
+        ("sign-in", {"email": "brian"}),
+        ("sign-in", {"email": "brian@example.com,thief@example.com"}),
+        ("sign-in", {"email": "brian@example.com\nthief@example.com"}),
+        ("sign-in", {"email": "bri\u0430n@example.com"}),
+        ("sign-in", {"email": "brian@example.com", "password": ""}),
+        ("sign-in", {"email": "brian@example.com", "password": "x" * 201}),
+        ("sign-in", {"email": "brian@example.com", "kind": "staff"}),
+        ("sign-in/code", {"code": "12345"}),
+        ("sign-in/code", {"code": "12345\u0661"}),
+        ("sign-in/code", {"code": "123456\n"}),
+        ("sign-in/link", {}),
+        ("sign-in/business", {"id": "1"}),
+        ("new-password", {"password": "x" * 201 + "1"}),
+    ],
+)
+def test_what_does_not_fit_is_refused(path: str, body: dict[str, object], admin_db: Admin) -> None:
+    assert Browser().next(path, **body) == (422, "VALIDATION_FAILED")
+    assert admin_db.execute("select count(*) from private.sign_in_try").fetchone() == (0,)
+
+
+@pytest.mark.parametrize("path", ["sign-in", "sign-in/code", "sign-in/link", "sign-in/business", "new-password"])
+def test_another_site_can_not_sign_someone_in(path: str) -> None:
+    for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Origin": "https://example.com"}, {}):
+        answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers=headers)
+        assert (answer.status_code, answer.json()["code"]) == (403, "NOT_ALLOWED")

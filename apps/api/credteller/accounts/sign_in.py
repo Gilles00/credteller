@@ -1,7 +1,7 @@
 """Getting in: an email address, a password for who has one, and the code or the link from the email.
 
 docs/architecture/sign-in.md. Whatever is asked for an address that nobody has goes the same way as for one that
-somebody has. A try is counted, and saved, before anyone looks whether it is right: each step is a transaction of its own.
+somebody has. A try is counted, and saved, before anyone looks whether it is right: each step is its own transaction.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from credteller.accounts.passwords import LONGEST, check_new, hash_of, whose
+from credteller.accounts.passwords import LONGEST, check_new, hash_of, which
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
@@ -38,7 +38,7 @@ NEW_PASSWORD = Limit("new_password", per_address=20)
 # For one email address, whoever asks and from wherever. Counted under its name in the list of addresses.
 FOR_ONE = Limit("sign_in_for_one", per_address=MOST_TO_ONE_AN_HOUR, seconds=3600)
 
-_TRY_PASSWORD = "select wait, people, hashes from private.try_password(%s, %s, %s)"  # noqa: S105 # nosec B105
+_TRY_PASSWORD = "select wait, passwords, hashes from private.try_password(%s, %s, %s)"  # noqa: S105 # nosec B105
 _START = "select state, wait from private.start_challenge(%s, %s, %s, %s, %s::uuid[], %s, %s)"
 _TRY_CODE = "select state, wait, id, words, can_be_right from private.try_code(%s, %s, %s)"
 _WAS_RIGHT = "select next_step, businesses::text from private.code_was_right(%s, %s, %s, %s, %s)"
@@ -116,10 +116,10 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
     passed: list[UUID] = []
     if password is not None:
         with request_transaction(Caller()):
-            [(wait, people, hashes)] = execute(_TRY_PASSWORD, (kind, address, subject))
+            [(wait, known, hashes)] = execute(_TRY_PASSWORD, (kind, address, subject))
         if wait:
             raise ApiError("LOCKED", wait=wait)
-        passed = whose(password, list(zip(people or [], hashes or [], strict=True)))
+        passed = which(password, list(zip(known or [], hashes or [], strict=True)))
         if not passed:
             raise ApiError("WRONG_PASSWORD")
     browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)

@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 
 from credteller.accounts import passwords
-from credteller.accounts.passwords import check_new, hash_of, whose
+from credteller.accounts.passwords import check_new, hash_of, which
 from credteller.core.errors import ApiError
 
 BRIAN, RITAH = UUID(int=1), UUID(int=2)
@@ -63,15 +63,15 @@ def test_only_argon2id_is_kept_and_never_twice_the_same() -> None:
 
 def test_a_password_is_that_of_who_has_it() -> None:
     known = [(BRIAN, hash_of(GOOD)), (RITAH, hash_of("something else 1"))]
-    assert whose(GOOD, known) == [BRIAN]
-    assert whose("something else 1", known) == [RITAH]
+    assert which(GOOD, known) == [BRIAN]
+    assert which("something else 1", known) == [RITAH]
     for wrong in (GOOD.upper(), GOOD + " ", " " + GOOD, GOOD[:-1], "x"):
-        assert whose(wrong, known) == [], wrong
-    assert whose(GOOD, []) == []
+        assert which(wrong, known) == [], wrong
+    assert which(GOOD, []) == []
 
 
 def test_the_same_letters_from_another_keyboard_are_the_same() -> None:
-    assert whose("Cafe\u0301 number 1", [(BRIAN, hash_of("Caf\u00e9 number 1"))]) == [BRIAN]
+    assert which("Cafe\u0301 number 1", [(BRIAN, hash_of("Caf\u00e9 number 1"))]) == [BRIAN]
 
 
 def test_with_nobody_to_compare_the_same_work_is_done(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -96,9 +96,9 @@ def test_with_nobody_to_compare_the_same_work_is_done(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(argon2.low_level, "hash_secret", counted_low)
     monkeypatch.setattr(argon2.PasswordHasher, "verify", count(argon2.PasswordHasher.verify))
-    whose("wrong", known)
+    which("wrong", known)
     with_somebody = len(rounds)
-    whose("wrong", [])
+    which("wrong", [])
     assert (with_somebody, len(rounds)) == (1, 2)
 
 
