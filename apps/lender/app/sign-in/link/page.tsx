@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { OpenedLink } from './opened-link.tsx';
+import { Opened } from './opened.tsx';
 
 export default function Page(): ReactNode {
-  return <OpenedLink />;
+  return <Opened />;
 }

@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
-import { AlwaysAnew } from './always-anew.tsx';
-import { DataProvider } from './data.tsx';
+import { AlwaysAnew, DataProvider } from '@credteller/account';
+
 import './globals.css';
 
 export const metadata: Metadata = {

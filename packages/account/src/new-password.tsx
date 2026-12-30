@@ -7,17 +7,25 @@ import { missingIn, passwordRules } from '@credteller/core/password';
 import { wordsFor } from '@credteller/core/words';
 import { AccountPage, Button, Icon, Input } from '@credteller/ui';
 
-import { api } from '../api.ts';
 import type { StepProps } from './after-code.tsx';
+import type { Kind } from './kind.ts';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 
 export interface NewPasswordProps extends StepProps {
+  kind: Kind;
   /** It came with the right code, and the API needs it back. */
   ticket: string | undefined;
 }
 
 /** Figma, Lender sign-up 19. The API signs them out everywhere else. */
-export function NewPassword({ ticket, goOn, onRestart, onBack, oneAtATime: [busy, run] }: NewPasswordProps): ReactNode {
+export function NewPassword({
+  kind: { calls, shortestPassword },
+  ticket,
+  goOn,
+  onRestart,
+  onBack,
+  oneAtATime: [busy, run],
+}: NewPasswordProps): ReactNode {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [refused, setRefused] = useState<string>();
@@ -25,13 +33,13 @@ export function NewPassword({ ticket, goOn, onRestart, onBack, oneAtATime: [busy
   const [trouble, setTrouble] = useState<Trouble>();
 
   const save = (): void => {
-    const missing = missingIn(password);
+    const missing = missingIn(password, shortestPassword);
     setRefused(missing === '' ? undefined : missing);
     setDiffers(missing === '' && again !== password);
     if (missing !== '' || again !== password) return;
     run(async () => {
       setTrouble(undefined);
-      const answer = await api('newPassword', { body: { password, ...(ticket ? { ticket } : {}) } });
+      const answer = await calls.newPassword(password, ticket);
       if (answer.ok) return goOn(answer.data);
       const { title, text } = wordsFor(answer.code);
       if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));
@@ -86,7 +94,7 @@ export function NewPassword({ ticket, goOn, onRestart, onBack, oneAtATime: [busy
         error={differs ? "The two passwords aren't the same." : undefined}
       />
       <ul className="flex flex-col gap-2">
-        {passwordRules(password).map(({ words, met }) => (
+        {passwordRules(password, shortestPassword).map(({ words, met }) => (
           <li key={words} className="ct-caption-default flex items-center gap-2 text-text-secondary">
             <Icon
               icon={met ? Check : Circle}

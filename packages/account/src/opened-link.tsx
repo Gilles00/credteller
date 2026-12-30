@@ -5,17 +5,16 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { AccountPage, Banner, Button, Link, buttonClasses } from '@credteller/ui';
 
-import { api } from '../../api.ts';
-import { AfterCode } from '../after-code.tsx';
-import { TroubleBanner, troubleOf, type Trouble } from '../trouble.tsx';
-import { useOneAtATime } from '../waiting.ts';
+import { AfterCode, type AfterCodeProps } from './after-code.tsx';
+import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
+import { useOneAtATime } from './waiting.ts';
 
 /**
  * The link in the email with a code. What proves it stands after the #, which a browser never sends, and goes to the API only
  * after a tap: a program that looks into emails opens links too, and must not use it up. Not drawn in Figma: the nearest is
  * Lender sign-up 2c.
  */
-export function OpenedLink(): ReactNode {
+export function OpenedLink({ kind, ownStep }: Pick<AfterCodeProps, 'kind' | 'ownStep'>): ReactNode {
   const router = useRouter();
   const [trouble, setTrouble] = useState<Trouble>();
   const oneAtATime = useOneAtATime();
@@ -45,7 +44,7 @@ export function OpenedLink(): ReactNode {
     };
   }, []);
   return (
-    <AfterCode to="/" onRestart={restart} oneAtATime={oneAtATime}>
+    <AfterCode kind={kind} to="/" onRestart={restart} oneAtATime={oneAtATime} ownStep={ownStep}>
       {(goOn) => (
         <AccountPage
           title="Continue to CredTeller"
@@ -63,7 +62,7 @@ export function OpenedLink(): ReactNode {
           onSubmit={(event) => {
             event.preventDefault();
             run(async () => {
-              const answer = await api('signInLink', { body: { proof: window.location.hash.slice(1) } });
+              const answer = await kind.calls.link(window.location.hash.slice(1));
               if (answer.ok) return goOn(answer.data);
               // Nobody types a link, so half a one is as good as none.
               setTrouble(troubleOf(answer.fields.proof ? { ...answer, code: 'CODE_ENDED' } : answer));

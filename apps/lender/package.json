@@ -11,10 +11,10 @@
     "e2e": "playwright test && playwright test -c playwright.with-the-api.config.ts"
   },
   "dependencies": {
+    "@credteller/account": "workspace:*",
     "@credteller/api-client": "workspace:*",
     "@credteller/core": "workspace:*",
     "@credteller/ui": "workspace:*",
-    "@tanstack/react-query": "catalog:",
     "lucide-react": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
