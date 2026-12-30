@@ -5,6 +5,7 @@ import {
   EMAIL,
   KATO,
   NTINDA,
+  OWNER,
   TICKET,
   answers,
   axe,
@@ -13,6 +14,7 @@ import {
   code,
   next,
   problem,
+  signInAs,
   title,
 } from './made-up-answers.ts';
 
@@ -35,6 +37,7 @@ test('an owner who forgot the password sets a new one, and goes on where they we
   const asked = await answers(page, 'forgot-password', next('code'));
   const typed = await answers(page, 'sign-in/code', next('new_password'));
   const saved = await answers(page, 'new-password', next('signed_in'));
+  await signInAs(page, OWNER);
   await page.goto('/sign-in?back=/loans?late=yes');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
   await expect(title(page, 'Forgot your password?')).toBeVisible();
@@ -146,6 +149,7 @@ test('a page that the browser kept whole opens anew, without what was typed', as
 
 test('the 15 minutes don’t end while the password is being saved', async ({ page }) => {
   await page.clock.install();
+  await signInAs(page, OWNER);
   await toTheNewPassword(page);
   let answer = (): void => undefined;
   await page.route('**/api/v1/new-password', async (route) => {
@@ -193,6 +197,7 @@ test('two taps save a new password once', async ({ page }) => {
 
 test('the page of a link sends nothing before a tap, and then only what stands after the #', async ({ page }) => {
   const opened = await answers(page, 'sign-in/link', next('signed_in'));
+  await signInAs(page, OWNER);
   const addresses: string[] = [];
   page.on('request', (request) => addresses.push(request.url() + (request.headers().referer ?? '')));
   await page.goto('/sign-in/link#abc_DEF-123');

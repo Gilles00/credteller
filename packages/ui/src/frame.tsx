@@ -86,7 +86,7 @@ export function Frame(props: FrameProps): ReactNode {
           </div>
           {props.children}
         </main>
-        {back ? null : <BottomBar items={bar} current={barCurrent} />}
+        {back || bar.length === 0 ? null : <BottomBar items={bar} current={barCurrent} />}
       </div>
     </div>
   );

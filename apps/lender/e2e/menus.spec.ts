@@ -4,6 +4,11 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
+import type { Me } from '@credteller/api-client';
+
+import { menusFor } from '../app/pages.ts';
+import { ACCOUNTANT, CASHIER, NOTHING, OWNER, signInAs } from './made-up-answers.ts';
+
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 1024;
 // Next puts the title of a page there a moment after its content, so this waits for it. A page without one fails.
 const axe = async (page: Page): Promise<unknown> => {
@@ -12,85 +17,85 @@ const axe = async (page: Page): Promise<unknown> => {
 };
 const menu = (page: Page): Promise<string[]> => page.getByRole('navigation').getByRole('link').allInnerTexts();
 
-// As Figma draws them: Collections 1, Users and roles 5, Network only 1 and Weekly upload 1. The accountant and the
-// checker aren't drawn: they follow the table of roles.
+// As Figma draws them: Collections 1 and Users and roles 5. The accountant isn't drawn, and follows the table of roles.
 const PEOPLE = [
   {
-    who: 'owner',
+    me: OWNER,
     side: 'Dashboard, Collections, Defaulters, Loans, Applications, Borrowers, Check borrower, Uploads, Disputes, Reports, Settings',
     bar: 'Home, Collections, Check, Loans, More',
     more: 'Defaulters, Applications, Borrowers, Disputes, Network updates, Reports, Settings',
     tools: 'Upload loans, Check borrower',
-    card: 'Your records: 94% up to date',
+    card: 'Owner · Mbarara, Ishaka',
   },
   {
-    who: 'cashier',
+    me: CASHIER,
     side: 'Collections, Loans, Borrowers',
     bar: 'Collections, Loans, Borrowers, More',
     more: '',
     tools: '',
-    card: 'Patience Atuhaire',
+    card: 'Cashier · Mbarara',
   },
   {
-    who: 'accountant',
+    me: ACCOUNTANT,
     side: 'Dashboard, Collections, Loans, Reports, Settings',
     bar: 'Home, Collections, Loans, More',
     more: 'Reports, Settings',
     tools: '',
-    card: 'Amina Nakku',
-  },
-  {
-    who: 'network-only',
-    side: 'Dashboard, Borrowers, Loans, Check borrower, Updates, Disputes, Settings',
-    bar: 'Home, Borrowers, Check, Loans, More',
-    more: 'Updates, Disputes, Settings',
-    tools: 'Register a borrower, Check borrower',
-    card: 'Your records: 100% up to date',
-  },
-  {
-    who: 'uploader',
-    side: 'Dashboard, Borrowers, Loans, Check borrower, Uploads, Disputes, Settings',
-    bar: 'Home, Borrowers, Check, Loans, More',
-    more: 'Uploads, Disputes, Settings',
-    tools: 'Upload loans, Check borrower',
-    card: 'Upload due today',
-  },
-  {
-    who: 'checker',
-    side: 'Dashboard, Borrowers, Check borrower',
-    bar: 'Home, Borrowers, Check, More',
-    more: '',
-    tools: 'Check borrower',
-    card: 'Joan Atim',
+    card: 'Accountant · Mbarara, Ishaka',
   },
 ];
 
-async function signInAs(page: Page, who: string): Promise<void> {
-  await page.context().addCookies([{ name: 'made-up-user', value: who, domain: 'localhost', path: '/' }]);
-}
+test.beforeEach(async ({ page }) => {
+  await signInAs(page, OWNER);
+});
 
-for (const { who, side, bar, more, tools, card } of PEOPLE) {
-  test(`the menus of the ${who} hold only what the role opens`, async ({ page }) => {
-    await signInAs(page, who);
+for (const { me, side, bar, more, tools, card } of PEOPLE) {
+  test(`the menus of the ${me.role} hold only what the role opens`, async ({ page }) => {
+    await signInAs(page, me);
     await page.goto('/');
-    expect((await menu(page)).join(', ')).toBe(isPhone(page) ? bar : side);
     await expect(page.locator('nav a[aria-current=page]:visible')).toHaveCount(1);
+    expect((await menu(page)).join(', ')).toBe(isPhone(page) ? bar : side);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     expect(await axe(page)).toEqual([]);
     if (isPhone(page)) {
       await page.getByRole('link', { name: 'More' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
+      await expect(page.getByRole('main').getByText(me.business)).toBeVisible();
       expect((await page.getByRole('main').getByRole('link').allInnerTexts()).join(', ')).toBe(more);
       expect(await axe(page)).toEqual([]);
     } else {
       expect((await page.getByRole('banner').getByRole('link').allInnerTexts()).join(', ')).toBe(tools);
+      await expect(page.getByRole('navigation').getByText(me.name)).toBeVisible();
       await expect(page.getByRole('navigation').getByText(card)).toBeVisible();
+      await expect(page.getByRole('navigation').getByText(me.business)).toBeVisible();
     }
   });
 }
 
+test('who has no dashboard begins at the first page of their menu', async ({ page }) => {
+  await signInAs(page, CASHIER);
+  await page.goto('/');
+  await expect(page).toHaveURL('/collections');
+  await expect(page.getByRole('heading', { level: 1, name: 'Collections' })).toBeVisible();
+});
+
+// Network only 1 and Weekly upload 1. No page shows them until the API says which plan a lender has (M2.3).
+test('the menus of Network only hold what that plan has', () => {
+  const owner = { ...NOTHING, borrowers: 'change', checks: 'change', network: 'change', billing: 'change' } as const;
+  const checker = { ...NOTHING, borrowers: 'see', checks: 'change' } as const;
+  const menus = (access: Me['access'], updates: 'typed' | 'file'): string[] => {
+    const { side, bar, more } = menusFor({ ...OWNER, access, plan: 'network-only', updates });
+    return [side, bar, more].map((ids) => ids.join(' '));
+  };
+  const [bar, rest] = ['home borrowers check loans more', 'disputes settings'];
+  expect(menus(owner, 'typed')).toEqual([`home borrowers loans check updates ${rest}`, bar, `updates ${rest}`]);
+  expect(menus(owner, 'file')).toEqual([`home borrowers loans check uploads ${rest}`, bar, `uploads ${rest}`]);
+  expect(menus(checker, 'typed')).toEqual(['home borrowers check', 'home borrowers check more', '']);
+});
+
 test('every page of the menu opens and is marked in it', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('nav a[aria-current=page]:visible')).toHaveCount(1);
   for (const name of await menu(page)) {
     await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
     if (isPhone(page) && name === 'Check') {
@@ -117,7 +122,7 @@ test('a page under More has an arrow back to it, and Borrowers keeps the bar wit
 });
 
 test('a page that the role doesn’t open says so, also with its address, and shows a way on', async ({ page }) => {
-  await signInAs(page, 'cashier');
+  await signInAs(page, CASHIER);
   await page.goto('/reports');
   await expect(page.getByRole('heading', { name: "You can't open Reports" })).toBeVisible();
   await expect(page.getByText('Your role is Cashier. Ask Brian Kato if you need it.')).toBeVisible();
@@ -132,6 +137,7 @@ test('an address that isn’t a page isn’t found', async ({ request }) => {
 test('nothing is wider than a small phone, and every target is at least 44 px', async ({ page }) => {
   if (isPhone(page)) await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
+  await expect(page.locator('nav a[aria-current=page]:visible')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('a, button')]
@@ -165,11 +171,13 @@ test('no page of the console is in the scripts that this app sends', () => {
 test('no page of the console is in the pages that this app sends', async ({ page }) => {
   const [labels, addresses] = [onlyConsole('label'), onlyConsole('href')];
   expect(addresses).toContain('/consent-audit');
-  for (const { who } of PEOPLE) {
-    await signInAs(page, who);
-    for (const address of listed('lender', 'href')) {
-      const html = await (await page.request.get(address)).text();
-      expect(html).toContain('<nav aria-label="Menu"');
+  for (const { me } of PEOPLE) {
+    await signInAs(page, me);
+    // The owner opens every page. What the others see is less of the same.
+    for (const address of me === OWNER ? listed('lender', 'href') : ['/']) {
+      await page.goto(address);
+      await expect(page.getByText(me.name).first()).toBeAttached();
+      const html = await page.content();
       for (const label of labels) expect(html.includes(`>${label}<`), `${label} in ${address}`).toBe(false);
       for (const other of addresses) expect(html.includes(`href="${other}"`), `${other} in ${address}`).toBe(false);
     }

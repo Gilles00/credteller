@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 
-import type { ErrorCode, NextStep } from '@credteller/api-client';
+import type { ErrorCode, LenderAccess, Me, NextStep } from '@credteller/api-client';
 
 export const EMAIL = 'brian@example.com';
 export const KATO = '6f1e1c1e-0000-4000-8000-000000000001';
@@ -50,4 +50,65 @@ export async function toTheCode(page: Page, password = ''): Promise<void> {
   await page.getByLabel('Password').fill(password);
   await button(page, 'Continue').click();
   await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+}
+
+const ALL: LenderAccess = {
+  collections: 'change',
+  borrowers: 'change',
+  applications: 'change',
+  approve: 'change',
+  loans: 'change',
+  late_loans: 'change',
+  checks: 'change',
+  network: 'change',
+  reports: 'change',
+  loan_settings: 'change',
+  billing: 'change',
+};
+export const NOTHING = Object.fromEntries(Object.keys(ALL).map((feature) => [feature, 'no'])) as LenderAccess;
+
+// The people of the examples in Figma. None of them is real.
+export const OWNER: Me = {
+  id: '6f1e1c1e-0000-4000-8000-000000000021',
+  name: 'Brian Kato',
+  role: 'Owner',
+  is_owner: true,
+  owner: 'Brian Kato',
+  business: 'Kato Quick Loans',
+  branches: [
+    { id: '6f1e1c1e-0000-4000-8000-000000000011', name: 'Mbarara' },
+    { id: '6f1e1c1e-0000-4000-8000-000000000012', name: 'Ishaka' },
+  ],
+  access: ALL,
+};
+export const CASHIER: Me = {
+  ...OWNER,
+  id: '6f1e1c1e-0000-4000-8000-000000000022',
+  name: 'Patience Atuhaire',
+  role: 'Cashier',
+  is_owner: false,
+  branches: OWNER.branches.slice(0, 1),
+  access: { ...NOTHING, collections: 'change', borrowers: 'see', loans: 'see' },
+};
+export const ACCOUNTANT: Me = {
+  ...OWNER,
+  id: '6f1e1c1e-0000-4000-8000-000000000023',
+  name: 'Amina Nakku',
+  role: 'Accountant',
+  is_owner: false,
+  access: { ...NOTHING, collections: 'see', loans: 'see', reports: 'see', billing: 'change' },
+};
+
+/** A session that this browser has. Whether it is still good, the API says. */
+export async function hasSession(page: Page): Promise<void> {
+  await page
+    .context()
+    .addCookies([
+      { name: '__Host-ct', value: 'made-up', domain: 'localhost', path: '/', secure: true, httpOnly: true },
+    ]);
+}
+
+export async function signInAs(page: Page, me: Me): Promise<void> {
+  await hasSession(page);
+  await page.route('**/api/v1/me', (route) => route.fulfill({ json: me }));
 }

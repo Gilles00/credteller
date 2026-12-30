@@ -36,6 +36,17 @@ if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no i
 // answer.wait: after how many seconds to try again, when the API said so (LOCKED, TOO_MANY_REQUESTS).
 ```
 
+A page of the lender app reads through one place, `apps/lender/app/data.tsx`:
+
+```ts
+const { data, error, refetch } = useRead(['me'], (signal) => api('me', { signal }));
+// Data: show it, whatever the error. None yet: <Loading />, or with an error <DidNotLoad onRetry={…}> and wordsFor(error.failure.code).text.
+```
+
+It tries twice more when nobody answered, unless that took long. What was read is in memory only: a refusal takes it away, the pages to sign in empty it, and any other error leaves it on the
+screen. Whoever isn't signed in any more goes to the sign-in page and then back. A page stands inside `LenderFrame`, which gives it `me`: who is signed in and what they may do. The page
+itself starts with `onlySignedIn` on the server, so that a browser without a session gets nothing of it.
+
 - A call or a field that the contract doesn't have doesn't compile, and an app can't use `fetch` by itself (ESLint).
 - A call that changes something asks for `key`: one `crypto.randomUUID()` for each thing that the person does, and the same one for each new try.
 - `scripts/codegen.mjs` knows only the parts of OpenAPI that the contract uses, and stops at any other. Teach it the new part, with a test.

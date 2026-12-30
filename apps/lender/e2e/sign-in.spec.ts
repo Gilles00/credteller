@@ -5,6 +5,7 @@ import {
   EMAIL,
   KATO,
   NTINDA,
+  OWNER,
   TICKET,
   answers,
   axe,
@@ -14,6 +15,7 @@ import {
   isPhone,
   next,
   problem,
+  signInAs,
   title,
   toTheCode,
 } from './made-up-answers.ts';
@@ -21,6 +23,7 @@ import {
 test('an owner signs in with a password and a code, and goes on where they were', async ({ page }) => {
   const asked = await answers(page, 'sign-in', next('code'));
   const typed = await answers(page, 'sign-in/code', next('signed_in'));
+  await signInAs(page, OWNER);
   await page.goto('/sign-in?back=/loans');
   await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
@@ -47,6 +50,7 @@ test('an owner signs in with a password and a code, and goes on where they were'
 test('without a password none is sent, and a code can be pasted as the email writes it', async ({ page, context }) => {
   const asked = await answers(page, 'sign-in', next('code'));
   const typed = await answers(page, 'sign-in/code', next('signed_in'));
+  await signInAs(page, OWNER);
   await toTheCode(page);
   expect(asked).toEqual([{ email: EMAIL }]);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -269,6 +273,7 @@ test('who works at two businesses chooses one', async ({ page }) => {
   ];
   await answers(page, 'sign-in/code', next('choose', both));
   const chosen = await answers(page, 'sign-in/business', problem(503, 'UNAVAILABLE'), next('signed_in'));
+  await signInAs(page, OWNER);
   await toTheCode(page);
   await code(page).fill('482193');
   await button(page, 'Sign in').click();
@@ -302,6 +307,7 @@ test('choosing a business ends 15 minutes after the code', async ({ page }) => {
 test('the address never leads to another site', async ({ page }) => {
   await answers(page, 'sign-in', next('code'));
   await answers(page, 'sign-in/code', next('signed_in'));
+  await signInAs(page, OWNER);
   await page.goto('/sign-in?back=/x/..//evil.example');
   await page.getByLabel('Your email').fill(EMAIL);
   await button(page, 'Continue').click();

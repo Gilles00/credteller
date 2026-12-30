@@ -105,6 +105,8 @@ export const LevelValues = ['no', 'see', 'change'] as const;
 export type Level = (typeof LevelValues)[number];
 
 export type Me = {
+  /** Of this person at this business. When it is another one than before, an app loads anew and keeps nothing */
+  readonly id: string;
   readonly name: string;
   /** The name of the role */
   readonly role: string;

@@ -3,15 +3,13 @@
 import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { createApi } from '@credteller/api-client';
 import { AccountPage, Button, LINK, Link, Note } from '@credteller/ui';
 
+import { api } from '../api.ts';
 import { AfterCode } from '../sign-in/after-code.tsx';
 import { useCodeByEmail } from '../sign-in/code-by-email.tsx';
 import { CodePage } from '../sign-in/code-page.tsx';
 import { TroubleBanner } from '../sign-in/trouble.tsx';
-
-const api = createApi('/api/v1');
 
 /** Figma, Lender sign-up 17 to 19. */
 export function ForgotPassword({ to }: { to: string }): ReactNode {

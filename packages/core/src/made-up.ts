@@ -1,5 +1,4 @@
-// Until people can sign in, the apps show their menus for a made-up person: the lender app until M1.3, the console until
-// M1.4, which deletes this file. It must never stay as what happens when nobody is signed in.
+// Until staff can sign in, the console shows its menus for a made-up person: until M1.4, which deletes this file. It must never stay as what happens when nobody is signed in.
 
 /** The cookie with which the browser tests ask for another made-up person. */
 export const MADE_UP_COOKIE = 'made-up-user';

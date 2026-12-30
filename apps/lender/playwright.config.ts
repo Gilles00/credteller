@@ -20,7 +20,6 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       API_ORIGIN: process.env.API_ORIGIN ?? 'http://127.0.0.1:8000',
-      MADE_UP_USERS: 'yes',
       VISITOR_SIGNING_KEY: 'made-up-key-for-the-browser-tests',
     },
   },

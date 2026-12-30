@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { AlwaysAnew } from './always-anew.tsx';
+import { DataProvider } from './data.tsx';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en">
       <body>
         <AlwaysAnew />
-        {children}
+        <DataProvider>{children}</DataProvider>
       </body>
     </html>
   );

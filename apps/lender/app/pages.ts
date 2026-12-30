@@ -44,10 +44,10 @@ const LIST = {
     short: 'Home',
     icon: House,
     // Not for a cashier, whose first page is Collections (Users and roles 5).
-    openedBy: ['applications', 'approve', 'lateLoans', 'checks', 'network', 'reports', 'plan'],
+    openedBy: ['applications', 'approve', 'late_loans', 'checks', 'network', 'reports', 'billing'],
   },
   collections: { href: '/collections', label: 'Collections', icon: CalendarCheck, openedBy: ['collections'] },
-  defaulters: { href: '/defaulters', label: 'Defaulters', icon: UserX, openedBy: ['lateLoans'] },
+  defaulters: { href: '/defaulters', label: 'Defaulters', icon: UserX, openedBy: ['late_loans'] },
   loans: { href: '/loans', label: 'Loans', icon: HandCoins, openedBy: ['loans'], onNetworkOnly: ['network'] },
   applications: { href: '/applications', label: 'Applications', icon: ClipboardList, openedBy: ['applications'] },
   borrowers: { href: '/borrowers', label: 'Borrowers', icon: Users, openedBy: ['borrowers'] },
@@ -67,7 +67,7 @@ const LIST = {
     href: '/settings',
     label: 'Settings',
     icon: Settings,
-    openedBy: ['network', 'loanSettings', 'plan', 'users'],
+    openedBy: ['network', 'loan_settings', 'billing'], // An owner, who manages the users, has all three.
   },
   register: {
     href: '/register',

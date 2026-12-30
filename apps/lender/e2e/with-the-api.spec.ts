@@ -154,3 +154,31 @@ test('a new password, by the code or by the link, signs its owner out everywhere
   expect(await me(page)).toMatchObject({ code: 'NOT_SIGNED_IN' });
   await other.close();
 });
+
+test('the menu and the name come from the API, and who is signed out goes to the sign-in page and back', async ({
+  page,
+  isMobile,
+}) => {
+  const last = await newest(page);
+  await page.goto('/loans?late=yes');
+  await expect(page).toHaveURL('/sign-in?back=%2Floans%3Flate%3Dyes');
+  await ask(page, 'patience@example.com');
+  await typeTheCode(page, 'patience@example.com', last);
+  await expect(page).toHaveURL('/loans?late=yes');
+  // A cashier's menu.
+  const links = page.getByRole('navigation').getByRole('link').filter({ visible: true });
+  await expect(links).toHaveText(['Collections', 'Loans', 'Borrowers', ...(isMobile ? ['More'] : [])]);
+  if (isMobile) {
+    await links.last().click();
+    await expect(page.getByRole('main').getByText('Kato Quick Loans')).toBeVisible();
+  } else {
+    await expect(page.getByRole('navigation').getByText('Patience Atuhaire')).toBeVisible();
+    await expect(page.getByRole('navigation').getByText(/^Cashier · /)).toBeVisible();
+  }
+  // As the button to sign out will do. No page has it yet.
+  const out = await page.request.post('/api/v1/sign-out', { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+  expect(out.status()).toBe(204);
+  await page.getByRole('navigation').getByRole('link', { name: 'Borrowers' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL('/sign-in?back=%2Fborrowers');
+  await expect(page.getByText('Patience Atuhaire')).toHaveCount(0);
+});

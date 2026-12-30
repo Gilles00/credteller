@@ -2,14 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { createApi, type NextStep } from '@credteller/api-client';
+import type { NextStep } from '@credteller/api-client';
 import { AccountPage, Button, RadioGroup } from '@credteller/ui';
 
+import { api } from '../api.ts';
 import { NewPassword } from './new-password.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 import { useWhenOver, type OneAtATime } from './waiting.ts';
-
-const api = createApi('/api/v1');
 
 // How long the API waits for the step after the code.
 const STEP_WORKS = 15 * 60 * 1000;

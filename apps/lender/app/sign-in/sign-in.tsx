@@ -3,16 +3,14 @@
 import { ShieldCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { createApi } from '@credteller/api-client';
 import { AccountPage, Button, Input, LINK, Link, Note } from '@credteller/ui';
 
+import { api } from '../api.ts';
 import { AfterCode } from './after-code.tsx';
 import { useCodeByEmail } from './code-by-email.tsx';
 import { CodePage } from './code-page.tsx';
 import { TroubleBanner, type Trouble } from './trouble.tsx';
 import { useWhenOver } from './waiting.ts';
-
-const api = createApi('/api/v1');
 
 /**
  * Figma, Lender sign-up 15 and 16. Another email needs the password again, so it stays in the memory of this page, and nowhere

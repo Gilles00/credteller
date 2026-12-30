@@ -40,6 +40,7 @@ can deploy. Leave that part out on purpose first (`ignoredOptionalDependencies`)
 | Node.js · pnpm · Turborepo | 26 (long support) · 12.29.0 · 2.11.17 |
 | TypeScript · Next.js · React · Tailwind CSS | 7.1.2 · 16.5.3 · 19.3.1 · 4.3.5 |
 | Icons (lucide-react) | 1.95.0 — ISC licence, the Lucide set Figma uses |
+| Data from the API in the lender app (@tanstack/react-query) | 5.108.9 — MIT licence. What was read, reading it anew, trying again, and later the work without internet |
 | Vitest · Playwright · ESLint · Prettier | 5.1.2 · 1.66.1 · 10.17.0 · 3.10.3 |
 | Postgres · Supabase CLI · Vercel CLI | 17 · 3.6.0 · 69.2.0 |
 
@@ -53,5 +54,5 @@ The lockfiles are the truth; this table is a photograph. One exception: `typescr
 | Phone numbers | `phonenumbers` | M1 |
 | Pictures: check and clean | `pillow` | M2 |
 | PDFs | `reportlab` | M4 |
-| Data in the apps, with and without internet | `@tanstack/react-query`, `idb`, `serwist` | M1, M8 |
+| Data in the apps without internet | `idb`, `serwist` | M8 |
 | Reading and writing Excel | `python-calamine`, `openpyxl` | M4, M13 |

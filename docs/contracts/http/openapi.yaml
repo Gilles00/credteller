@@ -965,8 +965,12 @@ components:
       enum: [no, see, change]
     Me:
       type: object
-      required: [name, role, is_owner, owner, business, branches, access]
+      required: [id, name, role, is_owner, owner, business, branches, access]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Of this person at this business. When it is another one than before, an app loads anew and keeps nothing
         name: { type: string }
         role: { type: string, description: The name of the role }
         is_owner: { type: boolean, description: Only the owner manages users and roles }
