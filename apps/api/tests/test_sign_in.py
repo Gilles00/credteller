@@ -158,6 +158,7 @@ def test_an_owner_needs_the_password_and_the_code(post: Company, with_password: 
     assert browser.get("/v1/me").json()["name"] == "Brian Kato"
 
 
+@pytest.mark.usefixtures("has_app")
 def test_a_main_admin_has_no_use_for_an_email(post: Company, with_password: None, admin_db: Admin) -> None:
     browser = Browser()
     assert browser.next("staff/sign-in", email="sarah@example.com", password=PASSWORD) == "app"
@@ -444,6 +445,7 @@ def test_a_new_password_that_is_no_good_can_be_tried_again(
     assert browser.next("staff/new-password", password=NEW) == "signed_in"
 
 
+@pytest.mark.usefixtures("has_app")
 def test_a_main_admin_with_a_new_password_still_needs_the_app(post: Company, with_password: None) -> None:
     browser = Browser()
     browser.ask("staff/forgot-password", email="sarah@example.com")

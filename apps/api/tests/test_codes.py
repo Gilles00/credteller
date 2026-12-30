@@ -14,7 +14,7 @@ import psycopg
 import pytest
 
 from credteller.core.sessions import token_hash
-from tests.conftest import ADMIN_URL
+from tests.conftest import ADMIN_URL, APP_SECRET
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people")]
 
@@ -187,23 +187,19 @@ TRY_APP = "select state from private.try_app(%s, %s, %s)"
 
 
 @pytest.fixture
-def app_of_sarah(admin_db: Connection) -> str:
+def app_of_sarah(has_app: None, admin_db: Connection) -> str:
     """Sarah, a main admin, is at the step of her app in the browser of that name. The code that it shows now."""
-    [secret] = ask(admin_db, "select vault.create_secret(%s, 'authenticator of Sarah')", "ab" * 20)
-    has_app = """
-        insert into private.authenticator (staff_user_id, secret_id, challenge_id, proven_at)
-        select id, %s, gen_random_uuid(), now() from app.staff_user where name = 'Sarah Nambi' returning staff_user_id
+    password_of_sarah = """
+        insert into private.password (staff_user_id, hash) select id, %s from app.staff_user where name = 'Sarah Nambi'
+        returning id
     """
-    [sarah] = ask(admin_db, has_app, secret)
-    [known] = ask(
-        admin_db, "insert into private.password (staff_user_id, hash) values (%s, %s) returning id", sarah, PASSWORD
-    )
+    [known] = ask(admin_db, password_of_sarah, PASSWORD)
     at_the_app = (
         "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null, null)"
     )
     assert ask(admin_db, at_the_app, SUBJECT, [known], token_hash("browser")) == ("app",)
     now = "select private.app_code(decode(%s, 'hex'), floor(extract(epoch from now()) / 30)::bigint)"
-    return str(ask(admin_db, now, "ab" * 20)[0])
+    return str(ask(admin_db, now, APP_SECRET)[0])
 
 
 def at_the_same_moment(times: int, statement: str, *values: object) -> Counter[object]:
