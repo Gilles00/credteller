@@ -152,6 +152,7 @@ commit's words and author, and an app refuses to be built with a public variable
 | api | `VISITOR_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32` | Production |
 | api | `JOB_SIGNING_KEYS` (Sensitive) | `openssl rand -hex 32`, another one than the line above | Production |
 | api | `SENTRY_DSN` (Sensitive) | See step 8. Staging starts without it, production doesn't | Production |
+| api | `EMAIL_CARRIERS`, `EMAIL_FROM`, `EMAIL_KEY_BREVO` (Sensitive), `EMAIL_KEY_MAILJET` (Sensitive), `EMAIL_ONLY_TO` (Sensitive) | See step 9. Staging starts without them | Production |
 | web, lender, console | `VISITOR_SIGNING_KEY` (Sensitive) | The same value | Production **and Preview** |
 | api | `DJANGO_ALLOWED_HOSTS` | `credteller-api-staging.vercel.app` | Production |
 | web, lender, console | `API_ORIGIN` | `https://credteller-api-staging.vercel.app` | Production **and Preview** |
@@ -231,6 +232,33 @@ Not now. When the first real lender is near:
 |---|---|---|
 | [Sentry](https://sentry.io/signup/), for errors | M0.9 | The free plan. The organisation is Loomatic Systems, with its data in the **US**: it can't move later. In it a project `credteller-api` (Python, Django). In the project's own **Settings → Security & Privacy**: "Prevent Storing of IP Addresses" on. Touch no other project. The address under **Client Keys (DSN)** is `SENTRY_DSN` |
 | [HetrixTools](https://hetrixtools.com/), for the outside check | M14.5, with the domain: it refuses `vercel.app` addresses | The free plan; the account is there. Every minute, from three places: the three apps, and the API's `/v1/health`, `/v1/health/late` and `/v1/health/failed`. Only the answer 200 counts as up. Each place asks each time, so this needs Vercel's paid plan. Sign in at least once every 90 days, or it stops |
-| Email (Q20) | M1, and only for staging. In development emails are shown on a page | A free plan, for example [Brevo's 300 a day](https://help.brevo.com/hc/en-us/articles/208580669) |
+| Email (Q20): Brevo and Mailjet | M1, and only for staging. In development emails are shown on a page | Step 9 |
 | Pesapal's demo keys (Q30) | M7 | You have a demo account |
 | SMS (Q42) | M7. No code and no invitation needs an SMS | Nothing |
+
+## 9. Email, for staging (M1.1)
+
+Two companies, both free, so that a code still arrives when one is down. [Mailjet](https://www.mailjet.com/pricing/) comes first: it can leave the links in an
+email alone. [Brevo](https://www.brevo.com/features/email-api/) is the reserve: each link leads past Brevo first, it can add an invisible picture that says who opened the email, and
+its documentation names no switch for either. In its settings, take what there is to track less.
+
+1. **The sender.** One address that you can read, and that isn't used for anything else. Until there is a domain a free mailbox will do. Emails from it can land in the spam folder,
+   and it is public, because everyone who gets an email sees it.
+2. **Mailjet:** make an account. **Account settings → Sender addresses**: add the sender, and open the link that Mailjet sends to it. **API key management**: the public and the
+   private key.
+3. **Brevo:** make an account. **Senders**: add the same sender, and confirm it. **SMTP & API → API keys**: make one with the name `credteller-staging`. **Security → Authorized IPs**:
+   [switch the blocking off for API keys](https://help.brevo.com/hc/en-us/articles/5740111683858-Authorize-and-block-IP-addresses-for-API-and-SMTP-security). Vercel calls from another address each time, and Brevo would refuse it after a
+   while.
+4. **Vercel**, project `credteller-api-staging`, for Production:
+
+   | Name | Value |
+   |---|---|
+   | `EMAIL_CARRIERS` | `mailjet,brevo` |
+   | `EMAIL_FROM` | The sender |
+   | `EMAIL_KEY_MAILJET` (Sensitive) | The public and the private key, with a colon between them |
+   | `EMAIL_KEY_BREVO` (Sensitive) | The key |
+   | `EMAIL_ONLY_TO` (Sensitive) | Who may get email from staging: your own addresses in small letters, with commas between them. `name+anything@…` counts as `name@…`, so one mailbox can play many people |
+
+5. The next merge to `develop` uses them. Sooner: **Actions →** the last run of `develop` **→ Re-run all jobs**. A wrong setting stops the deployment and says which.
+
+**Check:** an agent puts one message in for an address on the list. It arrives within 10 seconds.

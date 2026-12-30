@@ -16,11 +16,19 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
+from credteller.messages.carriers import KNOWN, Carrier
+
 # Supabase's public root certificate (Project Settings > Database > SSL Configuration). Not a secret.
 SUPABASE_ROOT_CERTIFICATE = Path(__file__).resolve().parent.parent / "certs" / "supabase-ca.crt"
 TRANSACTION_POOLER_PORT = 6543
 # Gordon chose the US for errors (M0.9). An organisation can't move, so another region here is a mistake.
 SENTRY_ADDRESS = re.compile(r"https://([0-9a-f]{32})@(o\d+\.ingest\.us\.sentry\.io)/(\d+)", re.ASCII)
+
+
+EMAIL_ADDRESS = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+PLAIN = re.compile(r"[!-~]+")  # What fits in a header.
+APPS = ("web", "lender", "console")
+ORIGIN = re.compile(r"https://[a-z0-9.-]+")
 
 
 class Env:
@@ -68,6 +76,33 @@ def sentry_from_url(env: Env, name: str) -> Sentry | None:
         env.problem(f"{name} must be the DSN of a project at Sentry in the US")
         return None
     return Sentry(key=match[1], host=match[2], project=match[3])
+
+
+def carriers_from(env: Env) -> list[Carrier]:
+    """EMAIL_CARRIERS names the companies in order. Each has its own key, EMAIL_KEY_BREVO or EMAIL_KEY_MAILJET."""
+    names = env.items("EMAIL_CARRIERS")
+    if not names:
+        return []
+    if len(set(names)) != len(names) or not set(names) <= KNOWN.keys():
+        env.problem(f"EMAIL_CARRIERS must name each company once: {', '.join(KNOWN)}")
+        return []
+    sender = env.required("EMAIL_FROM")
+    if not EMAIL_ADDRESS.fullmatch(sender):
+        env.problem("EMAIL_FROM must be an address")
+    keys = {name: env.required(f"EMAIL_KEY_{name.upper()}", min_length=32) for name in names}
+    if any(not PLAIN.fullmatch(key) for key in keys.values() if key):
+        env.problem("EMAIL_KEY_… must have only plain letters, digits and signs")
+    if ":" not in keys.get("mailjet", ":"):
+        env.problem("EMAIL_KEY_MAILJET must be the public and the private key, with a colon between them")
+    return [KNOWN[name](sender=sender, key=key) for name, key in keys.items()]
+
+
+def origins_from(env: Env, name: str) -> dict[str, str]:
+    """The addresses of the website, the lender app and the console, in this order, with spaces between them."""
+    origins = env.required(name).split()
+    if len(origins) != len(APPS) or not all(ORIGIN.fullmatch(origin) for origin in origins):
+        env.problem(f"{name} must have the https:// address of {', '.join(APPS)}, with spaces between them")
+    return dict(zip(APPS, origins, strict=False))
 
 
 def database_from_url(env: Env, name: str, *, pool_max_size: int) -> dict[str, Any]:

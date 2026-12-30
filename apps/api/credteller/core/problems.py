@@ -19,6 +19,7 @@ import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http import HTTPStatus
 from http.client import HTTPSConnection
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,7 @@ from django.db import connection as db
 from psycopg_pool import PoolTimeout
 
 from credteller.core.db import Caller, execute, request_transaction
+from credteller.core.deadline import within
 from credteller.settings.env import Sentry
 
 log = structlog.get_logger("credteller.problems")
@@ -256,29 +258,19 @@ def _post(message: dict[str, Any], to: Sentry) -> tuple[int, str]:
 
 
 def _send(message: dict[str, Any], to: Sentry, same: str, allowance: Allowance) -> None:
-    """Waits for Sentry until the deadline and no longer. A socket's own limit counts again for each step."""
-    results: list[tuple[int, str] | Exception] = []
-
-    def post() -> None:
-        try:
-            results.append(_post(message, to))
-        except Exception as problem:  # noqa: BLE001 - told below, by the thread that waits
-            results.append(problem)
-
-    thread = threading.Thread(target=post, daemon=True)
-    thread.start()
-    thread.join(DEADLINE_SECONDS)
-    match results[0] if results else TimeoutError():
-        case (200, _):
-            with _lock:
-                _memory.counted.discard(same)
-        case (status, wait):
-            seconds = int(wait) if re.fullmatch(r"[0-9]{1,9}", wait) else WAIT_SECONDS
-            _not_sent(same, allowance, seconds, for_all=status == 429)  # noqa: PLR2004 - Sentry: too many
-            log.warning("problem_not_sent", status=status)
-        case problem:
-            _not_sent(same, allowance, WAIT_SECONDS)
-            log.warning("problem_not_sent", error=type(problem).__name__)
+    try:
+        status, wait = within(DEADLINE_SECONDS, lambda: _post(message, to))
+    except Exception as problem:  # noqa: BLE001 - whatever went wrong, the answer to a lender matters more
+        _not_sent(same, allowance, WAIT_SECONDS)
+        log.warning("problem_not_sent", error=type(problem).__name__)
+        return
+    if status == HTTPStatus.OK:
+        with _lock:
+            _memory.counted.discard(same)
+        return
+    seconds = int(wait) if re.fullmatch(r"[0-9]{1,9}", wait) else WAIT_SECONDS
+    _not_sent(same, allowance, seconds, for_all=status == HTTPStatus.TOO_MANY_REQUESTS)
+    log.warning("problem_not_sent", status=status)
 
 
 def _pass_on(message: dict[str, Any], allowance: Allowance, *, away: bool, visitor: str | None = None) -> None:

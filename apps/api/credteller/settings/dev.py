@@ -3,7 +3,9 @@
 import os
 import secrets
 
+from credteller.messages.development import Page
 from credteller.settings.base import *  # noqa: F403
+from credteller.settings.base import MIDDLEWARE as OF_THE_API
 from credteller.settings.env import Env, database_from_url
 
 # No secret is needed to develop. The address can be changed with the variable DATABASE_URL.
@@ -13,5 +15,10 @@ DEBUG = True
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 SECRET_KEY = secrets.token_urlsafe(50)  # A new one each time; nothing outside this machine uses it.
 DATABASES = {"default": database_from_url(env, "DATABASE_URL", pool_max_size=2)}
+
+# Emails go nowhere, and are shown on http://localhost:8000/dev/email.
+EMAIL_CARRIERS = [Page()]
+ROOT_URLCONF = "credteller.urls_dev"
+MIDDLEWARE = ["credteller.messages.development.ShowStyles", *OF_THE_API]
 
 env.check()
