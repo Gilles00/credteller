@@ -71,7 +71,12 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "CredTeller API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    "ENUM_NAME_OVERRIDES": {"HealthStatus": ["ok", "unavailable"]},
+    # One name for what several fields can be. Without it there is a warning, and that stops the build on Vercel.
+    "ENUM_NAME_OVERRIDES": {
+        "HealthStatus": ["ok", "unavailable"],
+        "Level": ["no", "see", "change"],
+        "YesOrNo": ["no", "change"],
+    },
 }
 
 # Which environment this is: development, test, staging or production. Shown by GET /v1/health.
