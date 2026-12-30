@@ -40,11 +40,12 @@ A page of the lender app reads through one place, `apps/lender/app/data.tsx`:
 
 ```ts
 const { data, error, refetch } = useRead(['me'], (signal) => api('me', { signal }));
-// No data yet: <Loading />. An error: <DidNotLoad onRetry={…}>, with wordsFor(error.failure.code).text.
+// Data: show it, whatever the error. None yet: <Loading />, or with an error <DidNotLoad onRetry={…}> and wordsFor(error.failure.code).text.
 ```
 
-It tries twice more when nobody answered, unless that took long. What was read is in memory only: a refusal takes it away, and the pages to sign in empty it. Whoever isn't signed in any more goes to the sign-in page and then back. A page stands inside `LenderFrame`, which gives it `me`: who
-is signed in and what they may do. The page itself starts with `onlySignedIn` on the server, so that a browser without a session gets nothing of it.
+It tries twice more when nobody answered, unless that took long. What was read is in memory only: a refusal takes it away, the pages to sign in empty it, and any other error leaves it on the
+screen. Whoever isn't signed in any more goes to the sign-in page and then back. A page stands inside `LenderFrame`, which gives it `me`: who is signed in and what they may do. The page
+itself starts with `onlySignedIn` on the server, so that a browser without a session gets nothing of it.
 
 - A call or a field that the contract doesn't have doesn't compile, and an app can't use `fetch` by itself (ESLint).
 - A call that changes something asks for `key`: one `crypto.randomUUID()` for each thing that the person does, and the same one for each new try.
