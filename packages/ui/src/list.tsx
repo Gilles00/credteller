@@ -14,6 +14,8 @@ export interface ListItem {
   /** What stands at the end, such as a status tag. A link without it gets an arrow. */
   end?: ReactNode;
   href?: string | undefined;
+  /** Opens something on the same page. Such a row keeps its arrow also with something at the end. */
+  onSelect?: (() => void) | undefined;
 }
 
 export interface ListProps {
@@ -28,7 +30,7 @@ const ROW = 'flex items-center gap-3 py-3';
 export function List({ label, items, className }: ListProps): ReactNode {
   return (
     <ul aria-label={label} className={cn('flex flex-col', className)}>
-      {items.map(({ key, title, detail, icon, end, href }) => {
+      {items.map(({ key, title, detail, icon, end, href, onSelect }) => {
         const inside = (
           <>
             {icon ? <Icon icon={icon} className="shrink-0 text-icon-default" /> : null}
@@ -36,7 +38,10 @@ export function List({ label, items, className }: ListProps): ReactNode {
               <span className="ct-body-large-medium text-text-primary">{title}</span>
               {detail ? <span className="ct-caption-default text-text-secondary">{detail}</span> : null}
             </span>
-            {end ?? (href ? <Icon icon={ChevronRight} size={20} className="shrink-0 text-icon-default" /> : null)}
+            {end}
+            {onSelect || (href && end === undefined) ? (
+              <Icon icon={ChevronRight} size={20} className="shrink-0 text-icon-default" />
+            ) : null}
           </>
         );
         return (
@@ -45,6 +50,10 @@ export function List({ label, items, className }: ListProps): ReactNode {
               <Link href={href} className={cn(ROW, 'rounded-sm')}>
                 {inside}
               </Link>
+            ) : onSelect ? (
+              <button type="button" onClick={onSelect} className={cn(ROW, 'w-full rounded-sm text-left')}>
+                {inside}
+              </button>
             ) : (
               <div className={ROW}>{inside}</div>
             )}

@@ -49,6 +49,8 @@ export interface FrameProps {
   phoneTools?: ReactNode;
   /** At the right of the top bar on a desktop: the branch and the main buttons. */
   tools?: ReactNode;
+  /** The main button of the page: beside the title on a desktop, and in a bar at the bottom of a phone. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -80,12 +82,20 @@ export function Frame(props: FrameProps): ReactNode {
           </div>
         </header>
         <main className="flex w-full max-w-(--ct-layout-container-max) flex-1 flex-col gap-4 px-4 pt-2 pb-6 lg:gap-6 lg:p-8">
-          <div className="hidden flex-col gap-1 lg:flex">
-            <h1 className="ct-heading-h2">{heading}</h1>
-            {detail ? <p className="ct-body-default text-text-secondary">{detail}</p> : null}
+          <div className="hidden items-center justify-between gap-4 lg:flex">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="ct-heading-h2">{heading}</h1>
+              {detail ? <p className="ct-body-default text-text-secondary">{detail}</p> : null}
+            </div>
+            {props.action}
           </div>
           {props.children}
         </main>
+        {props.action ? (
+          <div className="sticky bottom-0 flex flex-col border-t border-border-default bg-surface-card px-4 pt-4 pb-[calc(var(--ct-space-16)+env(safe-area-inset-bottom))] lg:hidden">
+            {props.action}
+          </div>
+        ) : null}
         {back || bar.length === 0 ? null : <BottomBar items={bar} current={barCurrent} />}
       </div>
     </div>

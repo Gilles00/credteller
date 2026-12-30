@@ -1,5 +1,6 @@
 import {
   Bell,
+  Building2,
   CalendarCheck,
   ChartColumn,
   ClipboardList,
@@ -10,10 +11,12 @@ import {
   Send,
   Settings,
   Upload,
+  UserCog,
   UserPlus,
   UserSearch,
   UserX,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -69,6 +72,10 @@ const LIST = {
     icon: Settings,
     openedBy: ['network', 'loan_settings', 'billing'], // An owner, who manages the users, has all three.
   },
+  users: { href: '/settings/users', label: 'Users and roles', icon: UserCog, openedBy: ['users'], under: 'settings' },
+  // The two ways to make room for more users. M7 and M2.7 build them.
+  plans: { href: '/settings/plans', label: 'Plans', icon: Wallet, openedBy: ['users'], under: 'settings' },
+  branches: { href: '/settings/branches', label: 'Branches', icon: Building2, openedBy: ['users'], under: 'settings' },
   register: {
     href: '/register',
     label: 'Register a borrower',
@@ -107,14 +114,14 @@ const LOAN_MANAGEMENT: Menus = {
     'settings',
   ],
   bar: ['home', 'collections', 'check', 'loans', 'borrowers'],
-  more: ['defaulters', 'applications', 'borrowers', 'disputes', 'networkUpdates', 'reports', 'settings'],
+  more: ['defaulters', 'applications', 'borrowers', 'disputes', 'networkUpdates', 'reports', 'users', 'settings'],
 };
 
 function networkOnly(sends: 'uploads' | 'updates'): Menus {
   return {
     side: ['home', 'borrowers', 'loans', 'check', sends, 'disputes', 'settings'],
     bar: ['home', 'borrowers', 'check', 'loans'],
-    more: [sends, 'disputes', 'settings'],
+    more: [sends, 'disputes', 'users', 'settings'],
   };
 }
 
@@ -139,6 +146,7 @@ export function menusFor(me: Me): Menus {
  */
 export function wayBack(me: Me, id: PageId): string | undefined {
   if (id === 'check' || id === 'register' || id === 'notifications') return firstPage(me).href;
+  if (id === 'plans' || id === 'branches') return PAGES.users.href;
   return id === 'borrowers' || menusFor(me).bar.includes(id) ? undefined : PAGES.more.href;
 }
 

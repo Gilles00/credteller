@@ -56,8 +56,11 @@ function forget(error: Error, query: Query<unknown, unknown, unknown>): void {
 
 /** Whatever was asked: who isn't signed in any more goes to sign in, and then back to where they were. */
 function toSignIn(error: Error): void {
-  if (!(error instanceof Refused) || error.failure.code !== 'NOT_SIGNED_IN') return;
-  // Loads the page anew, so that nothing of who was in stays in memory.
+  if (error instanceof Refused && error.failure.code === 'NOT_SIGNED_IN') goToSignIn();
+}
+
+/** Loads the page anew, so that nothing of who was in stays in memory. */
+export function goToSignIn(): void {
   window.location.replace(signInFrom(window.location.pathname + window.location.search));
 }
 

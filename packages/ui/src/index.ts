@@ -10,6 +10,7 @@ export { CODE_LENGTH, CodeField, type CodeFieldProps } from './code-field.tsx';
 export { DataTable, type Column, type DataTableProps } from './data-table.tsx';
 export { DateField, type DateFieldProps } from './date-field.tsx';
 export { Dialog, type DialogProps } from './dialog.tsx';
+export { Facts, type Fact } from './facts.tsx';
 export { Field, type FieldControl, type FieldProps } from './field.tsx';
 export {
   BranchChip,

@@ -30,6 +30,10 @@ describe('Frame', () => {
     expect(count(html({}), '<nav')).toBe(2);
   });
 
+  it('has the main button beside the title, and in a bar at the bottom of a phone', () => {
+    expect(count(html({ action: <button type="button">Add a user</button> }), 'Add a user')).toBe(2);
+  });
+
   it('names the groups of the sidebar only when they have a title', () => {
     expect(html({ menu: [{ title: 'Sales', items }] })).toContain('<ul aria-label="Sales"');
     expect(html({})).not.toContain('<ul aria-label');
