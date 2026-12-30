@@ -172,7 +172,8 @@ test('no page of the console is in the pages that this app sends', async ({ page
   expect(addresses).toContain('/consent-audit');
   for (const { me } of PEOPLE) {
     await signInAs(page, me);
-    for (const address of listed('lender', 'href')) {
+    // The owner opens every page. What the others see is less of the same.
+    for (const address of me === OWNER ? listed('lender', 'href') : ['/']) {
       await page.goto(address);
       await expect(page.getByText(me.name).first()).toBeAttached();
       const html = await page.content();

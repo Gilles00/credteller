@@ -8,24 +8,15 @@ import { wordsFor } from '@credteller/core/words';
 import { AccountPage, Button, Icon, Input } from '@credteller/ui';
 
 import { api } from '../api.ts';
-import type { GoOn } from './after-code.tsx';
+import type { StepProps } from './after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
-import { useWhenOver, type OneAtATime } from './waiting.ts';
+import { useWhenOver } from './waiting.ts';
 
 // How long the API waits for it after the code.
 const MOST = 15 * 60 * 1000;
 
-export interface NewPasswordProps {
-  goOn: GoOn;
-  /** It took too long, so back to the start. */
-  onRestart: (trouble: Trouble) => void;
-  /** Someone wants to go back. */
-  onBack: () => void;
-  oneAtATime: OneAtATime;
-}
-
 /** Figma, Lender sign-up 19. The API signs them out everywhere else. */
-export function NewPassword({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: NewPasswordProps): ReactNode {
+export function NewPassword({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: StepProps): ReactNode {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [refused, setRefused] = useState<string>();
@@ -58,7 +49,12 @@ export function NewPassword({ goOn, onRestart, onBack, oneAtATime: [busy, run] }
   return (
     <AccountPage
       title="Set a new password"
-      back={{ label: 'Change email', onlyOnPhone: true, onBack }}
+      back={{
+        label: 'Change email',
+        onBack: () => {
+          onBack(setTrouble);
+        },
+      }}
       action={
         <Button type="submit" loading={busy}>
           Save and sign in

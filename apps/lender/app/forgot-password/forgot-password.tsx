@@ -13,12 +13,12 @@ import { TroubleBanner } from '../sign-in/trouble.tsx';
 
 /** Figma, Lender sign-up 17 to 19. */
 export function ForgotPassword({ to }: { to: string }): ReactNode {
-  const { emailField, trouble, submit, asked, sent, resend, restart, oneAtATime } = useCodeByEmail((email) =>
-    api('forgotPassword', { body: { email } }),
+  const { emailField, trouble, submit, asked, sent, resend, restart, restartWithoutCode, oneAtATime } = useCodeByEmail(
+    (email) => api('forgotPassword', { body: { email } }),
   );
   if (asked) {
     return (
-      <AfterCode to={to} onRestart={restart} oneAtATime={oneAtATime}>
+      <AfterCode to={to} onRestart={restartWithoutCode} oneAtATime={oneAtATime}>
         {(goOn) => (
           <CodePage
             title="Enter the reset code"
