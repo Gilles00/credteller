@@ -306,6 +306,26 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /sign-in/forget:
+    post:
+      operationId: signInForget
+      tags: [sign-in]
+      summary: Someone at a lender stops half way
+      description: >-
+        This browser forgets the code, so whoever uses it next can't go on from there. For the way back after a code that was
+        right.
+      security: []
+      x-safe-twice: The browser has nothing left to forget after the first.
+      responses:
+        '204':
+          description: Forgotten, or there was nothing. The cookie is taken away
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /forgot-password:
     post:
       operationId: forgotPassword
@@ -462,6 +482,26 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/sign-in/forget:
+    post:
+      operationId: staffSignInForget
+      tags: [sign-in]
+      summary: Someone of CredTeller's staff stops half way
+      description: >-
+        This browser forgets the code, so whoever uses it next can't go on from there. For the way back after a code that was
+        right.
+      security: []
+      x-safe-twice: The browser has nothing left to forget after the first.
+      responses:
+        '204':
+          description: Forgotten, or there was nothing. The cookie is taken away
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /staff/forgot-password:
     post:
       operationId: staffForgotPassword
