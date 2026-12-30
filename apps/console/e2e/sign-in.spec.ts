@@ -1,5 +1,5 @@
 // How staff get in: the password, and then the code from the email or, for a main admin, from the authenticator app.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   EMAIL,
@@ -16,6 +16,7 @@ import {
   title,
 } from './made-up-answers.ts';
 
+const appCode = (page: Page) => page.getByLabel('Code from your authenticator app');
 const NEVER = 'Never give it to anyone, not even to someone from CredTeller.';
 
 test('staff get in with the password and the code from the email, and go on where they were', async ({ page }) => {
@@ -71,15 +72,15 @@ test('a main admin gets in with the app, and is never asked for an email', async
   await expect(page.getByText('Resend email')).toHaveCount(0);
   await expect(page.getByText('We sent')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
-  await code(page).fill('48219');
+  await appCode(page).fill('48219');
   await button(page, 'Sign in').click();
   await expect(page.getByText('Type all 6 digits.')).toBeVisible();
-  await code(page).fill('482190');
+  await appCode(page).fill('482190');
   await button(page, 'Sign in').click();
   await expect(page.getByText('Type the one that the app shows now, or one that you wrote down.')).toBeVisible();
   await button(page, 'Sign in').click();
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
-  await expect(code(page)).toHaveValue('482190');
+  await expect(appCode(page)).toHaveValue('482190');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/users');
   expect(typed).toEqual([{ code: '482190' }, { code: '482190' }, { code: '482190' }]);
@@ -89,33 +90,37 @@ test('who lost the phone types a code that they wrote down', async ({ page }) =>
   await answers(page, 'sign-in', next('app'));
   const typed = await answers(page, 'sign-in/app', { json: { next: 'signed_in', write_down: [] } });
   await signIn(page);
-  await code(page).fill('482');
+  await appCode(page).fill('482');
   await button(page, 'I lost my phone').click();
   const written = page.getByLabel('Code that you wrote down');
   await expect(written).toBeFocused();
   await expect(written).toHaveValue('');
   expect(await axe(page)).toEqual([]);
   await button(page, 'Sign in').click();
-  await expect(page.getByText('Type the whole code.')).toBeVisible();
+  await expect(page.getByText('Type the whole code: 5 groups of 4.')).toBeVisible();
+  await written.fill('01ab-23cd-45ef-6789-0ab');
+  await button(page, 'Sign in').click();
+  await expect(page.getByText('Type the whole code: 5 groups of 4.')).toBeVisible();
   await button(page, 'Use my authenticator app instead').click();
-  await expect(code(page)).toHaveValue('');
+  await expect(appCode(page)).toHaveValue('');
   await button(page, 'I lost my phone').click();
   await written.fill(' 01ab-23cd-45ef-6789-0abc ');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/');
-  expect(typed).toEqual([{ code: '01ab-23cd-45ef-6789-0abc' }]);
+  expect(typed).toEqual([{ code: '01ab23cd45ef67890abc' }]);
 });
 
 test('the step of the app ends after 15 minutes, and nothing that was typed stays', async ({ page }) => {
   await page.clock.install();
   await answers(page, 'sign-in', next('app'));
   await signIn(page);
-  await code(page).fill('482');
+  await appCode(page).fill('482');
   await page.clock.runFor(14 * 60_000);
-  await expect(code(page)).toHaveValue('482');
+  await expect(appCode(page)).toHaveValue('482');
   await page.clock.runFor(61_000);
   await expect(title(page, 'CredTeller staff')).toBeVisible();
-  await expect(page.getByText('That code has ended')).toBeVisible();
+  await expect(page.getByText('That took too long')).toBeVisible();
+  await expect(page.getByText('Sign in again.')).toBeVisible();
   await expect(password(page)).toHaveValue('');
 });
 
@@ -173,7 +178,7 @@ test('the address never leads to another site', async ({ page }) => {
   await answers(page, 'sign-in', next('app'));
   await answers(page, 'sign-in/app', { json: { next: 'signed_in', write_down: [] } });
   await signIn(page, '/sign-in?back=//example.com/lenders');
-  await code(page).fill('482193');
+  await appCode(page).fill('482193');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/');
 });

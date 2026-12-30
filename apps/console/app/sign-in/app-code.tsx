@@ -7,6 +7,9 @@ import { TroubleBanner, api, troubleOf, type StepProps, type Trouble } from '@cr
 import { wordsFor } from '@credteller/core/words';
 import { AccountPage, Button, CODE_LENGTH, CodeField, Input, LINK, Note } from '@credteller/ui';
 
+// Five groups of four (private.new_spare_codes).
+const WRITTEN_LENGTH = 20;
+
 /**
  * A main admin gets in with the code of their authenticator app, and never with an email alone. Figma, Admin 60b with "Use my
  * authenticator app instead". For a lost phone one of the codes works that they wrote down.
@@ -22,14 +25,16 @@ export function AppCode({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: St
   };
 
   const send = (): void => {
-    if (code.trim().length < CODE_LENGTH) {
-      setWrong(writtenDown ? 'Type the whole code.' : `Type all ${String(CODE_LENGTH)} digits.`);
+    const bare = code.replaceAll(/[ -]/g, '');
+    // Half a one would count as a wrong try.
+    if (bare.length < (writtenDown ? WRITTEN_LENGTH : CODE_LENGTH)) {
+      setWrong(writtenDown ? 'Type the whole code: 5 groups of 4.' : `Type all ${String(CODE_LENGTH)} digits.`);
       return;
     }
     run(async () => {
       setWrong(undefined);
       setTrouble(undefined);
-      const answer = await api('staffSignInApp', { body: { code: code.trim() } });
+      const answer = await api('staffSignInApp', { body: { code: bare } });
       if (answer.ok) return goOn({ next: answer.data.next, businesses: [] });
       const { title, text } = wordsFor(answer.code);
       if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));
@@ -75,7 +80,7 @@ export function AppCode({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: St
           error={wrong}
         />
       ) : (
-        <CodeField label="Code" autoFocus value={code} onChange={typed} error={wrong} />
+        <CodeField label="Code from your authenticator app" autoFocus value={code} onChange={typed} error={wrong} />
       )}
       <div className="flex">
         <button

@@ -11,6 +11,7 @@ import { useWhenOver, type OneAtATime } from './waiting.ts';
 
 // How long the API waits for the step after the code.
 const STEP_WORKS = 15 * 60 * 1000;
+const TOO_LONG = { title: 'That took too long', text: 'Sign in again.' };
 
 /** Takes the step that the API names. Says `leaving` when they are in. */
 export type GoOn = (step: NextStep) => 'leaving' | undefined;
@@ -58,8 +59,10 @@ export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, chi
     return undefined;
   };
   const restart = (trouble?: Trouble): void => {
+    // The app shows a new code each time, so there is none to ask for.
+    const ofTheApp = step?.next === 'app' || step?.next === 'set_up_app';
     setStep(undefined);
-    onRestart(trouble);
+    onRestart(trouble?.code === 'CODE_ENDED' && ofTheApp ? { ...trouble, words: TOO_LONG } : trouble);
   };
   // What was typed doesn't stay on a page that nobody uses any more.
   useWhenOver(busy ? undefined : step?.until, () => {

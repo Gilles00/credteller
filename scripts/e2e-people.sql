@@ -31,7 +31,8 @@ from (values
   ('Support', 'invited', 'Isaac Mugisha', 'isaac@example.com')
 ) p (role, status, name, email) join app.staff_role r on r.name = p.role;
 insert into private.password (staff_user_id, hash) select id, :'hash' from app.staff_user where status = 'active';
-select private.send_invitation('staff', u.id, jsonb_build_object('person', u.name, 'role', r.name))
-from app.staff_user u join app.staff_role r on r.id = u.role_id where u.status = 'invited';
 commit;
 \endif
+-- Each time, to who hasn't joined yet: the emails are gone with the API that made them, and the links with its key.
+select private.send_invitation('staff', u.id, jsonb_build_object('person', u.name, 'role', r.name))
+from app.staff_user u join app.staff_role r on r.id = u.role_id where u.status = 'invited';
