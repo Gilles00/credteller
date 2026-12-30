@@ -140,12 +140,20 @@ def test_another_role_works_on_the_next_request(patience: str, manager: dict[str
 
 
 @pytest.mark.parametrize(
-    ("field", "wrong"),
-    [("role", str(uuid4())), ("role", None), ("branches", []), ("branches", [str(uuid4())]), ("is_owner", True)],
+    ("field", "wrong", "named"),
+    [
+        ("role", str(uuid4()), "role"),
+        ("role", None, "role"),
+        ("branches", [], "branches"),
+        ("branches", [str(uuid4())], "branches"),
+        ("is_owner", True, "unknown"),
+    ],
 )
-def test_what_is_wrong_is_named(patience: str, manager: dict[str, object], field: str, wrong: object) -> None:
+def test_what_is_wrong_is_named(
+    patience: str, manager: dict[str, object], field: str, wrong: object, named: str
+) -> None:
     refused = SignedIn().send(f"users/{patience}/role", {**manager, field: wrong})
-    assert (says(refused), list(refused.json()["fields"])) == ((422, "VALIDATION_FAILED"), [field])
+    assert (says(refused), list(refused.json()["fields"])) == ((422, "VALIDATION_FAILED"), [named])
     assert one(patience).json()["role"] == "Cashier"
 
 
