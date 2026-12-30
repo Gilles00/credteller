@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Checkbox,
+  CodeField,
   DataTable,
   DateField,
   Dialog,
@@ -127,6 +128,11 @@ function Actions(): ReactNode {
   );
 }
 
+function Code({ start, error }: { start: string; error?: string }): ReactNode {
+  const [code, setCode] = useState(start);
+  return <CodeField label="The 6-digit code" value={code} onChange={setCode} error={error} />;
+}
+
 function Forms(): ReactNode {
   return (
     <Part title="Forms">
@@ -146,6 +152,8 @@ function Forms(): ReactNode {
         <DateField label="Disbursed on" defaultValue="2026-12-14" />
         <SearchField label="Name, phone, NIN or email" />
         <SearchField label="Search borrowers" defaultValue="Nakato" />
+        <Code start="48219" />
+        <Code start="482197" error="That code is wrong. Check the email and try again." />
         <div>
           <Checkbox label="I agree" defaultChecked />
           <Checkbox label="She signed the form" help="The paper one, in ink." />
