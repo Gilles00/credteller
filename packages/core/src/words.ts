@@ -38,7 +38,7 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   EMAIL_IN_USE: { title: 'Someone here has this email already', text: 'Each person needs their own.' },
   ROLE_NAME_IN_USE: { title: 'There is a role with this name already', text: 'Choose another name.' },
   ROLE_IN_USE: { title: 'Someone still has this role', text: 'Give them another role first.' },
-  TOO_MANY_ROLES: { title: 'You have 50 roles of your own', text: 'Take one away that nobody has.' },
+  TOO_MANY_ROLES: { title: 'You have as many roles as you can make', text: 'Take one away that nobody has.' },
   UNAVAILABLE: OUR_SIDE,
   INTERNAL: OUR_SIDE,
   // The app asked in a wrong way. The person can't repair that, and did nothing wrong.
