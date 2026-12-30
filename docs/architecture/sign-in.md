@@ -52,8 +52,9 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
   Each answer says what comes `next`. The code is in `credteller/accounts/sign_in.py`.
 - Who asks gets a cookie for that browser, `__Host-ct-in`, with the same protection as that of the session. The database keeps its hash. Without it no code and no link works.
 - Each step is a transaction of its own: a try is saved before anyone looks whether it is right, and nobody holds a connection while a password is hashed.
-- Stopping after a right code makes the browser forget it (`/sign-in/forget`), so that the next one at a shared computer can't go on from there. It takes the cookie away, without
-  the database, so that it always works. The row ends by itself, 15 minutes after the code.
+- A right code opens the next step, a new password, the choice of a business or the first authenticator app, only for the page where it was typed. The answer gives that page a `ticket`, which it keeps in its
+  memory and has to give back (`credteller/accounts/ticket.py`). So the next one at a shared computer can't go on from there, however the page was left. The step ends 15 minutes
+  after the code.
 - 6 digits, stored nowhere: the API works them out from a random id, with a key that isn't in the database (`credteller/messages/codes.py`). One use, 15 minutes, a new one after 45
   seconds, and it only works in the browser that asked for it.
 - 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count

@@ -610,6 +610,10 @@ paths:
         nobody sees it again.
       security: []
       x-safe-twice: The second gives the same.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Ticket' }
       responses:
         '200':
           description: To scan, or to type
@@ -623,6 +627,11 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: A field is wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /confirm/start:
@@ -869,12 +878,20 @@ components:
       required: [id]
       properties:
         id: { type: string, format: uuid, description: One of `businesses` }
+        ticket:
+          type: string
+          maxLength: 64
+          description: The one that came with `choose`. Without it the answer is CODE_ENDED
     NewPassword:
       type: object
       additionalProperties: false
       required: [password]
       properties:
         password: { type: string, minLength: 8, maxLength: 200 }
+        ticket:
+          type: string
+          maxLength: 64
+          description: The one that came with `new_password`. Without it the answer is CODE_ENDED
     NextStep:
       type: object
       required: [next, businesses]
@@ -894,6 +911,19 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
+        ticket:
+          type: string
+          description: >-
+            Only with `new_password`, `choose` and `set_up_app`, which need it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the
+            page is gone
+    Ticket:
+      type: object
+      additionalProperties: false
+      properties:
+        ticket:
+          type: string
+          maxLength: 64
+          description: The one that came with `set_up_app`. Without it the answer is CODE_ENDED
     AppCode:
       type: object
       additionalProperties: false

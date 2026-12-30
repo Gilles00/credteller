@@ -25,6 +25,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.accounts.passwords import LONGEST, check_new, hash_of, which
+from credteller.accounts.ticket import is_ticket_of, ticket_of
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
@@ -90,10 +91,12 @@ class OpenedLinkSerializer(OnlyTheseFields):
 
 class ChosenBusinessSerializer(OnlyTheseFields):
     id = serializers.UUIDField()
+    ticket = serializers.CharField(max_length=64, required=False)
 
 
 class NewPasswordSerializer(OnlyTheseFields):
     password = serializers.CharField(max_length=LONGEST, trim_whitespace=False)
+    ticket = serializers.CharField(max_length=64, required=False)
 
 
 class BusinessSerializer(serializers.Serializer[object]):
@@ -104,6 +107,11 @@ class BusinessSerializer(serializers.Serializer[object]):
 class NextStepSerializer(serializers.Serializer[object]):
     next = serializers.ChoiceField(choices=["code", "app", "set_up_app", "choose", "new_password", "signed_in"])
     businesses = BusinessSerializer(many=True)
+    ticket = serializers.CharField(required=False)
+
+
+class TicketSerializer(OnlyTheseFields):
+    ticket = serializers.CharField(max_length=64, required=False)
 
 
 class AppCodeSerializer(OnlyTheseFields):
@@ -143,6 +151,14 @@ def _browser(request: HttpRequest) -> bytes:
     if token is None:
         raise ApiError("CODE_ENDED")
     return token_hash(token)
+
+
+def _page(request: HttpRequest, given: dict[str, Any]) -> bytes:
+    """This browser, when it is the page where the code was typed that asks, and not whoever came after it."""
+    browser = _browser(request)
+    if not is_ticket_of(browser, given.get("ticket", "")):
+        raise ApiError("CODE_ENDED")
+    return browser
 
 
 def _passed(kind: str, address: str, subject: str, password: str) -> list[UUID]:
@@ -223,7 +239,10 @@ def _next(request: HttpRequest, token: str, take: Callable[[], list[tuple[Any, .
     if step == "signed_in":
         _end_old_session(request)
         return _signed_in(token, {"businesses": []})
-    return Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
+    body = {"next": step, "businesses": json.loads(businesses) if businesses else []}
+    if step in {"new_password", "choose", "set_up_app"}:
+        body["ticket"] = ticket_of(_browser(request))
+    return Response(body)
 
 
 def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str | None = None) -> Response:
@@ -297,8 +316,8 @@ class SignInBusinessView(ApiView):
 
     @extend_schema(operation_id="signInBusiness", request=ChosenBusinessSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        person, token = _read(ChosenBusinessSerializer, request)["id"], secrets.token_urlsafe(32)
-        chosen = (_browser(request._request), person, token_hash(token))
+        given, token = _read(ChosenBusinessSerializer, request), secrets.token_urlsafe(32)
+        chosen = (_page(request._request, given), given["id"], token_hash(token))
         return _next(request._request, token, lambda: execute(_CHOOSE, chosen))
 
 
@@ -348,7 +367,8 @@ class NewPasswordView(ApiView):
 
     @extend_schema(operation_id="newPassword", request=NewPasswordSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        password, browser = _read(NewPasswordSerializer, request)["password"], _browser(request._request)
+        given = _read(NewPasswordSerializer, request)
+        password, browser = given["password"], _page(request._request, given)
         with request_transaction(Caller()):
             [(may,)] = execute(_MAY_SET_PASSWORD, (self.kind, browser))
         if not may:
@@ -442,12 +462,12 @@ class StaffNewAppView(ApiView):
 
     @extend_schema(
         operation_id="staffNewApp",
-        request=None,
-        responses={200: NewAppSerializer, 400: NOT_JSON, 403: NOT_ALLOWED, 410: ENDED, 429: TOO_MANY, 503: UNAVAILABLE},
+        request=TicketSerializer,
+        responses={**GOES_ON, 200: NewAppSerializer},
         auth=[],
     )
     def post(self, request: Request) -> Response:
-        found = execute(_NEW_APP, (_browser(request._request),))
+        found = execute(_NEW_APP, (_page(request._request, _read(TicketSerializer, request)),))
         if not found:
             raise ApiError("CODE_ENDED")
         [(raw, email)] = found
