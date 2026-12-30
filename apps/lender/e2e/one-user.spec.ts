@@ -296,3 +296,17 @@ test('who is signed out sees nothing of a user, and comes back here', async ({ p
   await page.goto(HERE);
   await expect(page).toHaveURL(back);
 });
+
+test('who was turned on is not shown as off when they can not be read again', async ({ page }) => {
+  await answers(page, ONE, { json: { ...MOSES, status: 'off', phones: [] } }, problem(400, 'VALIDATION_FAILED'), {
+    json: MOSES,
+  });
+  await answers(page, `${ONE}/turn-on`, { status: 204 });
+  await page.goto(HERE);
+  await act(page, 'Turn on access').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on access' }).click();
+  await expect(page.getByText("Moses's access is on")).toBeVisible();
+  await expect(act(page, 'Turn on access')).toHaveCount(0);
+  await button(page, 'Try again').click();
+  await expect(act(page, 'Turn off access')).toBeVisible();
+});

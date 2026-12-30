@@ -136,7 +136,8 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
                   // They stay here: the role or the branch may have to be another one now.
                   close();
                   forget(['users']);
-                  refetch();
+                  // Not only read again: if that fails, the page would go on saying that it is off.
+                  forget(['user', id]);
                   say(`${firstName(user.name)}'s access is on`);
                 }}
               />
