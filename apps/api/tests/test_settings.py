@@ -1,5 +1,10 @@
 import importlib
+import json
+import os
+import shlex
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
@@ -107,3 +112,20 @@ def test_who_carries_email_and_to_whom(monkeypatch: pytest.MonkeyPatch) -> None:
     assert prod.APP_ORIGINS["lender"] == "https://lender.test"  # type: ignore[attr-defined]
     prod = load(monkeypatch, APP_ENV="production", SENTRY_DSN=SENTRY, **EMAIL)
     assert prod.EMAIL_ONLY_TO is None  # type: ignore[attr-defined]
+
+
+def test_the_build_on_vercel_passes() -> None:
+    """The same command. A warning there stops a deployment, after everything else said yes."""
+    api = Path(__file__).parents[1]
+    command = shlex.split(json.loads((api / "vercel.json").read_text())["buildCommand"])
+    assert command[0] == "python"
+    build = subprocess.run(  # noqa: S603  # our own file
+        [sys.executable, *command[1:]],
+        cwd=api,
+        env={"PATH": os.environ["PATH"], **GOOD, "DJANGO_SECRET_KEY": "made-up-" * 7},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert build.returncode == 0, build.stderr
