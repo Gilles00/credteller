@@ -4,7 +4,7 @@ import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
-import { TroubleBanner, api, useSignOut } from '@credteller/account';
+import { TroubleBanner, useSignOut } from '@credteller/account';
 import { wordsFor } from '@credteller/core/words';
 import {
   Button,
@@ -55,8 +55,28 @@ export function ConsoleFrame({ page, children, ...props }: ConsoleFrameProps): R
   const failed = error && error.failure.code !== 'NOT_SIGNED_IN'; // That one is on its way to the sign-in page.
   return (
     <Frame menu={[]} bar={[]} title={label} section={label}>
-      {failed ? <DidNotLoad onRetry={refetch}>{wordsFor(error.failure.code).text}</DidNotLoad> : <Loading />}
+      {failed ? <Failed code={error.failure.code} onRetry={refetch} /> : <Loading />}
     </Frame>
+  );
+}
+
+/** Nobody knows who it is, but the session may be good. So who has to leave can end it. */
+function Failed({ code, onRetry }: { code: Parameters<typeof wordsFor>[0]; onRetry: () => void }): ReactNode {
+  const { busy, trouble, signOut } = useSignOut();
+  return (
+    <>
+      {trouble ? <TroubleBanner trouble={trouble} /> : null}
+      <DidNotLoad
+        onRetry={onRetry}
+        secondary={
+          <Button variant="ghost" loading={busy} onClick={signOut}>
+            Sign out
+          </Button>
+        }
+      >
+        {wordsFor(code).text}
+      </DidNotLoad>
+    </>
   );
 }
 
@@ -69,15 +89,14 @@ interface MenusProps extends Heading {
 function Menus({ me, page, title, children, ...props }: MenusProps): ReactNode {
   const { tag, side, bar, more } = menusFor(me);
   const { href, label } = PAGES[page];
-  const { busy, trouble, signOut } = useSignOut(() => api('staffSignOut'));
-  const back = more.includes(page) ? { href: PAGES.more.href, label: 'Back' } : undefined;
+  const { busy, trouble, signOut } = useSignOut();
+  const back = props.back ?? (more.includes(page) ? { href: PAGES.more.href, label: 'Back' } : undefined);
   return (
     <Frame
       tag={<Tag>{tag}</Tag>}
       menu={side.map(({ items, ...group }) => ({ ...group, items: items.map((id) => PAGES[id]) }))}
       bar={bar.map((id) => ({ ...PAGES[id], label: PAGES[id].short ?? PAGES[id].label }))}
       current={href}
-      back={back}
       card={
         <div className="flex flex-col gap-1">
           {tag === 'Sales' ? (
@@ -92,8 +111,14 @@ function Menus({ me, page, title, children, ...props }: MenusProps): ReactNode {
       }
       section={label}
       title={title ?? label}
-      phoneTools={back ? null : <IconButton icon={LogOut} label="Sign out" disabled={busy} onClick={signOut} />}
+      phoneTools={
+        // Not `disabled`, which takes the focus away.
+        back ? null : (
+          <IconButton icon={LogOut} label="Sign out" aria-disabled={busy} aria-busy={busy} onClick={signOut} />
+        )
+      }
       {...props}
+      back={back}
     >
       {trouble ? <TroubleBanner trouble={trouble} /> : null}
       {children}

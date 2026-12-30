@@ -9,7 +9,7 @@ export { ForgotPassword } from './forgot-password.tsx';
 export type { Kind } from './kind.ts';
 export { OpenedLink } from './opened-link.tsx';
 export { SignIn } from './sign-in.tsx';
-export { useSignOut } from './sign-out.ts';
+export { SignOutProvider, useSignOut } from './sign-out.tsx';
 export { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 export { useOneAtATime, type OneAtATime } from './waiting.ts';
 export { useWhoIsIt } from './who-is-it.ts';

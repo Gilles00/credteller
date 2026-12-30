@@ -95,20 +95,77 @@ test('a sales rep starts at Today and can’t open a staff page with its address
   await expect(page).toHaveURL('/today');
 });
 
+const out = (page: Page) => page.getByRole('button', { name: 'Sign out' }).filter({ visible: true });
+const STILL_IN = 'You may still be signed in';
+
 for (const me of [ADMIN, SALES_REP]) {
-  test(`signing out as ${me.role} leaves nothing behind, and says so when it didn’t work`, async ({ page }) => {
+  test(`signing out as ${me.role} leaves nothing behind`, async ({ page }) => {
     await signInAs(page, me);
-    const asked = await answers(page, 'sign-out', problem(503, 'UNAVAILABLE'), { status: 204 });
+    const asked = await answers(page, 'sign-out', { status: 204 });
     await page.goto('/');
-    const out = page.getByRole('button', { name: 'Sign out' }).filter({ visible: true });
-    await out.click();
-    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
-    await expect(page.getByRole('navigation').getByRole('link').first()).toBeVisible(); // Still in.
-    expect(await axe(page)).toEqual([]);
-    await out.click();
+    await menu(page);
+    await page.getByRole('navigation').getByRole('link').nth(1).click();
+    await expect(page.locator('nav a[aria-current=page]:visible')).not.toHaveText(/Overview|Today/);
+    await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
+    await out(page).dblclick();
     await expect(page).toHaveURL('/sign-in');
     await expect(page.getByRole('heading', { level: 1, name: 'CredTeller staff' })).toBeVisible();
+    await expect(page.locator('html[data-before]')).toHaveCount(0); // Loaded anew, so its memory is empty.
+    expect(asked).toHaveLength(1);
+    await page.context().clearCookies(); // As the real answer does.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/sign-in/);
     await expect(page.getByText(me.name)).toHaveCount(0);
-    expect(asked).toHaveLength(2);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
   });
 }
+
+test('who may still be signed in is told so, each time', async ({ page }) => {
+  await signInAs(page, SALES_REP);
+  const broken = problem(503, 'UNAVAILABLE');
+  await answers(page, 'sign-out', broken, broken, problem(401, 'NOT_SIGNED_IN'));
+  await page.goto('/today');
+  await out(page).click();
+  await expect(page.getByRole('main').getByText(STILL_IN)).toBeVisible();
+  await expect(out(page)).toBeFocused();
+  expect(await axe(page)).toEqual([]);
+  // The same words again are new ones, or a screen reader says nothing.
+  await page
+    .getByRole('main')
+    .getByRole('alert')
+    .evaluate((element) => (element.dataset.before = 'yes'));
+  await out(page).click();
+  await expect(page.locator('[role=alert][data-before]')).toHaveCount(0);
+  await expect(page.getByRole('main').getByText(STILL_IN)).toBeVisible();
+  // An answer that got lost had ended the session: that is signed out too.
+  await out(page).click();
+  await expect(page).toHaveURL('/sign-in');
+});
+
+test('a failure to sign out shows also on the page that was opened since', async ({ page }) => {
+  await signInAs(page, SALES_REP);
+  let fail = (): void => undefined;
+  await page.route('**/api/v1/staff/sign-out', async (route) => {
+    await new Promise<void>((resolve) => (fail = resolve));
+    await route.abort();
+  });
+  await page.goto('/today');
+  const asked = page.waitForRequest('**/api/v1/staff/sign-out');
+  await out(page).click();
+  await asked;
+  await page.getByRole('navigation').getByRole('link', { name: 'Follow-ups' }).click();
+  await expect(page).toHaveURL('/follow-ups');
+  fail();
+  await expect(page.getByRole('main').getByText(STILL_IN)).toBeVisible();
+});
+
+test('who can’t load who they are can still sign out', async ({ page }) => {
+  await signInAs(page, ADMIN);
+  await page.route('**/api/v1/staff/me', (route) => route.fulfill(problem(429, 'TOO_MANY_REQUESTS')));
+  await answers(page, 'sign-out', { status: 204 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: "We couldn't load this page" })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await out(page).click();
+  await expect(page).toHaveURL('/sign-in');
+});
