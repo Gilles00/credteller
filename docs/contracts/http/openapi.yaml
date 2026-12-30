@@ -574,7 +574,9 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Unavailable:
-      description: The database can't be reached, or for a new password the list of leaked ones. Nothing was changed
+      description: >-
+        The database can't be reached, for a new password the list of leaked ones can't, or too many passwords are being looked at.
+        Nothing was changed, and it was no wrong try. It does count as asked for this email address in this hour
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

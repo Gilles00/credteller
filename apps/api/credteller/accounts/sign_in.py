@@ -36,12 +36,15 @@ _SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
 START = Limit("sign_in", per_address=30)
 TRY = Limit("sign_in_try", per_address=60)
 NEW_PASSWORD = Limit("new_password", per_address=20)
+# The codes that one internet address asks for. Four times this is what all of CredTeller can send in a day. What is
+# asked counts, and not what is sent: that would tell which addresses somebody has.
+CODES = Limit("sign_in_codes", per_address=45, seconds=6 * 3600)
 # For one email address, whoever asks and from wherever. Counted under its name in the list of addresses.
 FOR_ONE = Limit("sign_in_for_one", per_address=MOST_TO_ONE_AN_HOUR, seconds=3600)
 
 _TRY_PASSWORD = "select wait, passwords, hashes from private.try_password(%s, %s, %s)"  # noqa: S105 # nosec B105
 _PASSWORD_WAS_RIGHT = "select private.password_was_right(%s, %s)"  # noqa: S105 # nosec B105
-_START = "select state, wait from private.start_challenge(%s, %s, %s, %s, %s::uuid[], %s, %s, %s)"
+_START = "select state, wait from private.start_challenge(%s, %s, %s, %s, %s::uuid[], %s, %s)"
 _TRY_CODE = "select state, wait, id, words, can_be_right from private.try_code(%s, %s, %s)"
 _WAS_RIGHT = "select next_step, businesses::text from private.code_was_right(%s, %s, %s, %s, %s)"
 _CHOOSE = "select private.choose_business(%s, %s, %s), null"
@@ -88,7 +91,7 @@ class NextStepSerializer(serializers.Serializer[object]):
     businesses = BusinessSerializer(many=True)
 
 
-UNAVAILABLE = OpenApiResponse(description="The database can't be reached, or the list of leaked passwords")
+UNAVAILABLE = OpenApiResponse(description="Something we need can't be reached, or is too busy")
 ENDED = OpenApiResponse(description="Nothing waits in this browser, or not any more")
 REFUSED = OpenApiResponse(description="Wrong, or a field is missing or unknown")
 STARTS = {200: NextStepSerializer, 400: NOT_JSON, 403: NOT_ALLOWED, 422: REFUSED, 429: TOO_MANY, 503: UNAVAILABLE}
@@ -138,11 +141,10 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
     subject = address_code(address)
     passed = [] if password is None else _passed(kind, address, subject, password)
     browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)
-    before, visitor = token_hash(old) if old else None, address_code(visitor_address(request))
+    before = token_hash(old) if old else None
+    count_visitor(CODES, visitor_address(request))
     with request_transaction(Caller()):
-        [(state, wait)] = execute(
-            _START, (kind, purpose, address, subject, passed, token_hash(browser), before, visitor)
-        )
+        [(state, wait)] = execute(_START, (kind, purpose, address, subject, passed, token_hash(browser), before))
     if wait:
         raise ApiError("LOCKED" if state == "locked" else "TOO_MANY_REQUESTS", wait=wait)
     response = Response({"next": state, "businesses": []})
