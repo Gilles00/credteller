@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from enum import StrEnum
 from typing import Any, ClassVar
 
@@ -25,7 +26,7 @@ from credteller.core.idempotency import once
 from credteller.core.limits import Limit, count_person, count_visitor
 from credteller.core.origin import comes_from
 from credteller.core.permissions import DenyAll
-from credteller.core.sessions import hold_session, who_is_it
+from credteller.core.sessions import hold_session, is_confirmed, who_is_it
 from credteller.core.visitor import visitor_address
 
 CHANGES = frozenset({"post", "put", "patch", "delete"})
@@ -51,6 +52,12 @@ APPS = {Access.LENDER: ("lender",), Access.STAFF: ("console",), Access.BORROWER:
 KINDS: Mapping[Access, tuple[type, ...]] = {Access.LENDER: (Feature,), Access.STAFF: (StaffFeature, Right)}
 
 
+def _method(request: Request) -> str:
+    """Whoever may get something may also ask for only its headers."""
+    method = (request.method or "").lower()
+    return "get" if method == "head" else method
+
+
 class ApiView(APIView):
     """Runs the handler inside the request's one transaction, as the person who sent it."""
 
@@ -64,13 +71,17 @@ class ApiView(APIView):
     # Something that changes needs an Idempotency-Key, and its answer is kept for a while. Where that can't be, say here
     # why sending it twice does no harm: for a visitor, who has no kept answers, and where the answer holds a secret.
     safe_twice: ClassVar[str | None] = None
-    # For a visitor only. An endpoint that has to save one thing before it looks at the next, or that works for a while
-    # on something else, opens its own transactions, and says here why.
+    # An endpoint that has to save one thing before it looks at the next, or that works for a while on something else,
+    # opens its own transactions, and says here why. For someone who is signed in only with self.transaction().
     own_transactions: ClassVar[str | None] = None
     # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
     from_anywhere: ClassVar[str | None] = None
     # For a visitor's endpoint that belongs to one app: its name in settings.APP_ORIGINS. Without it, each may ask.
     only_app: ClassVar[str | None] = None
+
+    # The methods that do something important (docs/architecture/sign-in.md, The second step): who didn't prove who they
+    # are in the last 10 minutes hears NOT_CONFIRMED, and does that first.
+    asks_again: ClassVar[frozenset[str]] = frozenset()
 
     # Only for signing out: it takes away the session that every other request holds on to.
     ends_session: ClassVar[bool] = False
@@ -89,10 +100,15 @@ class ApiView(APIView):
             raise TypeError(f"{cls.__name__} must count each user too, and each lender when lenders open it")
         if cls.access is not Access.PUBLIC and not cls.uses_database:
             raise TypeError(f"{cls.__name__} needs the database: without it nobody knows who asks")
-        if cls.own_transactions and cls.access is not Access.PUBLIC:
-            raise TypeError(f"{cls.__name__} works for someone who is signed in, and holds their session while it does")
+        if cls.asks_again and not signed_in:
+            raise TypeError(f"{cls.__name__} can't ask again who someone is: nobody is signed in")
+        if not cls.asks_again <= set(cls.needs):
+            raise TypeError(f"{cls.__name__} asks again for a method that it doesn't have")
+        if cls.own_transactions and cls.access is Access.CLOCK:
+            raise TypeError(f"{cls.__name__} has a transaction for each piece of work already")
         changes = any(hasattr(cls, method) for method in CHANGES)
-        if changes and not cls.safe_twice and not signed_in:
+        # An answer is kept in the same transaction as the work, so with more than one it can't be.
+        if changes and not cls.safe_twice and (not signed_in or cls.own_transactions):
             raise TypeError(f"{cls.__name__} can't keep its answers: say in safe_twice why sending twice does no harm")
         cls._check_needs()
         # Open for who has an account, because _answer looks at the session and the role before the handler runs. Closed
@@ -110,8 +126,6 @@ class ApiView(APIView):
                 raise TypeError(f"{cls.__name__} needs {what!r}, which nobody who opens it can have")
 
     def caller(self, request: Request) -> Caller:
-        if self.access is Access.PUBLIC:
-            return Caller()
         person = who_is_it(request._request, SIGNED_IN[self.access])
         if person is None:
             raise ApiError("NOT_SIGNED_IN")
@@ -119,7 +133,7 @@ class ApiView(APIView):
         return person.caller
 
     def _check_role(self, method: str) -> None:
-        need = self.needs.get("get" if method == "head" else method)
+        need = self.needs.get(method)
         if need is None:
             raise MethodNotAllowed(method)
         if not self.person.may(need):
@@ -140,19 +154,40 @@ class ApiView(APIView):
             if self.uses_database:
                 raise
 
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """As the person who sent this, holding their session for as long as it takes. Looked at each time, because they
+        can be signed out in between.
+        """
+        with request_transaction(self.person.caller):
+            if not self.ends_session and not hold_session():
+                raise ApiError("NOT_SIGNED_IN")
+            yield
+
+    def _check_confirmed(self, method: str) -> None:
+        """Once, before the handler does anything: the 10 minutes may end while it works."""
+        if method in self.asks_again and not is_confirmed():
+            raise ApiError("NOT_CONFIRMED")
+
     def _answer(self, request: Request, handler: Callable[..., Response]) -> Response:
         # Background work has a transaction for each piece.
-        if not self.uses_database or self.own_transactions or self.access is Access.CLOCK:
+        if not self.uses_database or self.access is Access.CLOCK:
             return handler(request, *self.args, **self.kwargs)
-        method = (request.method or "").lower()
-        caller = self.caller(request)
-        count_person(self.limit, caller)
-        if self.access is not Access.PUBLIC:
-            self._check_role(method)
-        with request_transaction(caller):
-            # Again, and now for as long as the work takes: they can be signed out since `caller` looked.
-            if self.access is not Access.PUBLIC and not self.ends_session and not hold_session():
-                raise ApiError("NOT_SIGNED_IN")
+        if self.access is Access.PUBLIC:
+            if self.own_transactions:
+                return handler(request, *self.args, **self.kwargs)
+            with request_transaction(Caller()):
+                return handler(request, *self.args, **self.kwargs)
+        method = _method(request)
+        count_person(self.limit, self.caller(request))
+        self._check_role(method)
+        if self.own_transactions:
+            if method in self.asks_again:
+                with self.transaction():
+                    self._check_confirmed(method)
+            return handler(request, *self.args, **self.kwargs)
+        with self.transaction():
+            self._check_confirmed(method)
             if method in CHANGES and not self.safe_twice:
                 return once(request._request, lambda: handler(request, *self.args, **self.kwargs))
             return handler(request, *self.args, **self.kwargs)

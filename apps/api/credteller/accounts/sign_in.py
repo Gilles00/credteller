@@ -7,12 +7,19 @@ somebody has. A try is counted, and saved, before anyone looks whether it is rig
 from __future__ import annotations
 
 import json
+import re
 import secrets
+from base64 import b32encode
+from collections.abc import Callable
 from typing import Any, ClassVar
+from urllib.parse import quote
 from uuid import UUID
 
+import structlog
+from django.db import DatabaseError
 from django.http import HttpRequest
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from psycopg_pool import PoolTimeout
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -21,7 +28,7 @@ from credteller.accounts.passwords import LONGEST, check_new, hash_of, which
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
-from credteller.core.limits import Limit, address_code, count_visitor
+from credteller.core.limits import Limit, address_code, count_visitor, count_with_the_work
 from credteller.core.sessions import COOKIE, token_hash, token_in
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, TOO_MANY, Access, ApiView
 from credteller.core.visitor import visitor_address
@@ -30,6 +37,9 @@ from credteller.messages.send import ADDRESS, MOST_TO_ONE_AN_HOUR
 
 # What the browser that asked holds, so that the code works in no other. With the same protection as the session's.
 BROWSER = "__Host-ct-in"
+log = structlog.get_logger("credteller.sign_in")
+
+_APP_CODE = re.compile("[0-9]{6}|[0-9a-f]{20}")
 _BROWSER_SECONDS = 1800  # 15 minutes for the code, and 15 for what comes after it.
 _SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
 
@@ -53,6 +63,8 @@ _CHOOSE = "select private.choose_business(%s, %s, %s), null"
 _MAY_SET_PASSWORD = "select private.may_set_password(%s, %s)"  # noqa: S105 # nosec B105
 _NEW_PASSWORD = "select next_step, businesses::text from private.set_new_password(%s, %s, %s, %s)"  # noqa: S105 # nosec B105
 _END_OLD_SESSION = "select private.end_old_session(%s)"
+_TRY_APP = "select state, wait, spare_codes from private.try_app(%s, %s, %s)"
+_NEW_APP = "select secret, email from private.set_up_app(%s)"
 
 SEPARATE = "a try is saved before it is looked at, and hashing a password keeps no connection from others"
 
@@ -89,8 +101,22 @@ class BusinessSerializer(serializers.Serializer[object]):
 
 
 class NextStepSerializer(serializers.Serializer[object]):
-    next = serializers.ChoiceField(choices=["code", "app", "choose", "new_password", "signed_in"])
+    next = serializers.ChoiceField(choices=["code", "app", "set_up_app", "choose", "new_password", "signed_in"])
     businesses = BusinessSerializer(many=True)
+
+
+class AppCodeSerializer(OnlyTheseFields):
+    code = serializers.CharField(min_length=6, max_length=40)
+
+
+class SignedInWithAppSerializer(serializers.Serializer[object]):
+    next = serializers.ChoiceField(choices=["signed_in"])
+    write_down = serializers.ListField(child=serializers.CharField())
+
+
+class NewAppSerializer(serializers.Serializer[object]):
+    address = serializers.CharField()
+    secret = serializers.CharField()
 
 
 UNAVAILABLE = OpenApiResponse(description="Something we need can't be reached, or is too busy")
@@ -143,14 +169,13 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
         count_visitor(CODES, visitor)
     count_visitor(FOR_ONE, address)
     subject = address_code(address)
-    passed: list[UUID] = []
-    if password is not None:
-        passed = _passed(kind, address, subject, password)
-        count_visitor(CODES_WITH_PASSWORD, visitor)
+    passed = [] if password is None else _passed(kind, address, subject, password)
     browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)
     before = token_hash(old) if old else None
     with request_transaction(Caller()):
         [(state, wait)] = execute(_START, (kind, purpose, address, subject, passed, token_hash(browser), before))
+        if passed and state == "code":  # An app needs no email.
+            count_with_the_work(CODES_WITH_PASSWORD, visitor)
     if wait:
         raise ApiError("LOCKED" if state == "locked" else "TOO_MANY_REQUESTS", wait=wait)
     response = Response({"next": state, "businesses": []})
@@ -158,19 +183,45 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
     return response
 
 
-def _next(request: HttpRequest, token: str, found: list[tuple[Any, ...]]) -> Response:
-    """The answer to a step. Called inside its transaction, so that the session before this one ends with it."""
-    [(step, businesses)] = found
-    if step == "ended":
-        raise ApiError("CODE_ENDED")
-    response = Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
-    if step == "signed_in":
-        before = token_in(request)
-        if before:
-            execute(_END_OLD_SESSION, (token_hash(before),))
-        _set_cookie(response, COOKIE, token, _SESSION_SECONDS)
-        response.delete_cookie(BROWSER, samesite="Lax")
+def app_code(typed: str) -> str:
+    """What can be a code of the app, or one that was written down. Anything else may be a password that someone typed
+    in the wrong place, and doesn't reach the database: it could end up in a log there. It counts as a wrong one.
+    """
+    bare = re.sub("[ -]", "", typed).lower()
+    return bare if _APP_CODE.fullmatch(bare) else ""
+
+
+def _end_old_session(request: HttpRequest) -> None:
+    """The one that this browser had before it got a new one. After that is saved: in one transaction with it, a request
+    of the old session that waits for the same person's app would hold it up, and the other way round.
+    """
+    before = token_in(request)
+    if before:
+        try:
+            with request_transaction(Caller()):
+                execute(_END_OLD_SESSION, (token_hash(before),))
+        except (DatabaseError, PoolTimeout) as problem:
+            # They are in by now. The old one has no cookie any more, and ends by itself.
+            log.warning("old_session_not_ended", error=type(problem).__name__)
+
+
+def _signed_in(token: str, body: dict[str, Any]) -> Response:
+    response = Response({"next": "signed_in", **body})
+    _set_cookie(response, COOKIE, token, _SESSION_SECONDS)
+    response.delete_cookie(BROWSER, samesite="Lax")
     return response
+
+
+def _next(request: HttpRequest, token: str, take: Callable[[], list[tuple[Any, ...]]]) -> Response:
+    """Takes a step, and says what comes next. With the last one they are signed in."""
+    with request_transaction(Caller()):
+        [(step, businesses)] = take()
+        if step == "ended":
+            raise ApiError("CODE_ENDED")
+    if step == "signed_in":
+        _end_old_session(request)
+        return _signed_in(token, {"businesses": []})
+    return Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
 
 
 def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str | None = None) -> Response:
@@ -187,9 +238,8 @@ def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str
     if proof is not None and not (id_in(words, proof) == challenge and can_be_right):
         raise ApiError("CODE_ENDED")  # Nobody types a link, so it is an older one, or another browser's.
     token = secrets.token_urlsafe(32)
-    with request_transaction(Caller()):
-        right = execute(_WAS_RIGHT, (kind, browser, challenge, code is not None, token_hash(token)))
-        return _next(request, token, right)
+    right = (kind, browser, challenge, code is not None, token_hash(token))
+    return _next(request, token, lambda: execute(_WAS_RIGHT, right))
 
 
 class SignInView(ApiView):
@@ -240,13 +290,14 @@ class SignInBusinessView(ApiView):
     only_app = "lender"
     limit = TRY
     most_bytes = 2048
+    own_transactions = SEPARATE
     safe_twice = "someone is signed in once"
 
     @extend_schema(operation_id="signInBusiness", request=ChosenBusinessSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
         person, token = _read(ChosenBusinessSerializer, request)["id"], secrets.token_urlsafe(32)
-        chosen = execute(_CHOOSE, (_browser(request._request), person, token_hash(token)))
-        return _next(request._request, token, chosen)
+        chosen = (_browser(request._request), person, token_hash(token))
+        return _next(request._request, token, lambda: execute(_CHOOSE, chosen))
 
 
 class ForgotPasswordView(ApiView):
@@ -282,9 +333,8 @@ class NewPasswordView(ApiView):
             raise ApiError("CODE_ENDED")
         check_new(self.kind, password)
         kept, token = hash_of(password), secrets.token_urlsafe(32)
-        with request_transaction(Caller()):
-            found = execute(_NEW_PASSWORD, (self.kind, browser, kept, token_hash(token)))
-            return _next(request._request, token, found)
+        new = (self.kind, browser, kept, token_hash(token))
+        return _next(request._request, token, lambda: execute(_NEW_PASSWORD, new))
 
 
 # The same for staff, at addresses of their own: the code, the cookie and the people of one are nothing to the other.
@@ -323,3 +373,57 @@ class StaffNewPasswordView(NewPasswordView):
     access = Access.PUBLIC
     kind = "staff"
     only_app = "console"
+
+
+# Only for a main admin.
+
+
+class StaffSignInAppView(ApiView):
+    access = Access.PUBLIC
+    only_app = "console"
+    limit = TRY
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "a code of the app works once"
+
+    @extend_schema(
+        operation_id="staffSignInApp",
+        request=AppCodeSerializer,
+        responses={**GOES_ON, 200: SignedInWithAppSerializer},
+        auth=[],
+    )
+    def post(self, request: Request) -> Response:
+        code, browser = _read(AppCodeSerializer, request)["code"], _browser(request._request)
+        token = secrets.token_urlsafe(32)
+        with request_transaction(Caller()):
+            [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, app_code(code), token_hash(token)))
+        if state == "locked":
+            raise ApiError("LOCKED", wait=wait)
+        if state != "right":
+            raise ApiError("WRONG_APP_CODE" if state == "wrong" else "CODE_ENDED")
+        _end_old_session(request._request)
+        return _signed_in(token, {"write_down": spare_codes or []})
+
+
+class StaffNewAppView(ApiView):
+    access = Access.PUBLIC
+    only_app = "console"
+    limit = TRY
+    most_bytes = 2048
+    safe_twice = "the second gives the same"
+
+    @extend_schema(
+        operation_id="staffNewApp",
+        request=None,
+        responses={200: NewAppSerializer, 400: NOT_JSON, 403: NOT_ALLOWED, 410: ENDED, 429: TOO_MANY, 503: UNAVAILABLE},
+        auth=[],
+    )
+    def post(self, request: Request) -> Response:
+        found = execute(_NEW_APP, (_browser(request._request),))
+        if not found:
+            raise ApiError("CODE_ENDED")
+        [(raw, email)] = found
+        secret = b32encode(raw).decode()
+        # https://github.com/google/google-authenticator/wiki/Key-Uri-Format
+        address = f"otpauth://totp/CredTeller:{quote(email)}?secret={secret}&issuer=CredTeller"
+        return Response({"address": address, "secret": secret})

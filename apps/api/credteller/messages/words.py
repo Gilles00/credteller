@@ -43,6 +43,7 @@ class Words:
     app: str  # Where the button leads: which app, and which page of it.
     page: str
     has_code: bool = False
+    has_link: bool = True  # Does the button prove something? Otherwise it only opens CredTeller.
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +103,24 @@ def _new_password_code(app: str, names: Mapping[str, str]) -> Words:
     )
 
 
+def _confirm_code(app: str, names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your code for CredTeller",
+        title="Show that it is you",
+        text=f"Hello {_name(names, 'person') or 'there'}, type this code on CredTeller to go on:",
+        button="Open CredTeller",
+        small=(
+            "The code works once, for 15 minutes. If you weren't doing anything on CredTeller, someone else may be"
+            " signed in as you: tell who is in charge at once. CredTeller will never ask you for the code by phone."
+        ),
+        why="You get this email because something important on CredTeller needs one more code.",
+        app=app,
+        page="/",
+        has_code=True,
+        has_link=False,
+    )
+
+
 # One for each kind of message that a database function puts in. A code is good for its own kind and for no other, so
 # staff and lenders each have theirs (private.words_for_code).
 KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
@@ -109,6 +128,8 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_sign_in_code": partial(_sign_in_code, "console"),
     "new_password_code": partial(_new_password_code, "lender"),
     "staff_new_password_code": partial(_new_password_code, "console"),
+    "confirm_code": partial(_confirm_code, "lender"),
+    "staff_confirm_code": partial(_confirm_code, "console"),
 }
 
 _TEXT = """{title}
@@ -166,7 +187,7 @@ CredTeller by Loomatic Systems · {{why}}</td></tr>
 def write(kind: str, names: Mapping[str, str], secret_id: UUID | None) -> Email:
     words = KINDS[kind](names)
     code = code_of(kind, secret_id) if secret_id and words.has_code else ""
-    proof = f"#{token_of(kind, secret_id)}" if secret_id else ""
+    proof = f"#{token_of(kind, secret_id)}" if secret_id and words.has_link else ""
     spaced = f"{code[:3]} {code[3:]}".strip()  # As in Figma. Whoever reads the code takes the space out.
     parts = {
         "title": words.title,

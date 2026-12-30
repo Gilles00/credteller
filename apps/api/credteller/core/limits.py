@@ -47,10 +47,9 @@ def address_code(address: str) -> str:
 
 def count_visitor(limit: Limit, address: str) -> None:
     """Before we know who it is. The database keeps a keyed code and never the address."""
-    code = address_code(address)
     # The refusal is raised outside the transaction: inside, it would undo the count.
     with request_transaction(Caller()):
-        wait = execute(_COUNT, (limit.name, "address", limit.per_address, limit.seconds, code))[0][0]
+        wait = _count_address(limit, address)
     _refuse(wait)
 
 
@@ -58,13 +57,30 @@ def count_person(limit: Limit, caller: Caller) -> None:
     """Once we know who it is: the user, then their lender. Always in this order, so that two never block each other."""
     if caller.actor_id is None:
         return
-    wait = 0
     with request_transaction(caller):
-        if limit.per_user is not None:
-            wait = execute(_COUNT, (limit.name, "user", limit.per_user, limit.seconds, None))[0][0]
-        if not wait and limit.per_lender is not None and caller.company_id is not None:
-            wait = execute(_COUNT, (limit.name, "lender", limit.per_lender, limit.seconds, None))[0][0]
+        wait = _count(limit, caller)
     _refuse(wait)
+
+
+def count_with_the_work(limit: Limit, who: Caller | str) -> None:
+    """In the transaction of the work itself, so that only what was done counts. A refusal undoes both. `who` is a
+    person, or a visitor's address.
+    """
+    _refuse(_count_address(limit, who) if isinstance(who, str) else _count(limit, who))
+
+
+def _count_address(limit: Limit, address: str) -> int:
+    values = (limit.name, "address", limit.per_address, limit.seconds, address_code(address))
+    return int(execute(_COUNT, values)[0][0])
+
+
+def _count(limit: Limit, caller: Caller) -> int:
+    wait = 0
+    if limit.per_user is not None:
+        wait = execute(_COUNT, (limit.name, "user", limit.per_user, limit.seconds, None))[0][0]
+    if not wait and limit.per_lender is not None and caller.company_id is not None:
+        wait = execute(_COUNT, (limit.name, "lender", limit.per_lender, limit.seconds, None))[0][0]
+    return wait
 
 
 def _refuse(wait: int) -> None:

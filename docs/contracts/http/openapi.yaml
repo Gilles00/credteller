@@ -524,6 +524,184 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/sign-in/app:
+    post:
+      operationId: staffSignInApp
+      tags: [sign-in]
+      summary: The code of a main admin's authenticator app
+      description: >-
+        After an answer with `app` or `set_up_app`. One of the codes that they wrote down works too, once. Five wrong ones lock
+        the address for 15 minutes, together with wrong passwords and codes. The first code of a new app gives the codes to
+        write down, which are never shown again.
+      security: []
+      x-safe-twice: A code works once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppCode' }
+      responses:
+        '200':
+          description: Signed in. The cookie of the session comes along
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignedInWithApp' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: WRONG_APP_CODE. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/sign-in/app/new:
+    post:
+      operationId: staffNewApp
+      tags: [sign-in]
+      summary: What the authenticator app of a main admin has to scan
+      description: >-
+        After an answer with `set_up_app`. In the same browser it stays the same until it is proven with a code, and then
+        nobody sees it again.
+      security: []
+      x-safe-twice: The second gives the same.
+      responses:
+        '200':
+          description: To scan, or to type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewApp' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /confirm/start:
+    post:
+      operationId: startConfirm
+      tags: [account]
+      summary: A lender's user is asked again, before something important
+      description: >-
+        For who heard NOT_CONFIRMED. Says what to type, and sends the code when it comes by email. Who signed in or did this in
+        the last 10 minutes isn't asked. One person can have 20 such emails in a day, and one lender 45.
+      security: [{ session: [] }]
+      x-safe-twice: The second within 45 seconds sends nothing, and the code of the first is still good. After that the older code stops.
+      responses:
+        '200':
+          description: What to type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HowToConfirm' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /confirm:
+    post:
+      operationId: confirm
+      tags: [account]
+      summary: What they typed
+      description: >-
+        Good for 10 minutes, in this browser. Five wrong ones lock it for 15 minutes, apart from the count of signing in. Send
+        one at a time: of two taps the second finds the code used, and counts as a wrong one.
+      security: [{ session: [] }]
+      x-safe-twice: A code works once, and a password twice does what it did once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Typed' }
+      responses:
+        '204':
+          description: Right. What they were doing can be sent again
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: WRONG_OWN_PASSWORD, WRONG_CODE or WRONG_APP_CODE. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/confirm/start:
+    post:
+      operationId: staffStartConfirm
+      tags: [account]
+      summary: Someone of CredTeller's staff is asked again, before something important
+      description: >-
+        For who heard NOT_CONFIRMED. Says what to type, and sends the code when it comes by email. Who signed in or did this in
+        the last 10 minutes isn't asked.
+      security: [{ session: [] }]
+      x-safe-twice: The second within 45 seconds sends nothing, and the code of the first is still good. After that the older code stops.
+      responses:
+        '200':
+          description: What to type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HowToConfirm' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/confirm:
+    post:
+      operationId: staffConfirm
+      tags: [account]
+      summary: What they typed
+      description: >-
+        Good for 10 minutes, in this browser. Five wrong ones lock it for 15 minutes, apart from the count of signing in. Send
+        one at a time: of two taps the second finds the code used, and counts as a wrong one. A main admin can also type one of
+        the codes that they wrote down, and that one is used up then.
+      security: [{ session: [] }]
+      x-safe-twice: A code works once, and a password twice does what it did once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Typed' }
+      responses:
+        '204':
+          description: Right. What they were doing can be sent again
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: WRONG_OWN_PASSWORD, WRONG_CODE or WRONG_APP_CODE. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
 components:
   securitySchemes:
     # Set when someone signs in, for one app: the token of a lender's user opens nothing of staff, nor the other way round.
@@ -664,9 +842,9 @@ components:
         next:
           type: string
           description: >-
-            code: type the one from the email. app: the one of the authenticator app. choose: one of the businesses.
+            code: type the one from the email. app: the one of the authenticator app. set_up_app: a main admin has none yet. choose: one of the businesses.
             new_password: set it now. signed_in: done
-          enum: [code, app, choose, new_password, signed_in]
+          enum: [code, app, set_up_app, choose, new_password, signed_in]
         businesses:
           type: array
           description: Only with `choose`
@@ -676,6 +854,41 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
+    AppCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, minLength: 6, maxLength: 40, description: 'Six digits, or one that was written down' }
+    SignedInWithApp:
+      type: object
+      required: [next, write_down]
+      properties:
+        next: { type: string, enum: [signed_in] }
+        write_down:
+          type: array
+          description: Codes for a lost phone, each good for once. Only after the first code of a new app
+          items: { type: string }
+    NewApp:
+      type: object
+      required: [address, secret]
+      properties:
+        address: { type: string, description: For the picture to scan }
+        secret: { type: string, description: The same to type by hand }
+    HowToConfirm:
+      type: object
+      required: [how]
+      properties:
+        how:
+          type: string
+          description: 'password: their own. code: the one from the email. app: the one of the authenticator app'
+          enum: [password, code, app]
+    Typed:
+      type: object
+      additionalProperties: false
+      required: [typed]
+      properties:
+        typed: { type: string, minLength: 1, maxLength: 200 }
     Level:
       type: string
       description: What a person may do with a feature. A client treats a level it doesn't know as no
@@ -795,8 +1008,11 @@ components:
         - LOCKED
         - WRONG_PASSWORD
         - WRONG_CODE
+        - WRONG_APP_CODE
+        - WRONG_OWN_PASSWORD
         - CODE_ENDED
         - LEAKED_PASSWORD
+        - NOT_CONFIRMED
         - INTERNAL
         - UNAVAILABLE
     Problem:
