@@ -19,7 +19,15 @@ from credteller.accounts.sign_in import (
     StaffSignInLinkView,
     StaffSignInView,
 )
-from credteller.accounts.users import CancelInvitationView, InviteAgainView, UsersView
+from credteller.accounts.users import (
+    CancelInvitationView,
+    ChangeUserView,
+    InviteAgainView,
+    SignOutPhoneView,
+    TurnOffUserView,
+    UsersView,
+    UserView,
+)
 from credteller.accounts.views import MeView, SignOutView, StaffMeView, StaffSignOutView
 from credteller.core.app_problems import AppProblemView
 from credteller.core.errors import outside_a_view
@@ -55,6 +63,10 @@ urlpatterns = [
     path("v1/me", MeView.as_view(), name="me"),
     path("v1/sign-out", SignOutView.as_view(), name="sign-out"),
     path("v1/users", UsersView.as_view(), name="users"),
+    path("v1/users/<uuid:id>", UserView.as_view(), name="user"),
+    path("v1/users/<uuid:id>/role", ChangeUserView.as_view(), name="change-user"),
+    path("v1/users/<uuid:id>/turn-off", TurnOffUserView.as_view(), name="turn-off-user"),
+    path("v1/users/<uuid:id>/phones/<uuid:phone>/sign-out", SignOutPhoneView.as_view(), name="sign-out-phone"),
     path("v1/users/<uuid:id>/invitation", InviteAgainView.as_view(), name="invite-again"),
     path("v1/users/<uuid:id>/invitation/cancel", CancelInvitationView.as_view(), name="cancel-invitation"),
     path("v1/invitation", InvitationView.as_view(), name="invitation"),

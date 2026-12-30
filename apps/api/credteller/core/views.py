@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 
 from credteller.core.access import Feature, Need, Needs, Only, Person, Right, StaffFeature, by_method
 from credteller.core.db import Caller, Role, coming_from, request_transaction
+from credteller.core.device import device_of
 from credteller.core.errors import ApiError
 from credteller.core.idempotency import once
 from credteller.core.limits import Limit, count_person, count_visitor
@@ -216,7 +217,7 @@ class ApiView(APIView):
                 raise ApiError("BAD_REQUEST")
             self._count_visitor(request)
             self.initial(drf_request, *args, **kwargs)
-            with coming_from(self.visitor):
+            with coming_from(self.visitor, device_of(request)):
                 response = self._answer(drf_request, handler)
         except Exception as exc:  # noqa: BLE001 - every error becomes one problem+json answer
             response = self.handle_exception(exc)

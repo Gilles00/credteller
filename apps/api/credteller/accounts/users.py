@@ -1,7 +1,8 @@
-"""The users of a lender, for the owner: who they are, inviting one, sending it again and cancelling it (F28, R18).
+"""The users of a lender, for the owner: who they are, inviting or changing one, turning access off (F28, F57, R18).
 
 What two requests at the same moment must not both do is in the database, with the lines of the record:
-private.invite_user, private.invite_again and private.cancel_invitation.
+private.invite_user, private.invite_again, private.cancel_invitation, private.change_user, private.turn_off_user and
+private.sign_out_phone.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from credteller.accounts.sign_in import REFUSED, UNAVAILABLE, ForgotPasswordSeri
 from credteller.core.access import Feature, Level, Only, by_method, in_the_plan, levels_now
 from credteller.core.db import execute
 from credteller.core.errors import ApiError
-from credteller.core.fields import ShortList
+from credteller.core.fields import OnlyTheseFields, ShortList
 from credteller.core.limits import Limit, count_with_the_work
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, NOT_SIGNED_IN, TOO_MANY, Access, ApiView
 from credteller.messages.words import UNSEEN
@@ -44,6 +45,15 @@ _ROLES = "select id, name, levels::text from private.my_roles()"
 _INVITE = "select state, id from private.invite_user(%s, %s, %s, %s, %s::uuid[])"
 _AGAIN = "select private.invite_again(%s, %s)"
 _CANCEL = "select private.cancel_invitation(%s)"
+_ONE = (
+    "select name, email, phone, role_id, role, levels::text, branch_ids, branches, status, added_at, last_sign_in_at"
+    " from private.my_user(%s)"
+)
+_PHONES = "select id, device, last_used_at from private.phones_of(%s)"
+_LATEST = "select action, at from audit.entry where user_id = %s order by at desc, id limit 3"
+_CHANGE = "select private.change_user(%s, %s, %s::uuid[])"
+_TURN_OFF = "select private.turn_off_user(%s)"
+_SIGN_OUT_PHONE = "select private.sign_out_phone(%s, %s)"
 
 _OF_UGANDA = re.compile(r"(?:\+?256|0)([0-9]{9})")
 _OF_ELSEWHERE = re.compile(r"\+[1-9][0-9]{7,14}")
@@ -135,11 +145,45 @@ class NewUserSerializer(InviteAgainSerializer):
     branches = ShortList(child=serializers.UUIDField(), min_length=1, max_length=200)
 
 
+class ChangeUserSerializer(OnlyTheseFields):
+    role = serializers.UUIDField()
+    branches = ShortList(child=serializers.UUIDField(), min_length=1, max_length=200)
+
+
+class PhoneSerializer(serializers.Serializer[object]):
+    id = serializers.UUIDField()
+    device = serializers.CharField(allow_null=True)
+    last_used_at = serializers.DateTimeField()
+
+
+class DoneSerializer(serializers.Serializer[object]):
+    action = serializers.CharField()
+    at = serializers.DateTimeField()
+
+
+class OneUserSerializer(serializers.Serializer[object]):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    email = serializers.CharField()
+    phone = serializers.CharField(allow_null=True)
+    role = serializers.CharField()
+    role_id = serializers.UUIDField()
+    access = serializers.DictField(child=serializers.ChoiceField(choices=list(Level)))
+    branches = serializers.ListField(child=serializers.CharField(), allow_null=True)
+    branch_ids = serializers.ListField(child=serializers.UUIDField())
+    status = serializers.ChoiceField(choices=["active", "off", "paused"])
+    added_at = serializers.DateTimeField()
+    last_sign_in_at = serializers.DateTimeField(allow_null=True)
+    phones = PhoneSerializer(many=True)
+    latest = DoneSerializer(many=True)
+
+
 class InvitedUserSerializer(serializers.Serializer[object]):
     id = serializers.UUIDField()
 
 
 COMMON = {401: NOT_SIGNED_IN, 403: NOT_ALLOWED, 429: TOO_MANY, 503: UNAVAILABLE}
+NO_SUCH_USER = OpenApiResponse(description="This lender has no such user")
 CHANGED = {400: NOT_JSON, 409: TAKEN, **COMMON}
 
 
@@ -248,5 +292,93 @@ class CancelInvitationView(ApiView):
     def post(self, _request: Request, id: UUID) -> Response:
         [(cancelled,)] = execute(_CANCEL, (id,))
         if not cancelled:
+            raise ApiError("CONFLICT")
+        return Response(status=204)
+
+
+class UserView(ApiView):
+    access = Access.LENDER
+    limit = USERS
+    needs = by_method(get=Only.IN_CHARGE)
+
+    @extend_schema(operation_id="user", responses={200: OneUserSerializer, 404: NO_SUCH_USER, **COMMON})
+    def get(self, _request: Request, id: UUID) -> Response:
+        found = execute(_ONE, (id,))
+        if not found:
+            raise ApiError("NOT_FOUND")
+        [(name, email, phone, role_id, role, levels, branch_ids, branches, status, added_at, last)] = found
+        return Response(
+            {
+                "id": id,
+                "name": name,
+                "email": email,
+                "phone": hidden(phone),
+                "role": role,
+                "role_id": role_id,
+                "access": _access(json.loads(levels), in_the_plan(self.person.caller.company_id)),
+                "branches": branches,
+                "branch_ids": branch_ids,
+                "status": status,
+                "added_at": added_at,
+                "last_sign_in_at": last,
+                "phones": [
+                    {"id": phone_id, "device": device, "last_used_at": used}
+                    for phone_id, device, used in execute(_PHONES, (id,))
+                ],
+                "latest": [{"action": action, "at": at} for action, at in execute(_LATEST, (id,))],
+            }
+        )
+
+
+class ChangeUserView(ApiView):
+    access = Access.LENDER
+    limit = CHANGE_USERS
+    needs = by_method(post=Only.IN_CHARGE)
+    most_bytes = 16384
+    asks_again = frozenset({"post"})
+
+    @extend_schema(
+        operation_id="changeUser", request=ChangeUserSerializer, responses={204: None, 422: REFUSED, **CHANGED}
+    )
+    def post(self, request: Request, id: UUID) -> Response:
+        given = read(ChangeUserSerializer, request)
+        [(state,)] = execute(_CHANGE, (id, given["role"], given["branches"]))
+        match state:
+            case "no_such_role":
+                raise ApiError("VALIDATION_FAILED", fields={"role": ["Not one of the choices."]})
+            case "no_such_branch":
+                raise ApiError("VALIDATION_FAILED", fields={"branches": ["Not one of the choices."]})
+            case "changed":
+                return Response(status=204)
+            case _:
+                raise ApiError("CONFLICT")
+
+
+class TurnOffUserView(ApiView):
+    access = Access.LENDER
+    limit = CHANGE_USERS
+    needs = by_method(post=Only.IN_CHARGE)
+    most_bytes = 2048
+    asks_again = frozenset({"post"})
+
+    @extend_schema(operation_id="turnOffUser", request=None, responses={204: None, **CHANGED})
+    def post(self, _request: Request, id: UUID) -> Response:
+        [(turned_off,)] = execute(_TURN_OFF, (id,))
+        if not turned_off:
+            raise ApiError("CONFLICT")
+        return Response(status=204)
+
+
+class SignOutPhoneView(ApiView):
+    access = Access.LENDER
+    limit = CHANGE_USERS
+    needs = by_method(post=Only.IN_CHARGE)
+    most_bytes = 2048
+    asks_again = frozenset({"post"})
+
+    @extend_schema(operation_id="signOutPhone", request=None, responses={204: None, **CHANGED})
+    def post(self, _request: Request, id: UUID, phone: UUID) -> Response:
+        [(signed_out,)] = execute(_SIGN_OUT_PHONE, (id, phone))
+        if not signed_out:
             raise ApiError("CONFLICT")
         return Response(status=204)

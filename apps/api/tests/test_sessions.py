@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -137,7 +138,7 @@ def test_signed_out_every_address_is_closed() -> None:
     for route, view in endpoints(get_resolver()):
         for method in getattr(view, "needs", {}):
             for client in (as_(None), as_("someone who never was")):
-                path = "/" + route.replace("<uuid:id>", str(KATO))
+                path = "/" + re.sub(r"<uuid:\w+>", str(KATO), route)
                 response = client.generic(method.upper(), path, headers=OWN)
                 assert (response.status_code, response.json()["code"]) == (401, "NOT_SIGNED_IN"), route
                 tried += 1
