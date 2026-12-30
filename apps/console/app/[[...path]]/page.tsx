@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { List } from '@credteller/ui';
 
+import { ApiProof } from '../api-proof.tsx';
 import { ConsoleFrame } from '../console-frame.tsx';
 import { whoIsIt } from '../me.ts';
 import { canOpen, menusFor, pageAt } from '../pages.ts';
@@ -21,7 +22,10 @@ export default async function Page({ params }: Readonly<{ params: Promise<{ path
       {page.href === '/more' ? (
         <List label="More" items={more.map(({ href, label, icon }) => ({ key: href, title: label, icon, href }))} />
       ) : (
-        <p className="ct-body-default text-text-secondary">This page is being built.</p>
+        <>
+          <ApiProof />
+          <p className="ct-body-default text-text-secondary">This page is being built.</p>
+        </>
       )}
     </ConsoleFrame>
   );

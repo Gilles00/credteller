@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { ApiProof } from '../api-proof.tsx';
 import { PAGES } from '../pages.ts';
 import { SiteFrame } from '../site-frame.tsx';
 
@@ -13,6 +14,7 @@ export default async function Page({ params }: Readonly<{ params: Promise<{ path
   return (
     <SiteFrame current={page.href}>
       <h1 className="ct-heading-h1">{page.label}</h1>
+      <ApiProof />
       <p className="ct-body-large text-text-secondary">This page is being built.</p>
     </SiteFrame>
   );
