@@ -25,20 +25,21 @@ version first.
 
 **Django:** 6.1 now. When 6.2 comes out, move to it: it is a version with long support. Don't skip main versions.
 
-## In use on 23 December 2026
+## In use on 30 December 2026
 
-Every one is the newest stable release that is 7 days old.
+Every one is the newest stable release that is 7 days old, except the Vercel CLI: its newer versions bring about 340 packages along (`@vercel/cli-support`), next to the key that
+can deploy. Leave that part out on purpose first (`ignoredOptionalDependencies`), and see that staging still deploys.
 
 | Part | Version |
 |---|---|
 | Python · uv | 3.14 · the newest in CI |
 | Django · Django REST framework · drf-spectacular | 6.1.4 · 3.18.3 · 0.30.0 |
 | psycopg · structlog | 3.3.10 · 26.1.0 |
-| pytest · Ruff · mypy · Bandit · pip-audit | 9.2.0 · 0.17.7 · 2.4.1 · 1.9.4 · 2.10.1 |
-| Node.js · pnpm · Turborepo | 26 (long support) · 12.29.0 · 2.11.16 |
-| TypeScript · Next.js · React · Tailwind CSS | 7.0.2 · 16.5.2 · 19.3.1 · 4.3.5 |
-| Icons (lucide-react) | 1.94.0 — ISC licence, the Lucide set Figma uses |
-| Vitest · Playwright · ESLint · Prettier | 5.1.2 · 1.66.0 · 10.17.0 · 3.10.3 |
+| pytest · Ruff · mypy · Bandit · pip-audit | 9.2.0 · 0.17.8 · 2.5.0 · 1.9.4 · 2.10.1 |
+| Node.js · pnpm · Turborepo | 26 (long support) · 12.29.0 · 2.11.17 |
+| TypeScript · Next.js · React · Tailwind CSS | 7.1.2 · 16.5.3 · 19.3.1 · 4.3.5 |
+| Icons (lucide-react) | 1.95.0 — ISC licence, the Lucide set Figma uses |
+| Vitest · Playwright · ESLint · Prettier | 5.1.2 · 1.66.1 · 10.17.0 · 3.10.3 |
 | Postgres · Supabase CLI · Vercel CLI | 17 · 3.6.0 · 69.2.0 |
 
 The lockfiles are the truth; this table is a photograph. One exception: `typescript-eslint` still needs TypeScript 6 for itself
