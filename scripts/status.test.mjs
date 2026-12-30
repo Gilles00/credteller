@@ -40,6 +40,10 @@ test('it says what to start when nothing is running', () => {
     path.join(first, 'docs/delivery/work-items/m1/M1.1-messages.md'),
     item('M1.1', 'DONE', 'feat/m1-1', '—', '—'),
   );
+  writeFileSync(
+    path.join(first, 'docs/delivery/work-items/m1/M1.1a-photos.md'),
+    item('M1.1a', 'BLOCKED (M2.2)', 'feat/m1-1a', 'M2.2', 'step 1'),
+  );
   writeFileSync(path.join(first, FILE), item('M1.2', 'TODO', 'feat/m1-2-sessions', 'M1.1', 'step 1'));
   writeFileSync(
     path.join(first, 'docs/delivery/work-items/m1/M1.10-people.md'),

@@ -73,7 +73,7 @@ if (current && current.status !== 'DONE') {
   const done = (wanted) => items.every((item) => item.id !== wanted || item.status === 'DONE');
   const ready = items.find(
     (item) =>
-      item.status !== 'DONE' &&
+      !/^(DONE|BLOCKED)/.test(item.status) &&
       !taken.has(item) &&
       (field(item.text, 'Needs').match(/M\d+\.\d+[a-z]?/g) ?? []).every(done),
   );
@@ -89,7 +89,13 @@ if (current && current.status !== 'DONE') {
   } else if (ready) {
     show('Start next', `${ready.file}\nBranch: ${ready.branch}`);
   } else {
-    show('Every work item is DONE', `Open the next milestone: ${ITEMS}/README.md says how`);
+    const blocked = items
+      .filter(({ status }) => status.startsWith('BLOCKED'))
+      .map((item) => `${item.id} waits: ${item.status}\n`);
+    show(
+      blocked.length > 0 ? 'Only blocked work items are left' : 'Every work item is DONE',
+      `${blocked.join('')}Open the next milestone: ${ITEMS}/README.md says how`,
+    );
   }
 }
 
