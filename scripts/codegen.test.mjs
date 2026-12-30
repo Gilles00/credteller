@@ -8,6 +8,7 @@ const contract = (paths, schemas = {}) => ({
   paths,
   components: {
     schemas,
+    responses: { Name: ok[200] },
     parameters: { Key: { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string' } } },
   },
 });
@@ -56,6 +57,9 @@ test('a call says what it needs, and what it answers', () => {
   assert.ok(text.includes('readonly query?: { readonly "page"?: number; }; readonly body: boolean;'));
   assert.ok(text.includes('readonly key: string; readonly answer: string | undefined; };'));
   assert.ok(text.includes('changeLoan: ["PATCH", "/loans/{loan}"],'));
+  const shared = { 200: { $ref: '#/components/responses/Name' } };
+  const name = made(contract({ '/name': { get: { operationId: 'name', responses: shared } } }));
+  assert.ok(tight(name).includes('readonly name: { readonly answer: string; };'), 'an answer that calls share');
 });
 
 test('it stops at what it doesn’t know, and says where', () => {

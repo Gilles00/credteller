@@ -1,0 +1,325 @@
+"""Getting in: an email address, a password for who has one, and the code or the link from the email.
+
+docs/architecture/sign-in.md. Whatever is asked for an address that nobody has goes the same way as for one that
+somebody has. A try is counted, and saved, before anyone looks whether it is right: each step is its own transaction.
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+from typing import Any, ClassVar
+from uuid import UUID
+
+from django.http import HttpRequest
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from credteller.accounts.passwords import LONGEST, check_new, hash_of, which
+from credteller.core.db import Caller, execute, request_transaction
+from credteller.core.errors import ApiError
+from credteller.core.fields import OnlyTheseFields
+from credteller.core.limits import Limit, address_code, count_visitor
+from credteller.core.sessions import COOKIE, token_hash, token_in
+from credteller.core.views import NOT_ALLOWED, NOT_JSON, TOO_MANY, Access, ApiView
+from credteller.core.visitor import visitor_address
+from credteller.messages.codes import id_in, is_code_of
+from credteller.messages.send import ADDRESS, MOST_TO_ONE_AN_HOUR
+
+# What the browser that asked holds, so that the code works in no other. With the same protection as the session's.
+BROWSER = "__Host-ct-in"
+_BROWSER_SECONDS = 1800  # 15 minutes for the code, and 15 for what comes after it.
+_SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
+
+START = Limit("sign_in", per_address=30)
+TRY = Limit("sign_in_try", per_address=60)
+NEW_PASSWORD = Limit("new_password", per_address=20)
+# The codes that one internet address asks for in a day, a quarter of what all of CredTeller can send. What is asked
+# counts, and not what is sent: that would tell which addresses somebody has. Whoever typed a right password has a count
+# apart, so that a stranger behind the same phone company can't keep owners and staff out.
+CODES = Limit("sign_in_codes", per_address=45, seconds=24 * 3600)
+CODES_WITH_PASSWORD = Limit("sign_in_codes_with_password", per_address=45, seconds=24 * 3600)
+# For one email address, whoever asks and from wherever. Counted under its name in the list of addresses.
+FOR_ONE = Limit("sign_in_for_one", per_address=MOST_TO_ONE_AN_HOUR, seconds=3600)
+
+_TRY_PASSWORD = "select wait, passwords, hashes from private.try_password(%s, %s, %s)"  # noqa: S105 # nosec B105
+_PASSWORD_WAS_RIGHT = "select private.password_was_right(%s, %s)"  # noqa: S105 # nosec B105
+_START = "select state, wait from private.start_challenge(%s, %s, %s, %s, %s::uuid[], %s, %s)"
+_TRY_CODE = "select state, wait, id, words, can_be_right from private.try_code(%s, %s, %s)"
+_WAS_RIGHT = "select next_step, businesses::text from private.code_was_right(%s, %s, %s, %s, %s)"
+_CHOOSE = "select private.choose_business(%s, %s, %s), null"
+_MAY_SET_PASSWORD = "select private.may_set_password(%s, %s)"  # noqa: S105 # nosec B105
+_NEW_PASSWORD = "select next_step, businesses::text from private.set_new_password(%s, %s, %s, %s)"  # noqa: S105 # nosec B105
+_END_OLD_SESSION = "select private.end_old_session(%s)"
+
+SEPARATE = "a try is saved before it is looked at, and hashing a password keeps no connection from others"
+
+
+class ForgotPasswordSerializer(OnlyTheseFields):
+    email = serializers.RegexField(
+        rf"\A{ADDRESS.pattern}\Z", max_length=254, error_messages={"invalid": "Not an email address."}
+    )
+
+
+class SignInSerializer(ForgotPasswordSerializer):
+    password = serializers.CharField(required=False, max_length=LONGEST, trim_whitespace=False)
+
+
+class TypedCodeSerializer(OnlyTheseFields):
+    code = serializers.RegexField(r"\A[0-9]{6}\Z", trim_whitespace=False)
+
+
+class OpenedLinkSerializer(OnlyTheseFields):
+    proof = serializers.CharField(max_length=200, trim_whitespace=False)
+
+
+class ChosenBusinessSerializer(OnlyTheseFields):
+    id = serializers.UUIDField()
+
+
+class NewPasswordSerializer(OnlyTheseFields):
+    password = serializers.CharField(max_length=LONGEST, trim_whitespace=False)
+
+
+class BusinessSerializer(serializers.Serializer[object]):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+
+
+class NextStepSerializer(serializers.Serializer[object]):
+    next = serializers.ChoiceField(choices=["code", "app", "choose", "new_password", "signed_in"])
+    businesses = BusinessSerializer(many=True)
+
+
+UNAVAILABLE = OpenApiResponse(description="Something we need can't be reached, or is too busy")
+ENDED = OpenApiResponse(description="Nothing waits in this browser, or not any more")
+REFUSED = OpenApiResponse(description="Wrong, or a field is missing or unknown")
+STARTS = {200: NextStepSerializer, 400: NOT_JSON, 403: NOT_ALLOWED, 422: REFUSED, 429: TOO_MANY, 503: UNAVAILABLE}
+GOES_ON = {**STARTS, 410: ENDED}
+
+
+def _read(serializer: type[OnlyTheseFields], request: Request) -> dict[str, Any]:
+    given = serializer(data=request.data)
+    given.is_valid(raise_exception=True)
+    return dict(given.validated_data)
+
+
+def _set_cookie(response: Response, name: str, token: str, seconds: int) -> None:
+    response.set_cookie(name, token, max_age=seconds, secure=True, httponly=True, samesite="Lax")
+
+
+def _browser(request: HttpRequest) -> bytes:
+    token = token_in(request, BROWSER)
+    if token is None:
+        raise ApiError("CODE_ENDED")
+    return token_hash(token)
+
+
+def _passed(kind: str, address: str, subject: str, password: str) -> list[UUID]:
+    """Which passwords of this address it is. A right one is no wrong try, and neither is one that nobody looked at."""
+    with request_transaction(Caller()):
+        [(wait, known, hashes)] = execute(_TRY_PASSWORD, (kind, address, subject))
+    if wait:
+        raise ApiError("LOCKED", wait=wait)
+    looked_at, passed = False, []
+    try:
+        passed = which(password, list(zip(known or [], hashes or [], strict=True)))
+        looked_at = True
+    finally:
+        # Saved before anything else is done: if that fails, the try of who knew it doesn't stay.
+        if passed or not looked_at:
+            with request_transaction(Caller()):
+                execute(_PASSWORD_WAS_RIGHT, (kind, subject))
+    if not passed:
+        raise ApiError("WRONG_PASSWORD")
+    return passed
+
+
+def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: str | None = None) -> Response:
+    address, visitor = email.lower(), visitor_address(request)
+    if password is None:
+        count_visitor(CODES, visitor)
+    count_visitor(FOR_ONE, address)
+    subject = address_code(address)
+    passed: list[UUID] = []
+    if password is not None:
+        passed = _passed(kind, address, subject, password)
+        count_visitor(CODES_WITH_PASSWORD, visitor)
+    browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)
+    before = token_hash(old) if old else None
+    with request_transaction(Caller()):
+        [(state, wait)] = execute(_START, (kind, purpose, address, subject, passed, token_hash(browser), before))
+    if wait:
+        raise ApiError("LOCKED" if state == "locked" else "TOO_MANY_REQUESTS", wait=wait)
+    response = Response({"next": state, "businesses": []})
+    _set_cookie(response, BROWSER, browser, _BROWSER_SECONDS)
+    return response
+
+
+def _next(request: HttpRequest, token: str, found: list[tuple[Any, ...]]) -> Response:
+    """The answer to a step. Called inside its transaction, so that the session before this one ends with it."""
+    [(step, businesses)] = found
+    if step == "ended":
+        raise ApiError("CODE_ENDED")
+    response = Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
+    if step == "signed_in":
+        before = token_in(request)
+        if before:
+            execute(_END_OLD_SESSION, (token_hash(before),))
+        _set_cookie(response, COOKIE, token, _SESSION_SECONDS)
+        response.delete_cookie(BROWSER, samesite="Lax")
+    return response
+
+
+def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str | None = None) -> Response:
+    """One of the two: a code that someone typed, or the proof in a link."""
+    browser = _browser(request)
+    with request_transaction(Caller()):
+        [(state, wait, challenge, words, can_be_right)] = execute(_TRY_CODE, (kind, browser, code is not None))
+    if state == "ended":
+        raise ApiError("CODE_ENDED")
+    if state == "locked":
+        raise ApiError("LOCKED", wait=wait)
+    if code is not None and not (is_code_of(words, challenge, code) and can_be_right):
+        raise ApiError("WRONG_CODE")
+    if proof is not None and not (id_in(words, proof) == challenge and can_be_right):
+        raise ApiError("CODE_ENDED")  # Nobody types a link, so it is an older one, or another browser's.
+    token = secrets.token_urlsafe(32)
+    with request_transaction(Caller()):
+        right = execute(_WAS_RIGHT, (kind, browser, challenge, code is not None, token_hash(token)))
+        return _next(request, token, right)
+
+
+class SignInView(ApiView):
+    access = Access.PUBLIC
+    kind: ClassVar[str] = "lender"
+    only_app = "lender"
+    limit = START
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "it sends another code, 45 seconds after the last, and lets nobody in"
+
+    @extend_schema(operation_id="signIn", request=SignInSerializer, responses=STARTS, auth=[])
+    def post(self, request: Request) -> Response:
+        given = _read(SignInSerializer, request)
+        return _start(request._request, self.kind, "sign_in", given["email"], given.get("password"))
+
+
+class SignInCodeView(ApiView):
+    access = Access.PUBLIC
+    kind: ClassVar[str] = "lender"
+    only_app = "lender"
+    limit = TRY
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "the code works once"
+
+    @extend_schema(operation_id="signInCode", request=TypedCodeSerializer, responses=GOES_ON, auth=[])
+    def post(self, request: Request) -> Response:
+        return _try(request._request, self.kind, code=_read(TypedCodeSerializer, request)["code"])
+
+
+class SignInLinkView(ApiView):
+    access = Access.PUBLIC
+    kind: ClassVar[str] = "lender"
+    only_app = "lender"
+    limit = TRY
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "the link works once"
+
+    @extend_schema(operation_id="signInLink", request=OpenedLinkSerializer, responses=GOES_ON, auth=[])
+    def post(self, request: Request) -> Response:
+        return _try(request._request, self.kind, proof=_read(OpenedLinkSerializer, request)["proof"])
+
+
+class SignInBusinessView(ApiView):
+    access = Access.PUBLIC
+    only_app = "lender"
+    limit = TRY
+    most_bytes = 2048
+    safe_twice = "someone is signed in once"
+
+    @extend_schema(operation_id="signInBusiness", request=ChosenBusinessSerializer, responses=GOES_ON, auth=[])
+    def post(self, request: Request) -> Response:
+        person, token = _read(ChosenBusinessSerializer, request)["id"], secrets.token_urlsafe(32)
+        chosen = execute(_CHOOSE, (_browser(request._request), person, token_hash(token)))
+        return _next(request._request, token, chosen)
+
+
+class ForgotPasswordView(ApiView):
+    access = Access.PUBLIC
+    kind: ClassVar[str] = "lender"
+    only_app = "lender"
+    limit = START
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "it sends another code, 45 seconds after the last, and lets nobody in"
+
+    @extend_schema(operation_id="forgotPassword", request=ForgotPasswordSerializer, responses=STARTS, auth=[])
+    def post(self, request: Request) -> Response:
+        given = _read(ForgotPasswordSerializer, request)
+        return _start(request._request, self.kind, "new_password", given["email"])
+
+
+class NewPasswordView(ApiView):
+    access = Access.PUBLIC
+    kind: ClassVar[str] = "lender"
+    only_app = "lender"
+    limit = NEW_PASSWORD
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "it is set once"
+
+    @extend_schema(operation_id="newPassword", request=NewPasswordSerializer, responses=GOES_ON, auth=[])
+    def post(self, request: Request) -> Response:
+        password, browser = _read(NewPasswordSerializer, request)["password"], _browser(request._request)
+        with request_transaction(Caller()):
+            [(may,)] = execute(_MAY_SET_PASSWORD, (self.kind, browser))
+        if not may:
+            raise ApiError("CODE_ENDED")
+        check_new(self.kind, password)
+        kept, token = hash_of(password), secrets.token_urlsafe(32)
+        with request_transaction(Caller()):
+            found = execute(_NEW_PASSWORD, (self.kind, browser, kept, token_hash(token)))
+            return _next(request._request, token, found)
+
+
+# The same for staff, at addresses of their own: the code, the cookie and the people of one are nothing to the other.
+
+
+@extend_schema_view(post=extend_schema(operation_id="staffSignIn"))
+class StaffSignInView(SignInView):
+    access = Access.PUBLIC
+    kind = "staff"
+    only_app = "console"
+
+
+@extend_schema_view(post=extend_schema(operation_id="staffSignInCode"))
+class StaffSignInCodeView(SignInCodeView):
+    access = Access.PUBLIC
+    kind = "staff"
+    only_app = "console"
+
+
+@extend_schema_view(post=extend_schema(operation_id="staffSignInLink"))
+class StaffSignInLinkView(SignInLinkView):
+    access = Access.PUBLIC
+    kind = "staff"
+    only_app = "console"
+
+
+@extend_schema_view(post=extend_schema(operation_id="staffForgotPassword"))
+class StaffForgotPasswordView(ForgotPasswordView):
+    access = Access.PUBLIC
+    kind = "staff"
+    only_app = "console"
+
+
+@extend_schema_view(post=extend_schema(operation_id="staffNewPassword"))
+class StaffNewPasswordView(NewPasswordView):
+    access = Access.PUBLIC
+    kind = "staff"
+    only_app = "console"

@@ -25,6 +25,43 @@ export type AppProblem = {
   }[];
 };
 
+export type SignIn = {
+  readonly email: string;
+  /** Only owners and staff have one */
+  readonly password?: string;
+};
+
+export type ForgotPassword = {
+  readonly email: string;
+};
+
+export type TypedCode = {
+  readonly code: string;
+};
+
+export type OpenedLink = {
+  readonly proof: string;
+};
+
+export type ChosenBusiness = {
+  /** One of `businesses` */
+  readonly id: string;
+};
+
+export type NewPassword = {
+  readonly password: string;
+};
+
+export type NextStep = {
+  /** code: type the one from the email. app: the one of the authenticator app. choose: one of the businesses. new_password: set it now. signed_in: done */
+  readonly next: 'code' | 'app' | 'choose' | 'new_password' | 'signed_in';
+  /** Only with `choose` */
+  readonly businesses: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
+};
+
 export const LevelValues = ['no', 'see', 'change'] as const;
 /** What a person may do with a feature. A client treats a level it doesn't know as no */
 export type Level = (typeof LevelValues)[number];
@@ -161,6 +198,61 @@ export interface Calls {
   readonly staffSignOut: {
     readonly answer: undefined;
   };
+  /** A lender's user wants to get in */
+  readonly signIn: {
+    readonly body: SignIn;
+    readonly answer: NextStep;
+  };
+  /** The code from the email */
+  readonly signInCode: {
+    readonly body: TypedCode;
+    readonly answer: NextStep;
+  };
+  /** The link from the email */
+  readonly signInLink: {
+    readonly body: OpenedLink;
+    readonly answer: NextStep;
+  };
+  /** Which business, for who has more than one */
+  readonly signInBusiness: {
+    readonly body: ChosenBusiness;
+    readonly answer: NextStep;
+  };
+  /** A code to set a new password with */
+  readonly forgotPassword: {
+    readonly body: ForgotPassword;
+    readonly answer: NextStep;
+  };
+  /** The new password */
+  readonly newPassword: {
+    readonly body: NewPassword;
+    readonly answer: NextStep;
+  };
+  /** Someone of CredTeller's staff wants to get in */
+  readonly staffSignIn: {
+    readonly body: SignIn;
+    readonly answer: NextStep;
+  };
+  /** The code from the email */
+  readonly staffSignInCode: {
+    readonly body: TypedCode;
+    readonly answer: NextStep;
+  };
+  /** The link from the email */
+  readonly staffSignInLink: {
+    readonly body: OpenedLink;
+    readonly answer: NextStep;
+  };
+  /** A code to set a new password with */
+  readonly staffForgotPassword: {
+    readonly body: ForgotPassword;
+    readonly answer: NextStep;
+  };
+  /** The new password */
+  readonly staffNewPassword: {
+    readonly body: NewPassword;
+    readonly answer: NextStep;
+  };
 }
 
 export const ADDRESSES = {
@@ -172,4 +264,15 @@ export const ADDRESSES = {
   signOut: ['POST', '/sign-out'],
   staffMe: ['GET', '/staff/me'],
   staffSignOut: ['POST', '/staff/sign-out'],
+  signIn: ['POST', '/sign-in'],
+  signInCode: ['POST', '/sign-in/code'],
+  signInLink: ['POST', '/sign-in/link'],
+  signInBusiness: ['POST', '/sign-in/business'],
+  forgotPassword: ['POST', '/forgot-password'],
+  newPassword: ['POST', '/new-password'],
+  staffSignIn: ['POST', '/staff/sign-in'],
+  staffSignInCode: ['POST', '/staff/sign-in/code'],
+  staffSignInLink: ['POST', '/staff/sign-in/link'],
+  staffForgotPassword: ['POST', '/staff/forgot-password'],
+  staffNewPassword: ['POST', '/staff/new-password'],
 } as const satisfies Record<keyof Calls, readonly [string, string]>;

@@ -14,6 +14,8 @@ tags:
     description: Is it working?
   - name: account
     description: Who is signed in
+  - name: sign-in
+    description: Getting in, for who isn't signed in yet
 paths:
   /health:
     get:
@@ -180,6 +182,348 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /sign-in:
+    post:
+      operationId: signIn
+      tags: [sign-in]
+      summary: A lender's user wants to get in
+      description: >-
+        The answer is the same, and takes as long, whether anybody has this address or not. Who has a password and leaves it
+        out gets no code, also when asking for a new one. It gives this browser a cookie (__Host-ct-in), and only in the lender app of this browser the code works.
+      security: []
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignIn' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '422':
+          description: WRONG_PASSWORD, also for an address that nobody has. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sign-in/code:
+    post:
+      operationId: signInCode
+      tags: [sign-in]
+      summary: The code from the email
+      description: >-
+        Works once, for 15 minutes, in the browser that asked. Each try counts before it is looked at, and five wrong ones
+        lock the address for 15 minutes.
+      security: []
+      x-safe-twice: The code works once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TypedCode' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: WRONG_CODE. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sign-in/link:
+    post:
+      operationId: signInLink
+      tags: [sign-in]
+      summary: The link from the email
+      description: >-
+        For the tap on Continue, and never by itself when the page opens: a mail scanner opens it too. The proof is what stands
+        after the # in the address.
+      security: []
+      x-safe-twice: The link works once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenedLink' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sign-in/business:
+    post:
+      operationId: signInBusiness
+      tags: [sign-in]
+      summary: Which business, for who has more than one
+      description: >-
+        After an answer with `choose`.
+      security: []
+      x-safe-twice: Someone is signed in once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChosenBusiness' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /forgot-password:
+    post:
+      operationId: forgotPassword
+      tags: [sign-in]
+      summary: A code to set a new password with
+      description: >-
+        The answer is the same whether anybody has this address and a password, or not. The code goes to `/sign-in/code`.
+      security: []
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPassword' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /new-password:
+    post:
+      operationId: newPassword
+      tags: [sign-in]
+      summary: The new password
+      description: >-
+        After an answer with `new_password`. Signs this address out everywhere, and then in here.
+        At least 8 characters, with a letter and a number.
+      security: []
+      x-safe-twice: It is set once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: LEAKED_PASSWORD, or the password doesn't follow the rules
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/sign-in:
+    post:
+      operationId: staffSignIn
+      tags: [sign-in]
+      summary: Someone of CredTeller's staff wants to get in
+      description: >-
+        The answer is the same, and takes as long, whether anybody has this address or not. Who has a password and leaves it
+        out gets no code, also when asking for a new one. It gives this browser a cookie (__Host-ct-in), and only in the console of this browser the code works.
+      security: []
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignIn' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '422':
+          description: WRONG_PASSWORD, also for an address that nobody has. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/sign-in/code:
+    post:
+      operationId: staffSignInCode
+      tags: [sign-in]
+      summary: The code from the email
+      description: >-
+        Works once, for 15 minutes, in the browser that asked. Each try counts before it is looked at, and five wrong ones
+        lock the address for 15 minutes.
+      security: []
+      x-safe-twice: The code works once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TypedCode' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: WRONG_CODE. Or a field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/sign-in/link:
+    post:
+      operationId: staffSignInLink
+      tags: [sign-in]
+      summary: The link from the email
+      description: >-
+        For the tap on Continue, and never by itself when the page opens: a mail scanner opens it too. The proof is what stands
+        after the # in the address.
+      security: []
+      x-safe-twice: The link works once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenedLink' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/forgot-password:
+    post:
+      operationId: staffForgotPassword
+      tags: [sign-in]
+      summary: A code to set a new password with
+      description: >-
+        The answer is the same whether anybody has this address and a password, or not. The code goes to `/staff/sign-in/code`.
+      security: []
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPassword' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/new-password:
+    post:
+      operationId: staffNewPassword
+      tags: [sign-in]
+      summary: The new password
+      description: >-
+        After an answer with `new_password`. Signs this address out everywhere, and then in here.
+        At least 12 characters, with a letter and a number.
+      security: []
+      x-safe-twice: It is set once. The second hears that it has ended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '200': { $ref: '#/components/responses/NextStep' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/CodeEnded' }
+        '422':
+          description: LEAKED_PASSWORD, or the password doesn't follow the rules
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
 components:
   securitySchemes:
     # Set when someone signs in, for one app: the token of a lender's user opens nothing of staff, nor the other way round.
@@ -209,11 +553,30 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
-      description: Over the limit of this address, user or lender
+      description: Over the limit of this address, user or lender. LOCKED after five wrong tries to get in
       headers:
         Retry-After:
           description: How many seconds to wait
           schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NextStep:
+      description: What comes next. With `signed_in` the cookie of the session comes along
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/NextStep' }
+    CodeEnded:
+      description: >-
+        CODE_ENDED. Nothing waits in this browser: it was asked for in another one, is older than 15 minutes, was used, or a
+        newer one was sent
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: >-
+        The database can't be reached, for a new password the list of leaked ones can't, or too many passwords are being looked at.
+        Nothing was changed, and it was no wrong try. It does count as asked for this email address in this hour
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -257,6 +620,62 @@ components:
                 pattern: '^\.next/(static|server)/[A-Za-z0-9_~@./\[\]-]+\.js$'
               line: { type: integer, minimum: 1, maximum: 10000000 }
               column: { type: integer, minimum: 1, maximum: 100000000 }
+    SignIn:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 200, description: Only owners and staff have one }
+    ForgotPassword:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, maxLength: 254 }
+    TypedCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$' }
+    OpenedLink:
+      type: object
+      additionalProperties: false
+      required: [proof]
+      properties:
+        proof: { type: string, minLength: 1, maxLength: 200 }
+    ChosenBusiness:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: string, format: uuid, description: One of `businesses` }
+    NewPassword:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, minLength: 8, maxLength: 200 }
+    NextStep:
+      type: object
+      required: [next, businesses]
+      properties:
+        next:
+          type: string
+          description: >-
+            code: type the one from the email. app: the one of the authenticator app. choose: one of the businesses.
+            new_password: set it now. signed_in: done
+          enum: [code, app, choose, new_password, signed_in]
+        businesses:
+          type: array
+          description: Only with `choose`
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
     Level:
       type: string
       description: What a person may do with a feature. A client treats a level it doesn't know as no
