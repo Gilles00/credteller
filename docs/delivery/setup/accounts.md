@@ -221,6 +221,7 @@ Not now. When the first real lender is near:
 2. Do steps 3 to 5 again with `production` in place of `staging`: a Supabase project `credteller-production` in an organisation of its own,
    four Vercel projects, and the environment `production` in GitHub. Its own passwords, and nothing copied from staging.
 3. The domain: `credteller…` for the website, `app.` for lenders, `console.` for staff, `api.`. Email from that domain.
+   Each project has one address, and the others redirect to it: with two, the pipeline stops before it deploys (`scripts/live.mjs`).
 4. The questions for the lawyer and the accountant, in the specification under "Before launch". The hosting can still change at this
    point: [overview.md](../../architecture/overview.md) says how.
 
