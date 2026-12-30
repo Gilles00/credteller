@@ -248,7 +248,7 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '409':
-          description: ROLE_NAME_IN_USE. Or CONFLICT, for the Idempotency-Key
+          description: ROLE_NAME_IN_USE, or TOO_MANY_ROLES when there are 50. Or CONFLICT, for the Idempotency-Key
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1858,6 +1858,7 @@ components:
         - EMAIL_IN_USE
         - ROLE_NAME_IN_USE
         - ROLE_IN_USE
+        - TOO_MANY_ROLES
         - INTERNAL
         - UNAVAILABLE
     Problem:

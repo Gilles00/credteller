@@ -108,6 +108,8 @@ def test_a_ready_made_role_stays(cashier: str) -> None:
         {"name": "", "access": {}},
         {"name": "Tel\nler", "access": {}},
         {"name": "Tel\u202eler", "access": {}},
+        {"name": "Owner\u200c", "access": {}},
+        {"name": "Cash\u200dier", "access": {}},
         {"name": "x" * 101, "access": {}},
         {"name": "Teller", "access": []},
         {"name": "Teller", "access": {"users": "change"}},
@@ -122,8 +124,19 @@ def test_what_is_not_a_role(body: object) -> None:
     assert says(SignedIn().send("roles", body)) == (422, "VALIDATION_FAILED")
 
 
-def test_nobody_takes_the_name_of_the_owner() -> None:
-    assert says(SignedIn().send("roles", {"name": "owner", "access": {}})) == (409, "ROLE_NAME_IN_USE")
+@pytest.mark.parametrize("name", ["owner", " Owner ", "Loan  officer", "loan\u00a0officer"])
+def test_nobody_takes_a_name_that_there_is(name: str) -> None:
+    assert says(SignedIn().send("roles", {"name": name, "access": {}})) == (409, "ROLE_NAME_IN_USE")
+
+
+def test_a_lender_has_at_most_fifty_roles_of_their_own(admin_db: Admin) -> None:
+    admin_db.execute(
+        "insert into app.role (company_id, kind, name)"
+        " select id, 'loans_and_network', 'Role ' || n from app.company, generate_series(1, 50) n"
+        " where legal_name = 'Kato Quick Loans'"
+    )
+    assert says(SignedIn().send("roles", TELLER)) == (409, "TOO_MANY_ROLES")
+    assert SignedIn("Ritah Nankya").send("roles", TELLER).status_code == 201
 
 
 @pytest.fixture
@@ -140,6 +153,8 @@ def _a_smaller_plan(admin_db: Admin) -> Any:
 
 @pytest.mark.usefixtures("_a_smaller_plan")
 def test_a_role_can_not_get_what_the_plan_does_not_have(cashier: str) -> None:
+    assert SignedIn().get("/v1/roles").json()["features"] == ["collections"]
+    assert roles()["Cashier"]["access"]["loans"] == "no", "it has it, and it doesn't work"
     more = {"name": "Teller", "access": {"collections": "see", "loans": "see"}}
     for path in ("roles", f"roles/{cashier}"):
         assert says(SignedIn().send(path, more)) == (422, "VALIDATION_FAILED"), path

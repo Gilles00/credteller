@@ -383,6 +383,7 @@ export const ErrorCodeValues = [
   'EMAIL_IN_USE',
   'ROLE_NAME_IN_USE',
   'ROLE_IN_USE',
+  'TOO_MANY_ROLES',
   'INTERNAL',
   'UNAVAILABLE',
 ] as const;
