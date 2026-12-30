@@ -9,6 +9,11 @@ import { AccountPage, Button, CODE_LENGTH, Checkbox, CodeField, LINK, Loading, N
 
 type Ticket = string | undefined;
 
+const MAY_WORK = {
+  title: 'Your app may be set up already',
+  text: 'Sign in again. If we then ask for a code from your app, it works, but you have no codes for a lost phone yet.',
+};
+
 /**
  * A main admin sets up their authenticator app before anything else, once: the picture to scan, a code to prove it, and then
  * the codes for a lost phone. Not drawn in Figma: the pattern of Admin 60b.
@@ -76,6 +81,8 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
   const [code, setCode] = useState('');
   const [wrong, setWrong] = useState<string>();
   const [trouble, setTrouble] = useState<Trouble>();
+  // No answer came to a code. It can have been right, and then the step is over.
+  const lost = useRef(false);
   const first = useSaidFirst();
   const ended = failure?.code === 'CODE_ENDED' ? failure : undefined;
   useEffect(() => {
@@ -95,10 +102,14 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
         const { next, write_down: codes } = answer.data;
         if (codes.length === 0) return goOn({ next, businesses: [] });
         onCodes(codes);
-      } else if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));
+      } else if (answer.code === 'CODE_ENDED')
+        onRestart({ ...troubleOf(answer), ...(lost.current ? { words: MAY_WORK } : {}) });
       // Not the usual words: they have written nothing down yet.
       else if (answer.code === 'WRONG_APP_CODE') setWrong('That code is wrong. Type the one that the app shows now.');
-      else setTrouble(troubleOf(answer));
+      else {
+        lost.current ||= answer.code === 'NO_ANSWER';
+        setTrouble(troubleOf(answer));
+      }
       return undefined;
     });
   };
@@ -163,17 +174,29 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
   const [notWritten, setNotWritten] = useState(false);
   const first = useSaidFirst();
   const whyId = useId();
+  const leaves = useRef(false);
   useEffect(() => {
-    if (written) return undefined;
-    // The browser asks first: only their hashes are kept, so nobody can show them again.
+    leaves.current = written;
+  }, [written]);
+  useEffect(() => {
+    // Only their hashes are kept, so nobody can show them again. The browser asks before it closes or loads anew, and the
+    // way back leads here again: this page stands twice in its history.
     const ask = (event: BeforeUnloadEvent): void => {
-      event.preventDefault();
+      if (!leaves.current) event.preventDefault();
     };
+    const back = (): void => {
+      if (leaves.current) return;
+      window.history.pushState(null, '');
+      setNotWritten(true);
+    };
+    window.history.pushState(null, '');
     window.addEventListener('beforeunload', ask);
+    window.addEventListener('popstate', back);
     return () => {
       window.removeEventListener('beforeunload', ask);
+      window.removeEventListener('popstate', back);
     };
-  }, [written]);
+  }, []);
   return (
     <AccountPage
       title="Write these codes down"

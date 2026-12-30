@@ -64,7 +64,7 @@ export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, chi
     // The app shows a new code each time, so there is none to ask for.
     const ofTheApp = step?.next === 'app' || step?.next === 'set_up_app';
     setStep(undefined);
-    onRestart(trouble?.code === 'CODE_ENDED' && ofTheApp ? { ...trouble, words: TOO_LONG } : trouble);
+    onRestart(trouble?.code === 'CODE_ENDED' && ofTheApp ? { words: TOO_LONG, ...trouble } : trouble);
   };
   // What was typed doesn't stay on a page that nobody uses any more.
   useWhenOver(busy ? undefined : step?.until, () => {

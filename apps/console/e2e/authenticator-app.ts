@@ -24,6 +24,8 @@ export async function scan(page: Page): Promise<string> {
       data: [...context.getImageData(0, 0, image.width, image.height).data],
     };
   }, png);
+  // Some apps can't read a light picture on a dark page, but this one can.
+  if ((data[0] ?? 0) < 200) throw new Error('the edge of the picture is dark');
   return decodeQR({ width, height, data: Uint8Array.from(data) });
 }
 

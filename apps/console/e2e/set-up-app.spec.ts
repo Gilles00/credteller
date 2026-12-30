@@ -97,6 +97,44 @@ test('the codes stay until they are written down', async ({ page }) => {
   for (const secret of [KEY, TICKET, '01ab']) expect(kept).not.toContain(secret);
 });
 
+test('the way back leads to the codes again, until they are written down', async ({ page }) => {
+  await answers(page, 'invitation', problem(410, 'INVITATION_ENDED'));
+  await answers(page, 'sign-in', next('set_up_app'));
+  await answers(page, 'sign-in/app/new', NEW_APP);
+  await answers(page, 'sign-in/app', SIGNED_IN);
+  // As a new main admin comes here: without loading anew.
+  await page.goto('/join#made-up_proof');
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByLabel('Email').fill('sarah@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('horse battery 99');
+  await button(page, 'Continue').click();
+  await appCode(page).fill('482190');
+  await button(page, 'Go on').click();
+  await expect(page.getByRole('listitem')).toHaveText(CODES);
+  for (let times = 0; times < 3; times += 1) {
+    await page.goBack();
+    await expect(page.getByText('Write them down first, and then tick this box.')).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveText(CODES);
+  }
+  await written(page).check();
+  await button(page, 'Go on').click();
+  await expect(page).toHaveURL('/');
+});
+
+test('a right code whose answer got lost doesn’t say that it took too long', async ({ page }) => {
+  await answers(page, 'sign-in/app/new', NEW_APP);
+  await toThePicture(page);
+  await page.route('**/api/v1/staff/sign-in/app', (route) => route.abort());
+  await appCode(page).fill('482190');
+  await button(page, 'Go on').click();
+  await expect(page.getByText('Check your internet.')).toBeVisible();
+  await answers(page, 'sign-in/app', problem(410, 'CODE_ENDED'));
+  await button(page, 'Go on').click();
+  await expect(page.getByText('Your app may be set up already')).toBeVisible();
+  await expect(page.getByText('That took too long')).toHaveCount(0);
+  await expect(title(page, 'CredTeller staff')).toBeVisible();
+});
+
 test('no answer says so and can be asked again, and a step that ended begins with the password', async ({ page }) => {
   await page.clock.install();
   await answers(page, 'sign-in/app/new', problem(429, 'TOO_MANY_REQUESTS'), NEW_APP);
