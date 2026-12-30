@@ -17,18 +17,23 @@ async function ask(page: Page, email: string, password = ''): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click();
 }
 
-async function typeTheCode(page: Page, email: string, last: number): Promise<void> {
-  await expect(page.getByRole('heading', { level: 1, name: 'Enter your sign-in code' })).toBeVisible();
-  let code = '';
+/** The email that came after this one, to this address. */
+async function emailTo(page: Page, email: string, last: number): Promise<string> {
+  let text = '';
   await expect(async () => {
     const [newest] = await emails(page);
     expect(newest?.to).toBe(email);
     expect(newest?.number).toBeGreaterThan(last);
-    code = /^\d{3} \d{3}$/m.exec(newest?.text ?? '')?.[0] ?? '';
-    expect(code).not.toBe('');
+    text = newest?.text ?? '';
   }).toPass();
+  return text;
+}
+
+async function typeTheCode(page: Page, email: string, last: number, button = 'Sign in'): Promise<void> {
+  await expect(page.getByLabel('The 6-digit code from the email')).toBeVisible();
+  const code = /^\d{3} \d{3}$/m.exec(await emailTo(page, email, last))?.[0] ?? '';
   await page.getByLabel('The 6-digit code from the email').fill(code);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: button }).click();
 }
 
 const newest = async (page: Page): Promise<number> => (await emails(page))[0]?.number ?? 0;
@@ -51,42 +56,101 @@ test('an owner gets in with the password and the code, and not with a wrong one'
 });
 
 test('someone at two businesses gets in with a code only, and opens the one they chose', async ({ page }) => {
-  const last = await newest(page);
+  const toTheChoice = async (): Promise<void> => {
+    const last = await newest(page);
+    await ask(page, 'joan@example.com');
+    await typeTheCode(page, 'joan@example.com', last);
+    await expect(page.getByRole('heading', { level: 1, name: 'Choose a business' })).toBeVisible();
+  };
   await page.goto('/sign-in');
-  await ask(page, 'joan@example.com');
-  await typeTheCode(page, 'joan@example.com', last);
+  await toTheChoice();
+  // Who goes back starts from the beginning.
+  await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
+  await expect(page.getByLabel('Your email')).toBeVisible();
+  await toTheChoice();
   await page.getByRole('radio', { name: 'Ntinda Small Loans' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/(collections)?$/);
   expect(await me(page)).toMatchObject({ name: 'Joan Atim', role: 'Loan officer', business: 'Ntinda Small Loans' });
 });
 
-test('nothing on the page tells whether an address is known', async ({ page }) => {
+test('nothing on the page tells whether an address is known', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'five wrong tries lock an address, and the words are the same on every width');
   // What the page says after each step, with the address itself taken out.
-  const says = async (email: string, password: string): Promise<string[]> => {
+  const says = async (email: string, password?: string): Promise<string[]> => {
     const main = page.getByRole('main');
     const now = async () => (await main.innerText()).replaceAll(email, 'EMAIL').replace(/\d:\d\d/, 'M:SS');
     await page.context().clearCookies();
-    await page.goto('/sign-in');
-    await ask(page, email, password);
-    if (password !== '') {
+    await page.goto(password === undefined ? '/forgot-password' : '/sign-in');
+    if (password === undefined) {
+      await page.getByLabel('Your email').fill(email);
+      await page.getByRole('button', { name: 'Send code' }).click();
+    } else await ask(page, email, password);
+    if (password) {
       await expect(main.getByRole('alert')).toBeVisible();
       return [await now()];
     }
-    await expect(page.getByRole('heading', { level: 1, name: 'Enter your sign-in code' })).toBeVisible();
+    await expect(page.getByLabel('The 6-digit code from the email')).toBeVisible();
     const asked = await now();
     await page.getByLabel('The 6-digit code from the email').fill('000000');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByLabel('The 6-digit code from the email').press('Enter');
     await expect(page.getByText('That code is wrong. Check the email and try again.')).toBeVisible();
     return [asked, await now()];
   };
   const last = await newest(page);
   const nobody = await says('nobody@example.com', '');
+  const forgot = await says('nobody@example.com');
   expect(await newest(page)).toBe(last); // Nobody gets an email.
   // Patience has no password, and Ritah has one but doesn't type it.
   expect(await says('patience@example.com', '')).toEqual(nobody);
   expect(await says('ritah@example.com', '')).toEqual(nobody);
+  // For a new password it is the other way round: only Ritah gets an email.
+  expect(await says('patience@example.com')).toEqual(forgot);
+  expect(await says('ritah@example.com')).toEqual(forgot);
   const wrong = await says('nobody@example.com', 'horse battery 8');
   expect(await says('patience@example.com', 'horse battery 8')).toEqual(wrong);
   expect(await says('ritah@example.com', 'horse battery 8')).toEqual(wrong);
+});
+
+test('a new password, by the code or by the link, signs its owner out everywhere else', async ({ page, browser }) => {
+  const forgot = async (there: Page): Promise<number> => {
+    const last = await newest(page);
+    await there.goto('/forgot-password');
+    await there.getByLabel('Your email').fill('ritah@example.com');
+    await there.getByRole('button', { name: 'Send code' }).click();
+    await expect(there.getByRole('heading', { level: 1, name: 'Enter the reset code' })).toBeVisible();
+    return last;
+  };
+  const save = async (there: Page): Promise<void> => {
+    const password = crypto.randomUUID(); // The API asks a list of leaked ones, and this is on none.
+    await there.getByLabel('New password').fill(password);
+    await there.getByLabel('Confirm password').fill(password);
+    await there.getByRole('button', { name: 'Save and sign in' }).click();
+    await expect(there).toHaveURL(/\/(collections)?$/);
+    expect(await me(there)).toMatchObject({ name: 'Ritah Nankya', business: 'Ntinda Small Loans' });
+  };
+  await typeTheCode(page, 'ritah@example.com', await forgot(page), 'Continue');
+  await expect(page.getByRole('heading', { level: 1, name: 'Set a new password' })).toBeVisible();
+  // Whoever uses this browser next has its cookies, and not what the page knows.
+  const next = await page.request.post('/api/v1/new-password', {
+    headers: { 'Sec-Fetch-Site': 'same-origin' },
+    data: { password: crypto.randomUUID() },
+  });
+  expect([next.status(), await next.json()]).toMatchObject([410, { code: 'CODE_ENDED' }]);
+  await save(page);
+
+  const other = await browser.newContext();
+  const elsewhere = await other.newPage();
+  const last = await forgot(elsewhere);
+  const link = /\/sign-in\/link#\S+/.exec(await emailTo(page, 'ritah@example.com', last))?.[0] ?? '';
+  // Only in the browser that asked for it. That doesn't use it up.
+  await page.goto(link);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText("That link doesn't work")).toBeVisible();
+  expect(await me(page)).toMatchObject({ name: 'Ritah Nankya' });
+  await elsewhere.goto(link);
+  await elsewhere.getByRole('button', { name: 'Continue' }).click();
+  await save(elsewhere);
+  expect(await me(page)).toMatchObject({ code: 'NOT_SIGNED_IN' });
+  await other.close();
 });
