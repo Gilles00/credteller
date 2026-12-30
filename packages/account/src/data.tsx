@@ -40,7 +40,13 @@ const mayPass = (error: Error): error is Refused => error instanceof Refused && 
 const SLOW = 10_000;
 
 // It isn't theirs, or not any more. Any other error leaves on the screen what was read before.
-const REFUSALS: readonly Failure['code'][] = ['NOT_SIGNED_IN', 'NOT_ALLOWED', 'NOT_CONFIRMED', 'NOT_FOUND'];
+const REFUSALS: readonly Failure['code'][] = [
+  'NOT_SIGNED_IN',
+  'NOT_ALLOWED',
+  'NOT_CONFIRMED',
+  'NOT_FOUND',
+  'INVITATION_ENDED',
+];
 
 /** What was read before goes out of memory, so that a later error can't bring it back. */
 function forget(error: Error, query: Query<unknown, unknown, unknown>): void {
@@ -94,10 +100,18 @@ export interface Read<T> {
   refetch: () => void;
 }
 
-/** Reads something from the API: `useRead(['me'], (signal) => api('me', { signal }))`. */
-export function useRead<T>(key: QueryKey, ask: (signal: AbortSignal) => Promise<Answer<T>>): Read<T> {
+/**
+ * Reads something from the API: `useRead(['me'], (signal) => api('me', { signal }))`. With `keep: false` it goes out of memory
+ * together with its page.
+ */
+export function useRead<T>(
+  key: QueryKey,
+  ask: (signal: AbortSignal) => Promise<Answer<T>>,
+  { keep = true }: { keep?: boolean } = {},
+): Read<T> {
   const { data, error, refetch } = useQuery<T, Refused>({
     queryKey: key,
+    ...(keep ? {} : { gcTime: 0 }),
     queryFn: async ({ signal }) => {
       const began = Date.now();
       const answer = await ask(signal);

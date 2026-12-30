@@ -508,7 +508,7 @@ paths:
       tags: [sign-in]
       summary: Whom this invitation is for
       description: >-
-        For the page that the link in the email opens, after a tap. The proof is what stands after the # in the link, and
+        For the page that the link in the email opens. The proof is what stands after the # in the link, and
         works in any browser, as often as one likes, until they have joined.
       security: []
       x-safe-twice: It only looks.

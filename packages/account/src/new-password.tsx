@@ -3,11 +3,11 @@
 import { Check, Circle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { missingIn, passwordRules } from '@credteller/core/password';
-import { wordsFor } from '@credteller/core/words';
-import { AccountPage, Button, Icon, Input } from '@credteller/ui';
+import { passwordRules } from '@credteller/core/password';
+import { AccountPage, Button, Icon } from '@credteller/ui';
 
 import type { StepProps } from './after-code.tsx';
+import { useChosenPassword } from './chosen-password.tsx';
 import type { Kind } from './kind.ts';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 
@@ -26,26 +26,22 @@ export function NewPassword({
   onBack,
   oneAtATime: [busy, run],
 }: NewPasswordProps): ReactNode {
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
-  const [refused, setRefused] = useState<string>();
-  const [differs, setDiffers] = useState(false);
+  const { password, fields, checked, refused } = useChosenPassword(
+    shortestPassword,
+    ['New password', 'Confirm password'],
+    busy,
+  );
   const [trouble, setTrouble] = useState<Trouble>();
 
   const save = (): void => {
-    const missing = missingIn(password, shortestPassword);
-    setRefused(missing === '' ? undefined : missing);
-    setDiffers(missing === '' && again !== password);
-    if (missing !== '' || again !== password) return;
+    const chosen = checked();
+    if (chosen === undefined) return;
     run(async () => {
       setTrouble(undefined);
-      const answer = await calls.newPassword(password, ticket);
+      const answer = await calls.newPassword(chosen, ticket);
       if (answer.ok) return goOn(answer.data);
-      const { title, text } = wordsFor(answer.code);
       if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));
-      else if (answer.code === 'LEAKED_PASSWORD') setRefused(`${title}. ${text}`);
-      else if (answer.fields.password) setRefused(answer.fields.password.join(' '));
-      else setTrouble(troubleOf(answer));
+      else if (!refused(answer)) setTrouble(troubleOf(answer));
       return undefined;
     });
   };
@@ -68,31 +64,7 @@ export function NewPassword({
         Choose a password you haven&apos;t used before. We&apos;ll sign you out everywhere else.
       </p>
       {trouble ? <TroubleBanner trouble={trouble} /> : null}
-      <Input
-        label="New password"
-        type="password"
-        autoComplete="new-password"
-        readOnly={busy}
-        value={password}
-        onChange={(event) => {
-          setPassword(event.target.value);
-          setRefused(undefined);
-          setDiffers(false);
-        }}
-        error={refused}
-      />
-      <Input
-        label="Confirm password"
-        type="password"
-        autoComplete="new-password"
-        readOnly={busy}
-        value={again}
-        onChange={(event) => {
-          setAgain(event.target.value);
-          setDiffers(false);
-        }}
-        error={differs ? "The two passwords aren't the same." : undefined}
-      />
+      {fields}
       <ul className="flex flex-col gap-2">
         {passwordRules(password, shortestPassword).map(({ words, met }) => (
           <li key={words} className="ct-caption-default flex items-center gap-2 text-text-secondary">
