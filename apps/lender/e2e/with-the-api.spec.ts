@@ -61,13 +61,32 @@ test('someone at two businesses gets in with a code only, and opens the one they
   expect(await me(page)).toMatchObject({ name: 'Joan Atim', role: 'Loan officer', business: 'Ntinda Small Loans' });
 });
 
-test('an address that nobody has sees the same page, and gets no email', async ({ page }) => {
+test('nothing on the page tells whether an address is known', async ({ page }) => {
+  // What the page says after each step, with the address itself taken out.
+  const says = async (email: string, password: string): Promise<string[]> => {
+    const main = page.getByRole('main');
+    const now = async () => (await main.innerText()).replaceAll(email, 'EMAIL').replace(/\d:\d\d/, 'M:SS');
+    await page.context().clearCookies();
+    await page.goto('/sign-in');
+    await ask(page, email, password);
+    if (password !== '') {
+      await expect(main.getByRole('alert')).toBeVisible();
+      return [await now()];
+    }
+    await expect(page.getByRole('heading', { level: 1, name: 'Enter your sign-in code' })).toBeVisible();
+    const asked = await now();
+    await page.getByLabel('The 6-digit code from the email').fill('000000');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText('That code is wrong. Check the email and try again.')).toBeVisible();
+    return [asked, await now()];
+  };
   const last = await newest(page);
-  await page.goto('/sign-in');
-  await ask(page, 'nobody@example.com');
-  await expect(page.getByText('Enter the 6-digit code we sent to nobody@example.com, or tap the link')).toBeVisible();
-  expect(await newest(page)).toBe(last);
-  await page.getByLabel('The 6-digit code from the email').fill('482193');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('That code is wrong. Check the email and try again.')).toBeVisible();
+  const nobody = await says('nobody@example.com', '');
+  expect(await newest(page)).toBe(last); // Nobody gets an email.
+  // Patience has no password, and Ritah has one but doesn't type it.
+  expect(await says('patience@example.com', '')).toEqual(nobody);
+  expect(await says('ritah@example.com', '')).toEqual(nobody);
+  const wrong = await says('nobody@example.com', 'horse battery 8');
+  expect(await says('patience@example.com', 'horse battery 8')).toEqual(wrong);
+  expect(await says('ritah@example.com', 'horse battery 8')).toEqual(wrong);
 });
