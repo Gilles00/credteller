@@ -88,7 +88,7 @@ change, also to whoever keeps the database.
 - **No change without a line.** Every table in `app` has the trigger `must_be_written_down`: when one of the API's roles changed
   something and the transaction wrote no line, the database undoes all of it at the end. It asks for one line, not for the right one: that
   is for the command's own test.
-- A new password, joining as staff and a new authenticator app write their own line, because nobody is signed in yet.
+- A new password, joining (as staff or at a lender) and a new authenticator app write their own line, because nobody is signed in yet.
 - The owner reads the lines of their business, and staff with the right to it those of the staff.
 
 ## The register
