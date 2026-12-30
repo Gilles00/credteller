@@ -162,9 +162,12 @@ class ApiView(APIView):
         with request_transaction(self.person.caller):
             if not self.ends_session and not hold_session():
                 raise ApiError("NOT_SIGNED_IN")
-            if _method(self.request) in self.asks_again and not is_confirmed():
-                raise ApiError("NOT_CONFIRMED")
             yield
+
+    def _check_confirmed(self, method: str) -> None:
+        """Once, before the handler does anything: the 10 minutes may end while it works."""
+        if method in self.asks_again and not is_confirmed():
+            raise ApiError("NOT_CONFIRMED")
 
     def _answer(self, request: Request, handler: Callable[..., Response]) -> Response:
         # Background work has a transaction for each piece.
@@ -180,10 +183,11 @@ class ApiView(APIView):
         self._check_role(method)
         if self.own_transactions:
             if method in self.asks_again:
-                with self.transaction():  # before the handler does anything
-                    pass
+                with self.transaction():
+                    self._check_confirmed(method)
             return handler(request, *self.args, **self.kwargs)
         with self.transaction():
+            self._check_confirmed(method)
             if method in CHANGES and not self.safe_twice:
                 return once(request._request, lambda: handler(request, *self.args, **self.kwargs))
             return handler(request, *self.args, **self.kwargs)

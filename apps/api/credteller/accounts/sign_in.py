@@ -11,11 +11,11 @@ import re
 import secrets
 from base64 import b32encode
 from collections.abc import Callable
-from contextlib import suppress
 from typing import Any, ClassVar
 from urllib.parse import quote
 from uuid import UUID
 
+import structlog
 from django.db import DatabaseError
 from django.http import HttpRequest
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
@@ -28,7 +28,7 @@ from credteller.accounts.passwords import LONGEST, check_new, hash_of, which
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
-from credteller.core.limits import Limit, address_code, count_visitor
+from credteller.core.limits import Limit, address_code, count_visitor, count_with_the_work
 from credteller.core.sessions import COOKIE, token_hash, token_in
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, TOO_MANY, Access, ApiView
 from credteller.core.visitor import visitor_address
@@ -37,6 +37,8 @@ from credteller.messages.send import ADDRESS, MOST_TO_ONE_AN_HOUR
 
 # What the browser that asked holds, so that the code works in no other. With the same protection as the session's.
 BROWSER = "__Host-ct-in"
+log = structlog.get_logger("credteller.sign_in")
+
 _APP_CODE = re.compile("[0-9]{6}|[0-9a-f]{20}")
 _BROWSER_SECONDS = 1800  # 15 minutes for the code, and 15 for what comes after it.
 _SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
@@ -167,14 +169,13 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
         count_visitor(CODES, visitor)
     count_visitor(FOR_ONE, address)
     subject = address_code(address)
-    passed: list[UUID] = []
-    if password is not None:
-        passed = _passed(kind, address, subject, password)
-        count_visitor(CODES_WITH_PASSWORD, visitor)
+    passed = [] if password is None else _passed(kind, address, subject, password)
     browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)
     before = token_hash(old) if old else None
     with request_transaction(Caller()):
         [(state, wait)] = execute(_START, (kind, purpose, address, subject, passed, token_hash(browser), before))
+        if passed and state == "code":  # An app needs no email.
+            count_with_the_work(CODES_WITH_PASSWORD, visitor)
     if wait:
         raise ApiError("LOCKED" if state == "locked" else "TOO_MANY_REQUESTS", wait=wait)
     response = Response({"next": state, "businesses": []})
@@ -196,9 +197,12 @@ def _end_old_session(request: HttpRequest) -> None:
     """
     before = token_in(request)
     if before:
-        # They are in by now. If this fails, the old one has no cookie any more, and ends by itself.
-        with suppress(DatabaseError, PoolTimeout), request_transaction(Caller()):
-            execute(_END_OLD_SESSION, (token_hash(before),))
+        try:
+            with request_transaction(Caller()):
+                execute(_END_OLD_SESSION, (token_hash(before),))
+        except (DatabaseError, PoolTimeout) as problem:
+            # They are in by now. The old one has no cookie any more, and ends by itself.
+            log.warning("old_session_not_ended", error=type(problem).__name__)
 
 
 def _signed_in(token: str, body: dict[str, Any]) -> Response:

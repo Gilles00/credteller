@@ -269,7 +269,9 @@ def test_an_owner_types_the_password_again(a_while_ago: None, admin_db: Admin) -
     assert admin_db.execute("select wrong from private.sign_in_try").fetchall() == [(1,)], "the wrong one is counted"
 
 
-def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company, admin_db: Admin) -> None:
+def test_someone_without_a_password_gets_a_code(
+    a_while_ago: None, post: Company, admin_db: Admin, seen: list[object]
+) -> None:
     browser = signed_in("Patience Atuhaire")
     assert confirm(browser, "123456") == OUT
     assert browser.ask("confirm/start").json() == {"how": "code"}
@@ -282,6 +284,7 @@ def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company
     text = post.got[-1][1].text
     code = re.search(r"\b\d{3} ?\d{3}\b", text)
     assert code
+    seen.clear()
     assert "#" not in text, "no link that proves something"
     right = code.group().replace(" ", "")
     assert post.got[-1][0] == "patience@example.com"
@@ -289,6 +292,8 @@ def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company
     assert confirm(signed_in("Brian Kato"), right) == WRONG_OWN
     assert Browser().next("sign-in/code", code=right) == OUT, "it signs nobody in"
     assert confirm(browser, f" {right[:3]} {right[3:]} ") == 204
+    assert seen
+    assert right not in seen, "the database doesn't hear it"
     assert important("Patience Atuhaire") == 200
     assert confirm(browser, right) == OUT
 
@@ -320,6 +325,31 @@ def test_an_endpoint_with_transactions_of_its_own_can_not_forget_to_ask(a_while_
     assert important("Brian Kato", own_transactions="it works for a while") == ASKED
     assert confirm(signed_in("Brian Kato"), PASSWORD) == 204
     assert important("Brian Kato", own_transactions="it works for a while") == 200
+
+
+def test_the_ten_minutes_may_end_while_an_endpoint_works(admin_db: Admin) -> None:
+    def works_for_a_while(view: ApiView, _: object) -> Response:
+        with view.transaction():
+            pass
+        admin_db.execute("update private.session set confirmed_at = now() - interval '10 minutes'")
+        with view.transaction():
+            return Response({})
+
+    more: dict[str, object] = {"own_transactions": "it works for a while", "post": works_for_a_while}
+    assert [important("Brian Kato", **more) for _ in range(2)] == [200, ASKED]
+
+
+def test_who_is_in_stays_in_when_the_old_session_can_not_be_ended(
+    post: Company, admin_db: Admin, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    browser, secret, _ = with_app(post)
+    forget_step(admin_db)
+    browser.ask("staff/sign-in", email=SARAH, password=PASSWORD)
+    monkeypatch.setattr(sign_in, "_END_OLD_SESSION", "select private.no_such_function(%s)")
+    assert browser.next("staff/sign-in/app", code=phone(secret)) == "signed_in"
+    assert browser.get("/v1/staff/me").status_code == 200
+    out, err = capfd.readouterr()
+    assert "old_session_not_ended" in out + err
 
 
 def test_a_password_that_nobody_could_look_at_is_no_try(a_while_ago: None, monkeypatch: pytest.MonkeyPatch) -> None:

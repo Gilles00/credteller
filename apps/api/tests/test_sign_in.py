@@ -585,7 +585,8 @@ def test_one_internet_address_asks_for_only_so_many_codes_whoever_has_them(
     assert browser.next("sign-in", email="brian@example.com", password=PASSWORD) == "code", "who has a password goes on"
 
 
-def test_right_passwords_have_a_count_of_their_own(with_password: None, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.usefixtures("with_password", "has_app")
+def test_right_passwords_have_a_count_of_their_own(monkeypatch: pytest.MonkeyPatch) -> None:
     for limit in (sign_in.CODES, sign_in.CODES_WITH_PASSWORD):
         assert (limit.per_address * 4, limit.seconds) == (send.MOST_A_DAY, 24 * 3600), "a quarter of a day"
     monkeypatch.setattr(sign_in, "CODES_WITH_PASSWORD", Limit("sign_in_codes_with_password", per_address=1))
@@ -594,6 +595,7 @@ def test_right_passwords_have_a_count_of_their_own(with_password: None, monkeypa
     assert browser.next("staff/sign-in", email="peace@example.com", password=PASSWORD) == (429, "TOO_MANY_REQUESTS")
     assert browser.next("staff/sign-in", email="peace@example.com", password="not this 1") == (422, "WRONG_PASSWORD")
     assert browser.next("sign-in", email="patience@example.com") == "code"
+    assert browser.next("staff/sign-in", email="sarah@example.com", password=PASSWORD) == "app", "without an email"
 
 
 def test_a_full_internet_address_uses_up_nothing_of_an_email_address(monkeypatch: pytest.MonkeyPatch) -> None:

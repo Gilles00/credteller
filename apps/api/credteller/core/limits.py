@@ -47,10 +47,9 @@ def address_code(address: str) -> str:
 
 def count_visitor(limit: Limit, address: str) -> None:
     """Before we know who it is. The database keeps a keyed code and never the address."""
-    code = address_code(address)
     # The refusal is raised outside the transaction: inside, it would undo the count.
     with request_transaction(Caller()):
-        wait = execute(_COUNT, (limit.name, "address", limit.per_address, limit.seconds, code))[0][0]
+        wait = _count_address(limit, address)
     _refuse(wait)
 
 
@@ -63,9 +62,16 @@ def count_person(limit: Limit, caller: Caller) -> None:
     _refuse(wait)
 
 
-def count_with_the_work(limit: Limit, caller: Caller) -> None:
-    """In the transaction of the work itself, so that only what was done counts. A refusal undoes both."""
-    _refuse(_count(limit, caller))
+def count_with_the_work(limit: Limit, who: Caller | str) -> None:
+    """In the transaction of the work itself, so that only what was done counts. A refusal undoes both. `who` is a
+    person, or a visitor's address.
+    """
+    _refuse(_count_address(limit, who) if isinstance(who, str) else _count(limit, who))
+
+
+def _count_address(limit: Limit, address: str) -> int:
+    values = (limit.name, "address", limit.per_address, limit.seconds, address_code(address))
+    return int(execute(_COUNT, values)[0][0])
 
 
 def _count(limit: Limit, caller: Caller) -> int:

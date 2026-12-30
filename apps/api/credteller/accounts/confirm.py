@@ -75,8 +75,10 @@ class ConfirmView(ApiView):
         given = TypedSerializer(data=request.data)
         given.is_valid(raise_exception=True)
         typed = given.validated_data["typed"]
+        # Only staff have an app. The code of an email is compared here, and the database doesn't get to know it.
+        shown = app_code(typed) if self.access is Access.STAFF else ""
         with self.transaction():
-            [(state, wait, number, kept, words, can_be_right)] = execute(_TRY_AGAIN, (app_code(typed),))
+            [(state, wait, number, kept, words, can_be_right)] = execute(_TRY_AGAIN, (shown,))
         if state == "locked":
             raise ApiError("LOCKED", wait=wait)
         if state == "wrong":

@@ -92,7 +92,7 @@ secret is in Supabase's vault. It leaves the database to be scanned, and never a
 - Staff whose role changes are signed out everywhere. So who becomes a main admin sets the app up before anything else.
 
 **Asked again** means: the app for a main admin, the password for who has one, and a code by email for everyone else (`private.ask_again`, `private.try_again`,
-`private.was_right_again`). It is good for 10 minutes, in that session only (`private.session.confirmed_at`), and signing in counts too. Wrong ones have a count of
+`private.was_right_again`). It is good for 10 minutes, in that session only (`private.session.confirmed_at`), and signing in counts too. An endpoint looks once, before it does anything. Wrong ones have a count of
 their own for each person, so a stranger who locks an email address doesn't stop who is signed in, and the other way round.
 So have the emails: ten in an hour to sign in with, and ten to be asked again.
 
