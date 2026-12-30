@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(95);
+select plan(108);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text language plpgsql as $$
@@ -66,7 +66,7 @@ create function pg_temp.app(p_browser text, p_typed text) returns text language 
 $$;
 -- What the phone of this person shows, p_steps of 30 seconds from now.
 create function pg_temp.phone(p_who text, p_steps int default 0) returns text language sql as $$
-  select private.app_code(decode(s.decrypted_secret, 'hex'), floor(extract(epoch from now()) / 30)::bigint + p_steps)
+  select private.app_code(decode(s.decrypted_secret, 'hex'), floor(extract(epoch from clock_timestamp()) / 30)::bigint + p_steps)
   from vault.decrypted_secrets s join private.authenticator a on a.secret_id = s.id join app.staff_user u on u.id = a.staff_user_id where u.email = p_who || '@example.com'
 $$;
 create function pg_temp.other(p_code text) returns text language sql immutable as $$ select lpad(((p_code::int + 1) % 1000000)::text, 6, '0') $$;
@@ -81,7 +81,7 @@ select is(pg_temp.set_up('s1'), 'nothing', 'before that code there is nothing to
 select is(pg_temp.app('s1', '123456'), 'ended', 'and nothing to type');
 select is(pg_temp.right('s1'), 'set_up_app', 'after it the app is set up');
 select is(pg_temp.sessions('sarah'), 0::bigint, 'and nobody is in yet');
-select is(pg_temp.app('s1', '123456'), 'wrong', 'without a secret no code is right');
+select is(pg_temp.app('s1', '123456'), 'ended', 'without a secret there is nothing to prove');
 create temp table shown as select pg_temp.set_up('s1') as secret;
 select ok((select secret from shown) ~ '^[0-9a-f]{40} sarah@example.com$', 'a secret of 160 bits, to scan');
 select is(pg_temp.set_up('s1'), (select secret from shown), 'opening the page again shows the same');
@@ -91,11 +91,12 @@ select is(private.has_app('6f1e1c1e-0000-4000-8000-0000000000e1'), false, 'it le
 select is(pg_temp.start('sarah', 's2') || ' ' || pg_temp.right('s2'), 'code set_up_app', 'from another browser it starts again');
 select isnt(pg_temp.set_up('s2'), (select secret from shown), 'with another secret');
 select is((select count(*) from vault.secrets where name like 'authenticator %'), 1::bigint, 'and the first is gone from the vault');
+select is((select pg_temp.app('s1', pg_temp.phone('sarah')) || ' ' || count(*) from private.sign_in_try where wrong > 0), 'ended 0', 'whose browser starts again too, and that is no wrong try');
 select is(pg_temp.app('s2', pg_temp.other(pg_temp.phone('sarah'))), 'wrong', 'a wrong code doesn''t prove it');
 select is(pg_temp.app('s2', pg_temp.phone('sarah')), 'right 8', 'a right one does, and gives eight codes to write down');
 select is(pg_temp.sessions('sarah'), 1::bigint, 'and they are in');
 select is(pg_temp.set_up('s1'), 'nothing', 'the secret is never shown again');
-select is(pg_temp.app('s1', pg_temp.phone('sarah', 1)), 'wrong', 'also not to who was setting it up at the same time');
+select is(pg_temp.app('s1', pg_temp.phone('sarah', 1)), 'ended', 'also not to who was setting it up at the same time');
 
 -- From then on.
 select is(pg_temp.start('sarah', 's3'), 'app', 'the app, and no email');
@@ -129,8 +130,10 @@ select is(pg_temp.app('d1', (select codes[1] from his)), 'wrong', 'never to prov
 insert into private.rate_limit (name, counted_by, subject, ends_at, hits)
 select 'sign_in_for_one', 'address', encode(pg_temp.hash(who), 'hex'), now() + interval '1 hour', 3 from unnest(array['david', 'sarah']) who;
 select is(pg_temp.app('d1', pg_temp.phone('david')), 'right 8', 'which David does now');
-select is((select string_agg(hits::text, ' ' order by subject = encode(pg_temp.hash('david'), 'hex')) from private.rate_limit where name = 'sign_in_for_one'), '3 2',
-  'and what was asked for this address is taken back');
+select is((select string_agg(hits::text, ' ' order by subject = encode(pg_temp.hash('david'), 'hex')) from private.rate_limit where name = 'sign_in_for_one'), '3 3',
+  'what was asked for this address was taken back with the email''s code, and not twice');
+select is(pg_temp.start('sarah', 's0') || ' ' || pg_temp.app('s0', (select codes[5] from written)), 'app right', 'who needs no email');
+select is((select hits from private.rate_limit where name = 'sign_in_for_one' and subject = encode(pg_temp.hash('sarah'), 'hex')), 2, 'takes it back with the app');
 select is(pg_temp.start('david', 'd2') || ' ' || pg_temp.app('d2', (select codes[4] from written)), 'app wrong', 'hers are not his');
 update written set codes = codes where private.new_spare_codes('6f1e1c1e-0000-4000-8000-0000000000e1') is not null;
 select is(pg_temp.app('s6', (select codes[4] from written)), 'wrong', 'new ones stop the old ones');
@@ -152,14 +155,21 @@ select pg_temp.forget_step();
 delete from private.sign_in_try;
 create temp table app_of_david as select * from private.authenticator where staff_user_id = '6f1e1c1e-0000-4000-8000-0000000000e3';
 delete from private.authenticator where staff_user_id = '6f1e1c1e-0000-4000-8000-0000000000e3';
-select is(pg_temp.start('david', 'd3') || ' ' || pg_temp.right('d3'), 'code set_up_app', 'who has no app any more sets one up again');
-select pg_temp.later('15 minutes');
+select pg_temp.start('david', 'd3');
+select pg_temp.later('14 minutes');
+select is(pg_temp.right('d3'), 'set_up_app', 'who has no app any more sets one up again');
+select pg_temp.later('14 minutes');
+select isnt(pg_temp.set_up('d3'), 'nothing', 'and has all the time for it');
+select pg_temp.later('1 minute');
 select is(pg_temp.set_up('d3') || ' ' || pg_temp.app('d3', '123456'), 'nothing ended', 'in 15 minutes');
 select pg_temp.start('sarah', 's9');
+select ok(pg_temp.sessions('sarah') > 0, 'Sarah is signed in');
 update app.staff_user set role_id = (select id from app.staff_role where name = 'Finance officer') where email = 'sarah@example.com';
 select is(pg_temp.app('s9', pg_temp.phone('sarah')), 'ended', 'someone who is no main admin any more starts again');
+select is(pg_temp.sessions('sarah'), 0::bigint, 'and is signed out');
 select is(pg_temp.start('sarah', 's10'), 'code', 'with a code by email');
 update app.staff_user set role_id = (select id from app.staff_role where name = 'Main admin') where email = 'sarah@example.com';
+select is(pg_temp.sessions('sarah'), 0::bigint, 'who becomes one doesn''t go on without the app');
 select pg_temp.start('sarah', 's8');
 update app.staff_user set status = 'off' where email = 'sarah@example.com';
 select is(pg_temp.app('s8', pg_temp.phone('sarah')), 'ended', 'someone who was turned off meanwhile stays out');
@@ -202,9 +212,12 @@ select pg_temp.later('10 minutes');
 select pg_temp.again() from generate_series(1, 5);
 select is(split_part(pg_temp.again(), ' ', 1), 'locked', 'the sixth try isn''t looked at');
 select is(split_part(pg_temp.asked(), ' ', 1), 'locked', 'and says so before it');
+select pg_temp.mine('select private.take_back_again()');
+select is((select wrong from private.sign_in_try where kind = 'lender' and subject <> encode(pg_temp.hash('brian'), 'hex')), 5, 'one that nobody looked at is no try');
 select is(pg_temp.as_role('ct_public', format('select wait from private.try_password(''lender'', ''brian@example.com'', %L)', encode(pg_temp.hash('brian'), 'hex'))), '0', 'signing in elsewhere has a count of its own');
 select pg_temp.i_am('0b');
 select is(pg_temp.asked(), 'code 0', 'and so has everyone else');
+select is((select string_agg(coalesce(email, '-'), ' ') from private.login_challenge where purpose = 'confirm'), '-', 'a new password for the address doesn''t wait for it');
 delete from private.login_challenge where purpose = 'confirm';
 select pg_temp.i_am('0a');
 select pg_temp.later('15 minutes');
@@ -247,7 +260,25 @@ select is(pg_temp.was_right('6f1e1c1e-0000-4000-8000-0000000000ff'), 'false', 't
 select is(pg_temp.again(pg_temp.other(pg_temp.phone('sarah'))) || ' ' || pg_temp.confirmed(), 'wrong false', 'a wrong code');
 select is(pg_temp.again(pg_temp.phone('sarah')) || ' ' || pg_temp.confirmed(), 'right true', 'a right one');
 select is(pg_temp.again(pg_temp.phone('sarah')), 'wrong', 'once');
-select pg_temp.i_am('0c');
+select pg_temp.forget_step();
+update private.authenticator set proven_at = null;
+select is(pg_temp.again(pg_temp.phone('sarah')), 'wrong', 'an app that isn''t proven yet confirms nothing');
+delete from private.authenticator where staff_user_id = '6f1e1c1e-0000-4000-8000-0000000000e1';
+select is(pg_temp.asked() || ' ' || pg_temp.again('argon2$argon2id$sarah'), 'app 0 wrong', 'without an app the password is no way out');
+
+-- Ten codes in an hour for one address, and for asking again ten more.
+create function pg_temp.sent(p_kind text) returns text language plpgsql as $$
+declare
+  v_id uuid := private.put_message('send_code', p_kind, 'david@example.com', '{}', interval '15 minutes', gen_random_uuid());
+begin
+  return pg_temp.as_role('ct_worker', format('select count(*) from private.message_to_send(%L, 10, 1000)', v_id));
+end;
+$$;
+delete from private.message;
+select is((select string_agg(pg_temp.sent(case when n % 2 = 0 then 'staff_sign_in_code' else 'new_password_code' end), '' order by n) from generate_series(1, 11) n), '11111111110',
+  'after ten codes to sign in with, an address gets no more this hour');
+select is((select string_agg(pg_temp.sent(case when n % 2 = 0 then 'confirm_code' else 'staff_confirm_code' end), '' order by n) from generate_series(1, 11) n), '11111111110',
+  'and that takes nothing from the ten for asking again');select pg_temp.i_am('0c');
 select is(pg_temp.confirmed(), 'false', 'nobody is never confirmed');
 select is(pg_temp.asked() || ' ' || pg_temp.again(), 'P0002 P0002', 'and isn''t asked');
 
@@ -258,8 +289,8 @@ select is_empty(
 select results_eq(
   $$select (p.proname || ' ' || r) collate "default" from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
     where p.pronamespace = 'private'::regnamespace and has_function_privilege(r, p.oid, 'execute') and p.proname in ('has_app', 'app_code', 'use_app_code', 'new_spare_codes', 'main_admin_of',
-      'set_up_app', 'try_app', 'how_to_confirm', 'confirming', 'is_confirmed', 'ask_again', 'try_again', 'was_right_again') order by 1$$,
-  array['ask_again ct_lender', 'ask_again ct_staff', 'is_confirmed ct_lender', 'is_confirmed ct_staff', 'set_up_app ct_public', 'try_again ct_lender', 'try_again ct_staff', 'try_app ct_public',
+      'set_up_app', 'try_app', 'how_to_confirm', 'confirming', 'is_confirmed', 'ask_again', 'try_again', 'take_back_again', 'was_right_again') order by 1$$,
+  array['ask_again ct_lender', 'ask_again ct_staff', 'is_confirmed ct_lender', 'is_confirmed ct_staff', 'set_up_app ct_public', 'take_back_again ct_lender', 'take_back_again ct_staff', 'try_again ct_lender', 'try_again ct_staff', 'try_app ct_public',
     'was_right_again ct_lender', 'was_right_again ct_staff'], 'a visitor gets in, and who is signed in is asked again');
 
 select * from finish();

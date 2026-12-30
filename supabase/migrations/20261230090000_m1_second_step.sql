@@ -128,6 +128,8 @@ begin
   where c.browser_hash = p_browser_hash and c.kind = 'staff' and c.step = 'set_up' and c.good_until > pg_catalog.now()
   for update;
   v_staff := private.main_admin_of(v_challenge);
+  -- One browser after another, and only then: is there an app by now?
+  perform from app.staff_user u where u.id = v_staff for no key update;
   if v_staff is null or private.has_app(v_staff) then
     return;
   end if;
@@ -139,7 +141,7 @@ begin
     return next;
     return;
   end if;
-  delete from private.authenticator a where a.id = v_app.id and a.proven_at is null;
+  delete from private.authenticator a where a.id = v_app.id;
   delete from vault.secrets s where s.id = v_app.secret_id;
   secret := extensions.gen_random_bytes(20);
   insert into private.authenticator (id, staff_user_id, secret_id, challenge_id)
@@ -164,7 +166,11 @@ begin
     and c.good_until > pg_catalog.now() for update;
   v_staff := private.main_admin_of(v_challenge);
   v_new := v_challenge.step = 'set_up';
-  if v_staff is null then
+  -- The person before their count and their app, as turning them off does.
+  perform from app.staff_user u where u.id = v_staff for share;
+  -- Another browser may be setting one up since: then this one has nothing to prove any more.
+  if v_staff is null or v_new and not exists (select 1 from private.authenticator a
+      where a.staff_user_id = v_staff and a.challenge_id = v_challenge.id and a.proven_at is null) then
     state := 'ended';
     return next;
     return;
@@ -179,7 +185,9 @@ begin
   else
     state := 'right';
     perform private.take_back_try('staff', v_challenge.subject);
-    perform private.take_back_request(v_challenge.subject);
+    if v_challenge.message_id is null then -- otherwise code_was_right did it
+      perform private.take_back_request(v_challenge.subject);
+    end if;
     if v_new then
       update private.authenticator a set proven_at = pg_catalog.now() where a.staff_user_id = v_staff;
       spare_codes := private.new_spare_codes(v_staff);
@@ -196,14 +204,14 @@ create function private.how_to_confirm()
 returns table (how text, kind text, subject text, name text, email text, password_id uuid, hash text)
 language sql stable set search_path = ''
 as $$
-  select case when private.has_app(w.id) and w.is_staff then 'app' when p.id is not null then 'password' else 'code' end,
+  select case when w.by_app then 'app' when p.id is not null then 'password' else 'code' end,
     case when w.is_staff then 'staff' else 'lender' end,
     pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to('again ' || w.id, 'UTF8')), 'hex'), w.name, w.email, p.id, p.hash
   from (
-    select u.id, u.name, u.email, false as is_staff from app.user u
+    select u.id, u.name, u.email, false as is_staff, false as by_app from app.user u
     where u.id = private.actor_id() and u.company_id = private.company_id() and u.status = 'active'
     union all
-    select u.id, u.name, u.email, true from app.staff_user u
+    select u.id, u.name, u.email, true, r.is_main_admin from app.staff_user u join app.staff_role r on r.id = u.role_id
     where u.id = private.actor_id() and private.company_id() is null and u.status = 'active'
   ) w left join private.password p on coalesce(p.user_id, p.staff_user_id) = w.id
 $$;
@@ -245,8 +253,9 @@ begin
       state := 'too_soon';
     else
       wait := 0;
-      insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, message_id)
-      values (v_id, v_session, v_me.kind, 'confirm', 'code', v_me.subject, v_me.email,
+      -- Without the address: a new password takes everything that waits for it, and must not wait for this one.
+      insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, message_id)
+      values (v_id, v_session, v_me.kind, 'confirm', 'code', v_me.subject,
         private.put_message('send_code', private.words_for_code(v_me.kind, 'confirm'), v_me.email,
           pg_catalog.jsonb_build_object('person', v_me.name), interval '15 minutes', v_id));
     end if;
@@ -294,6 +303,11 @@ begin
   return next;
 end;
 $$;
+
+-- Nobody got to look at the password, so it was no try.
+create function private.take_back_again() returns void
+language sql security definer set search_path = ''
+as $$ select private.take_back_try(m.kind, m.subject) from private.how_to_confirm() m $$;
 
 -- The API found the password or the code right. p_id: the one of try_again. False: that one is no good any more.
 create function private.was_right_again(p_id uuid) returns boolean
@@ -406,6 +420,51 @@ begin
 end;
 $$;
 
+-- Staff with another role sign in again. Otherwise who becomes a main admin would go on without an app.
+drop trigger signed_out_everywhere on app.staff_user;
+create trigger signed_out_everywhere after update of status, role_id on app.staff_user
+  for each row when (new.status is distinct from old.status or new.role_id is distinct from old.role_id)
+  execute function private.end_sessions_of_person();
+
+-- As before, and codes for asking again have a count of their own for each address. Otherwise a stranger who asks for ten
+-- codes to sign in stops someone who is signed in.
+create or replace function private.message_to_send(p_id uuid, p_most_to_one integer, p_most_a_day integer)
+returns table (kind text, sent_to text, names jsonb, secret_id uuid)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_message private.message;
+  v_again pg_catalog.text[] := array['confirm_code', 'staff_confirm_code'];
+  v_reason pg_catalog.text;
+begin
+  -- One worker after another, so that two never both see room for one more. Only this function waits for this row.
+  perform 1 from private.job j where j.name = 'send_code' for no key update;
+  select * into v_message from private.message m where m.id = p_id and m.state = 'waiting';
+  if not found then
+    return;
+  end if;
+  if pg_catalog.lower(v_message.sent_to) like '%.invalid' then
+    v_reason := 'nobody';
+  elsif v_message.good_until <= pg_catalog.now() then
+    v_reason := 'too_late';
+  elsif (select pg_catalog.count(*) from private.message m
+      where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to) and m.id <> p_id
+        and (m.kind = any (v_again)) = (v_message.kind = any (v_again))
+        and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 hour') >= p_most_to_one then
+    v_reason := 'too_many';
+  elsif (select pg_catalog.count(*) from private.message m
+      where m.id <> p_id and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 day') >= p_most_a_day then
+    v_reason := 'too_many_today';
+  end if;
+  if v_reason is not null then
+    perform private.message_not_sent(p_id, v_reason);
+    return;
+  end if;
+  update private.message m set tried_at = pg_catalog.now() where m.id = p_id;
+  return query select v_message.kind, v_message.sent_to, v_message.names, v_message.secret_id;
+end;
+$$;
+
 grant execute on function private.set_up_app(bytea), private.try_app(bytea, text, bytea) to ct_public;
-grant execute on function private.is_confirmed(), private.ask_again(), private.try_again(text), private.was_right_again(uuid)
-  to ct_lender, ct_staff;
+grant execute on function private.is_confirmed(), private.ask_again(), private.try_again(text), private.take_back_again(),
+  private.was_right_again(uuid) to ct_lender, ct_staff;
