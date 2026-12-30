@@ -182,3 +182,41 @@ test('the menu and the name come from the API, and who is signed out goes to the
   await expect(page).toHaveURL('/sign-in?back=%2Fborrowers');
   await expect(page.getByText('Patience Atuhaire')).toHaveCount(0);
 });
+
+test('an owner invites someone, who joins with the link and the code, once', async ({ page, browser, isMobile }) => {
+  const [name, email] = isMobile ? ['Allan Mugume', 'allan@example.com'] : ['Grace Ainebyona', 'grace@example.com'];
+  const first = await newest(page);
+  await page.goto('/sign-in?back=/settings/users');
+  await ask(page, 'brian@example.com', 'horse battery 9');
+  await typeTheCode(page, 'brian@example.com', first);
+  await expect(page.getByRole('heading', { name: /^\d of 6 users$/ })).toBeVisible();
+  const last = await newest(page);
+  await page.getByRole('button', { name: 'Add a user' }).filter({ visible: true }).click();
+  await page.getByLabel('Full name').fill(name);
+  await page.getByLabel('Phone number').fill('0772 640 318');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Role').selectOption('Cashier');
+  await page.getByLabel('Branch').selectOption('Mbarara');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText(`Invitation sent to ${name}`)).toBeVisible();
+  const link = /\/join#\S+/.exec(await emailTo(page, email, last))?.[0] ?? '';
+
+  const other = await browser.newContext();
+  const theirs = await other.newPage();
+  await theirs.goto(link);
+  await expect(theirs.getByRole('heading', { level: 1, name: 'Join Kato Quick Loans' })).toBeVisible();
+  const before = await newest(page);
+  await theirs.getByRole('button', { name: 'Send code' }).click();
+  await typeTheCode(theirs, email, before, 'Join');
+  await expect(theirs).toHaveURL('/collections');
+  expect(await me(theirs)).toMatchObject({ name, role: 'Cashier', is_owner: false, branches: [{ name: 'Mbarara' }] });
+  await theirs.goto('/settings/users');
+  await expect(theirs.getByRole('heading', { name: "You can't open Users and roles" })).toBeVisible();
+  await theirs.goto(link);
+  await expect(theirs.getByText("This invitation doesn't work any more")).toBeVisible();
+  await other.close();
+
+  await page.reload();
+  await expect(page.getByText(name).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Invited', { exact: true }).filter({ visible: true })).toHaveCount(0);
+});

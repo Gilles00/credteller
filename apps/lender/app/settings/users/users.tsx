@@ -231,7 +231,7 @@ function UserList({ me, users, onOpen }: UserListProps): ReactNode {
   ];
   return (
     <DataTable
-      label="Users"
+      label="Everyone who can sign in"
       columns={columns}
       rows={users}
       rowKey={({ id }) => id}
