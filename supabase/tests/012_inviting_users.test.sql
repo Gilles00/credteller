@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(114);
+select plan(119);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -206,7 +206,9 @@ select is(pg_temp.kato(pg_temp.inviting('joan')), 'invited', 'who works elsewher
 create temp table joan as select u.id, i.id as link from private.user_invitation i join app.user u on u.id = i.user_id where u.email = 'joan@example.com';
 select is(pg_temp.starts((select link from joan), 'joan'), 'code 0', 'gets a code');
 select pg_temp.goes_out();
+insert into private.rate_limit (name, counted_by, subject, ends_at, hits) values ('sign_in_for_one', 'address', repeat('a', 64), now() + interval '1 hour', 3);
 select is(pg_temp.types('joan'), 'signed_in', 'and joins');
+select is((select hits from private.rate_limit where name = 'sign_in_for_one' and subject = repeat('a', 64)), 3, 'which takes back no request to sign in, as it wasn''t one');
 select results_eq($$select user_id = (select id from joan) from private.session where token_hash = sha256('joan session')$$, array[true], 'here, and not there');
 select is((select count(*) from private.session where user_id = pg_temp.id('0e')), 0::bigint, 'where nothing changed');
 
@@ -230,6 +232,9 @@ select pg_temp.sends(pg_temp.puts('join_code'));
 select is(pg_temp.sends(pg_temp.puts('join_code')), 'too_many', 'which has a count of its own');
 select is(pg_temp.sends(pg_temp.puts('sign_in_code')), 'sent', 'and signing in still works');
 select is(pg_temp.sends(pg_temp.puts('confirm_code')), 'sent', 'as does being asked again');
+select pg_temp.sends(pg_temp.puts('invitation_came_back')) from generate_series(1, 2);
+select is(pg_temp.sends(pg_temp.puts('invitation_came_back')), 'too_many', 'notices have a count too');
+select is(pg_temp.sends(pg_temp.puts('sign_in_code')), 'sent', 'and use up no codes');
 update private.message set state = 'not_sent', reason = 'too_many', sent_at = null, carrier = null where id = (select message_id from private.user_invitation where user_id = pg_temp.user('allan'));
 select is(pg_temp.delivery('allan'), 'not_sent', 'the owner sees that we sent nothing, and not why');
 select pg_temp.kato(pg_temp.again('allan', 'allan@example.com'));
@@ -239,6 +244,12 @@ select results_eq('select state, reason from private.message m join waits using 
 update waits set id = (select message_id from private.user_invitation where user_id = pg_temp.user('allan.b'));
 select is(pg_temp.kato(pg_temp.cancelling('allan.b')), 'true', 'nor');
 select results_eq('select state, reason from private.message m join waits using (id)', $$values ('not_sent', 'replaced')$$, 'one that is cancelled');
+select pg_temp.kato(pg_temp.inviting('grace.n'));
+update waits set id = (select message_id from private.user_invitation where user_id = pg_temp.user('grace.n'));
+update private.message m set tried_at = now() from waits where m.id = waits.id;
+select pg_temp.kato(pg_temp.cancelling('grace.n'));
+select results_eq('select state, reason from private.message m join waits using (id)', $$values ('waiting', null::text)$$, 'one that is leaving at this moment still counts');
+select is(pg_temp.sends((select id from waits)), 'replaced', 'and isn''t tried again');
 
 -- What an endpoint should have refused.
 select is(pg_temp.kato(format('select private.invite_again(%L, %L)', pg_temp.user('moses.t'), e)), 'NOT_A_USER', 'no line in the log has the row: ' || coalesce(e, 'null'))
