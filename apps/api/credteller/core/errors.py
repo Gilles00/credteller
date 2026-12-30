@@ -33,6 +33,11 @@ ERRORS: dict[str, tuple[int, str]] = {
     "CONFLICT": (409, "Conflict"),
     "VALIDATION_FAILED": (422, "Some fields need a change"),
     "TOO_MANY_REQUESTS": (429, "Too many requests"),
+    "LOCKED": (429, "Too many wrong tries"),
+    "WRONG_PASSWORD": (422, "Wrong email or password"),
+    "WRONG_CODE": (422, "Wrong code"),
+    "CODE_ENDED": (410, "This code has ended"),
+    "LEAKED_PASSWORD": (422, "This password is known from a leak"),
     "INTERNAL": (500, "Something went wrong"),
     "UNAVAILABLE": (503, "Not available right now"),
 }

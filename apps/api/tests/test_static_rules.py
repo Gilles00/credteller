@@ -106,7 +106,10 @@ def test_every_endpoint_says_who_may_open_it() -> None:
         assert issubclass(view, ApiView), route
         assert isinstance(view.access, Access), route
     # The full list of what anyone can open. A new public endpoint is added here on purpose, in review.
-    public = {"v1/health", "v1/health/late", "v1/health/failed", "v1/problems"}
+    public = {"v1/health", "v1/health/late", "v1/health/failed", "v1/problems", "v1/sign-in/business"}
+    for kind in ("v1/", "v1/staff/"):
+        steps = ("sign-in", "sign-in/code", "sign-in/link", "forgot-password", "new-password")
+        public |= {kind + step for step in steps}
     assert {route for route, view in views if view.access is Access.PUBLIC} == public
     # Nothing under v1, because the apps pass that on.
     assert {route for route, view in views if view.access is Access.CLOCK} == {"internal/jobs/<slug:queue>"}
@@ -178,6 +181,13 @@ def test_a_public_endpoint_that_changes_something_says_why_twice_is_safe(method:
     with pytest.raises(TypeError, match="safe_twice"):
         type("Forgotten", (ApiView,), parts)
     type("Explained", (ApiView,), {**parts, "safe_twice": "it only counts"})
+
+
+def test_only_a_visitors_endpoint_opens_its_own_transactions() -> None:
+    limit = Limit("x", per_address=9, per_user=3, per_lender=3)
+    parts = {"access": Access.LENDER, "limit": limit, "own_transactions": "x"}
+    with pytest.raises(TypeError, match="holds their session"):
+        type("LetsGo", (ApiView,), parts)
 
 
 def test_django_has_no_tables_of_its_own() -> None:

@@ -1,5 +1,18 @@
 from django.urls import path
 
+from credteller.accounts.sign_in import (
+    ForgotPasswordView,
+    NewPasswordView,
+    SignInBusinessView,
+    SignInCodeView,
+    SignInLinkView,
+    SignInView,
+    StaffForgotPasswordView,
+    StaffNewPasswordView,
+    StaffSignInCodeView,
+    StaffSignInLinkView,
+    StaffSignInView,
+)
 from credteller.accounts.views import MeView, SignOutView, StaffMeView, StaffSignOutView
 from credteller.core.app_problems import AppProblemView
 from credteller.core.errors import outside_a_view
@@ -11,6 +24,17 @@ urlpatterns = [
     path("v1/health/late", WorkLateView.as_view(), name="health-late"),
     path("v1/health/failed", WorkFailedView.as_view(), name="health-failed"),
     path("v1/problems", AppProblemView.as_view(), name="problems"),
+    path("v1/sign-in", SignInView.as_view(), name="sign-in"),
+    path("v1/sign-in/code", SignInCodeView.as_view(), name="sign-in-code"),
+    path("v1/sign-in/link", SignInLinkView.as_view(), name="sign-in-link"),
+    path("v1/sign-in/business", SignInBusinessView.as_view(), name="sign-in-business"),
+    path("v1/forgot-password", ForgotPasswordView.as_view(), name="forgot-password"),
+    path("v1/new-password", NewPasswordView.as_view(), name="new-password"),
+    path("v1/staff/sign-in", StaffSignInView.as_view(), name="staff-sign-in"),
+    path("v1/staff/sign-in/code", StaffSignInCodeView.as_view(), name="staff-sign-in-code"),
+    path("v1/staff/sign-in/link", StaffSignInLinkView.as_view(), name="staff-sign-in-link"),
+    path("v1/staff/forgot-password", StaffForgotPasswordView.as_view(), name="staff-forgot-password"),
+    path("v1/staff/new-password", StaffNewPasswordView.as_view(), name="staff-new-password"),
     path("v1/me", MeView.as_view(), name="me"),
     path("v1/sign-out", SignOutView.as_view(), name="sign-out"),
     path("v1/staff/me", StaffMeView.as_view(), name="staff-me"),

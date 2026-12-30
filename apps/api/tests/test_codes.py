@@ -66,12 +66,18 @@ def sessions(admin_db: Connection, *browsers: str) -> object:
 
 
 @pytest.fixture
-def password(admin_db: Connection) -> Iterator[object]:
-    """Brian's, who is an owner."""
-    statement = "insert into private.password (user_id, hash) select id, %s from app.user where name = 'Brian Kato'"
-    yield ask(admin_db, statement + " returning id", PASSWORD)[0]
+def sends(admin_db: Connection) -> Iterator[None]:
+    """For a test that sends something: nothing of it stays for the next one."""
+    yield
     admin_db.execute("delete from private.message")
     admin_db.execute("select pgmq.purge_queue('codes')")
+
+
+@pytest.fixture
+def password(sends: None, admin_db: Connection) -> object:
+    """Brian's, who is an owner."""
+    statement = "insert into private.password (user_id, hash) select id, %s from app.user where name = 'Brian Kato'"
+    return ask(admin_db, statement + " returning id", PASSWORD)[0]
 
 
 def until_waiting(admin_db: Connection, how_many: int) -> None:
@@ -182,6 +188,7 @@ def test_who_is_turned_off_while_they_get_in_has_no_session(admin_db: Connection
 # The authenticator app, and asking again.
 
 TRY_APP = "select state from private.try_app(%s, %s, %s)"
+TRY_AGAIN = "select state from private.try_again(%s)"
 
 
 @pytest.fixture
@@ -198,11 +205,26 @@ def app_of_sarah(has_app: None, admin_db: Connection) -> str:
     return str(ask(admin_db, now, APP_SECRET)[0])
 
 
-def at_the_same_moment(times: int, statement: str, *values: object) -> Counter[object]:
+def signed_in(there: Connection, name: str) -> None:
+    """From here on this connection asks as that person, in the last session that they started."""
+    statement = """
+        select set_config('ct.actor_id', u.id::text, false), set_config('ct.session_id', s.id::text, false),
+          set_config('ct.company_id', coalesce(u.company_id::text, ''), false)
+        from private.session s join (
+          select id, name, company_id from app.user union all select id, name, null from app.staff_user
+        ) u on u.id = coalesce(s.user_id, s.staff_user_id)
+        where u.name = %s order by s.created_at desc limit 1
+    """
+    ask(there, statement, name)
+
+
+def at_the_same_moment(times: int, statement: str, *values: object, person: str | None = None) -> Counter[object]:
     barrier = Barrier(10)
 
     def some(_: int) -> list[object]:
         with psycopg.connect(ADMIN_URL, autocommit=True) as there:
+            if person:
+                signed_in(there, person)
             barrier.wait()
             return [ask(there, statement, *values)[0] for _ in range(times // 10)]
 
@@ -224,20 +246,90 @@ def test_a_code_of_the_app_works_once_also_at_the_same_moment(admin_db: Connecti
     assert sessions(admin_db, "new") == 1
 
 
-def test_two_taps_at_the_same_moment_send_one_code(admin_db: Connection) -> None:
-    signed_in = """
-        select set_config('ct.actor_id', user_id::text, false), set_config('ct.session_id', id::text, false),
-          set_config('ct.company_id', (select company_id::text from app.user u where u.id = user_id), false)
-        from private.session where user_id = (select id from app.user where name = 'Patience Atuhaire')
-    """
+def test_a_code_that_was_written_down_works_once_also_at_the_same_moment(
+    admin_db: Connection, app_of_sarah: str
+) -> None:
+    write_down = "select (private.new_spare_codes(id))[1] from app.staff_user where name = 'Sarah Nambi'"
+    [code] = ask(admin_db, write_down)
+    assert at_the_same_moment(10, TRY_APP, token_hash("browser"), code, token_hash("new"))["right"] == 1
+    assert sessions(admin_db, "new") == 1
 
+
+def test_asked_again_fifty_wrong_ones_at_the_same_moment_count_as_fifty(
+    admin_db: Connection, app_of_sarah: str
+) -> None:
+    states = at_the_same_moment(50, TRY_AGAIN, "not a code", person="Sarah Nambi")
+    assert states == {"wrong": 5, "locked": 45}
+    assert ask(admin_db, "select wrong from private.sign_in_try") == (50,)
+    signed_in(admin_db, "Sarah Nambi")
+    assert ask(admin_db, TRY_AGAIN, app_of_sarah) == ("locked",)
+
+
+def test_turning_off_signing_in_and_asking_again_do_not_stop_each_other(
+    admin_db: Connection, app_of_sarah: str
+) -> None:
+    turn_off = "update app.staff_user set status = 'off' where name = 'Sarah Nambi'"
+    with ThreadPoolExecutor(2) as pool, psycopg.connect(ADMIN_URL) as asked_again:
+        signed_in(asked_again, "Sarah Nambi")
+        asked_again.execute("select private.confirming()")  # holds the session, as each request does
+        off = pool.submit(alone, lambda there: there.execute(turn_off).rowcount)
+        until_waiting(admin_db, 1)
+        values = (token_hash("browser"), app_of_sarah, token_hash("new"))
+        get_in = pool.submit(alone, lambda there: ask(there, TRY_APP, *values)[0])
+        until_waiting(admin_db, 2)
+        assert ask(asked_again, TRY_AGAIN, "not a code") == ("wrong",)
+        asked_again.commit()
+        assert (off.result(), get_in.result()) == (1, "ended")
+    assert ask(
+        admin_db,
+        "select count(*) from private.session s join app.staff_user u on u.id = staff_user_id"
+        " where name = 'Sarah Nambi'",
+    ) == (0,)
+
+
+@pytest.mark.usefixtures("sends")
+def test_a_new_password_and_a_code_for_asking_again_do_not_stop_each_other(admin_db: Connection) -> None:
+    """Brian has no password yet, so both go by email."""
+    start(admin_db, "forgot it", purpose="new_password")
+    sent(admin_db)
+    assert right(admin_db, "forgot it") == "new_password"
+    signed_in(admin_db, "Brian Kato")
+    assert ask(admin_db, "select state from private.ask_again()") == ("code",)
+    sent(admin_db)
+    with ThreadPoolExecutor(1) as pool, psycopg.connect(ADMIN_URL) as asked_again:
+        signed_in(asked_again, "Brian Kato")
+        asked_again.execute("select private.confirming()")
+        new = pool.submit(alone, lambda there: new_password(there, "forgot it"))
+        until_waiting(admin_db, 1)
+        [code] = ask(asked_again, "select id from private.try_again('')")
+        assert ask(asked_again, "select private.was_right_again(%s)", code) == (True,)
+        asked_again.commit()
+        assert new.result() == "signed_in"
+
+
+@pytest.mark.usefixtures("app_of_sarah")
+def test_two_browsers_that_set_up_the_app_of_one_person_wait_for_each_other(admin_db: Connection) -> None:
+    admin_db.execute("delete from private.authenticator")
+    another = """
+        insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, passed)
+        select gen_random_uuid(), %s, kind, purpose, step, subject, email, passed from private.login_challenge
+    """
+    admin_db.execute(another, (token_hash("another"),))
+    admin_db.execute("update private.login_challenge set step = 'set_up'")
+    set_up = "select encode(secret, 'hex') from private.set_up_app(%s)"
+    with meanwhile(admin_db, lambda there: ask(there, set_up, token_hash("browser"))) as pool:
+        second = pool.submit(alone, lambda there: ask(there, set_up, token_hash("another"))[0])
+    kept = "select decrypted_secret from vault.decrypted_secrets s join private.authenticator a on a.secret_id = s.id"
+    assert ask(admin_db, kept) == (second.result(),)
+
+
+@pytest.mark.usefixtures("sends")
+def test_two_taps_at_the_same_moment_send_one_code(admin_db: Connection) -> None:
     def tap(there: Connection) -> object:
-        ask(there, signed_in)
+        signed_in(there, "Patience Atuhaire")
         return ask(there, "select state from private.ask_again()")[0]
 
     with meanwhile(admin_db, tap) as pool:
         second = pool.submit(alone, tap)
     assert second.result() == "too_soon"
     assert ask(admin_db, "select count(*) from private.message where kind = 'confirm_code'") == (1,)
-    admin_db.execute("delete from private.message")
-    admin_db.execute("select pgmq.purge_queue('codes')")

@@ -24,15 +24,15 @@ def token_hash(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 
-def _cookie(request: HttpRequest) -> str:
-    """The value of our cookie, by its exact name.
+def token_in(request: HttpRequest, cookie: str = COOKIE) -> str | None:
+    """The token in one of our cookies, by its exact name.
 
     Not from Django's request.COOKIES: that strips every kind of space from a name, so a cookie that a browser lets
     another site of our domain set would pass for this one. A browser never sends this name twice, so two are nobody's.
     """
     pairs = (pair.strip(" \t").partition("=") for pair in request.META.get("HTTP_COOKIE", "").split(";"))
-    found = [value for name, _, value in pairs if name == COOKIE]
-    return found[0] if len(found) == 1 else ""
+    found = [value for name, _, value in pairs if name == cookie]
+    return found[0] if len(found) == 1 and _TOKEN.fullmatch(found[0]) else None
 
 
 def hold_session() -> bool:
@@ -42,8 +42,8 @@ def hold_session() -> bool:
 
 def who_is_it(request: HttpRequest, role: Role) -> Person | None:
     """The person whose token this is, if they are of this kind and still signed in."""
-    token = _cookie(request)
-    if not _TOKEN.fullmatch(token):
+    token = token_in(request)
+    if token is None:
         return None
     with request_transaction(Caller()):
         found = execute(_WHO_IS_IT, (_KINDS[role], token_hash(token)))

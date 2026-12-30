@@ -111,7 +111,12 @@ function callOf(contract, operation, shared, where) {
   if (key)
     rows.push('/** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */');
   if (key) rows.push('readonly key: string;');
-  const good = Object.entries(operation.responses).filter(([status]) => status.startsWith('2'));
+  const good = Object.entries(operation.responses)
+    .filter(([status]) => status.startsWith('2'))
+    .map(([status, given]) => {
+      const [, shared] = /^#\/components\/responses\/(.+)$/.exec(given.$ref ?? '') ?? [];
+      return [status, contract.components.responses?.[shared] ?? given];
+    });
   for (const [status, answer] of good) only(answer, ['description', 'headers', 'content'], `${where} ${status}`);
   if (good.length === 0) throw new Error(`${where}: no answer for when all is well`);
   rows.push(`readonly answer: ${union(good.map(([status, { content }]) => json(content, `${where} ${status}`)))};`);
