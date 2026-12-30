@@ -11,6 +11,7 @@ how we know.
 | Money | `docs/contracts/money/` | Python and TypeScript agree on every example and on random loans |
 | Shared TypeScript | `packages/*/src/*.test.ts` (Vitest) | Dates, money, phone numbers, security headers |
 | Screens | `apps/*/e2e/` (Playwright, Chrome, 393 and 1440 wide) | The main path of each flow, the empty and error screens, no script errors, accessible |
+| Screens with the real API | `apps/*/e2e/with-the-api.spec.ts`, on a new database with made-up people (`scripts/e2e-api.sh`) | The app, the API and the database fit together: few, because the others make up the API's answers and are quicker |
 | Without internet | the same, with the connection cut | Nothing lost, nothing twice |
 
 ## For every table
