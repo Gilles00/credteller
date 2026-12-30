@@ -64,9 +64,11 @@ export function CodeField({ label, value, onChange, error, autoFocus }: CodeFiel
               className={cn(
                 'ct-heading-h3 flex h-14 min-w-0 flex-1 items-center justify-center rounded-sm bg-surface-card text-text-primary',
                 error ? 'border-2 border-status-error-solid' : 'border border-border-input',
-                !error &&
-                  place === Math.min(value.length, CODE_LENGTH - 1) &&
-                  'group-focus-within:border-2 group-focus-within:border-border-focus',
+                // Where one is: amber, and around the red of an error the ring that every field has.
+                place === Math.min(value.length, CODE_LENGTH - 1) &&
+                  (error
+                    ? 'group-focus-within:[box-shadow:var(--ct-focus-brand)]'
+                    : 'group-focus-within:border-2 group-focus-within:border-border-focus'),
               )}
             >
               {value[place]}

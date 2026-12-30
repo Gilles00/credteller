@@ -37,6 +37,8 @@ async function answers(page: Page, address: string, ...replies: Reply[]): Promis
   return sent;
 }
 
+const changeEmail = (page: Page) => page.getByRole('button', { name: 'Change email' }).filter({ visible: true });
+
 async function toTheCode(page: Page, password = ''): Promise<void> {
   await page.goto('/sign-in');
   await page.getByLabel('Your email').fill(` ${EMAIL} `);
@@ -49,6 +51,7 @@ test('an owner signs in with a password and a code, and goes on where they were'
   const asked = await answers(page, 'sign-in', next('code'));
   const typed = await answers(page, 'sign-in/code', next('signed_in'));
   await page.goto('/sign-in?back=/loans');
+  await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.getByRole('navigation')).toHaveCount(0);
@@ -64,6 +67,8 @@ test('an owner signs in with a password and a code, and goes on where they were'
   await code(page).pressSequentially('482193');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/loans');
+  // The app was loaded anew, so nothing of before is in memory.
+  await expect(page.locator('html[data-before]')).toHaveCount(0);
   expect(asked).toEqual([{ email: EMAIL, password: 'horse battery 9' }]);
   expect(typed).toEqual([{ code: '482193' }]);
 });
@@ -99,6 +104,70 @@ test('two taps at once send one request', async ({ page }) => {
   expect([asked.length, typed.length]).toEqual([1, 1]);
 });
 
+test('while an email is on its way nothing else can be asked', async ({ page }) => {
+  await page.clock.install();
+  let asked = 0;
+  let answer = (): void => undefined;
+  await page.route('**/api/v1/sign-in', async (route) => {
+    asked += 1;
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill(next('code'));
+  });
+  await page.goto('/sign-in');
+  await page.getByLabel('Your email').fill(EMAIL);
+  await button(page, 'Continue').click();
+  await expect(page.getByLabel('Your email')).not.toBeEditable();
+  await expect(page.getByLabel('Password')).not.toBeEditable();
+  answer();
+  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+  await page.clock.runFor(46_000);
+  await button(page, 'Resend email').click();
+  await expect.poll(() => asked).toBe(2);
+  await changeEmail(page).click();
+  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+  answer();
+  await expect(page.getByText(/Resend email in 0:4\d/)).toBeVisible();
+  await changeEmail(page).click();
+  await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+  expect(asked).toBe(2);
+});
+
+test('the password is kept in this page only, and no longer than another email could need it', async ({ page }) => {
+  await page.clock.install();
+  await answers(page, 'sign-in', next('code'));
+  const both = [
+    { id: KATO, name: 'Kato Quick Loans' },
+    { id: NTINDA, name: 'Ntinda Small Loans' },
+  ];
+  await answers(page, 'sign-in/code', next('choose', both));
+  const password = page.getByLabel('Password');
+  await page.goto('/sign-in');
+  // Without a name, a form that is sent before the page is ready has nothing to put in the address.
+  expect(await page.locator('input[name]').count()).toBe(0);
+  await toTheCode(page, 'horse battery 9');
+  const kept = await page.evaluate(() =>
+    JSON.stringify([location.href, history.state, document.cookie, localStorage, sessionStorage]),
+  );
+  expect(kept).not.toContain('horse');
+
+  await changeEmail(page).click();
+  await expect(password).toHaveValue('');
+
+  await toTheCode(page, 'horse battery 9');
+  await code(page).fill('482193');
+  await button(page, 'Sign in').click();
+  await expect(title(page, 'Choose a business')).toBeVisible();
+  await changeEmail(page).click();
+  await expect(password).toHaveValue('');
+
+  await toTheCode(page, 'horse battery 9');
+  await page.clock.runFor(14 * 60_000);
+  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(page.getByText('That code has ended')).toBeVisible();
+  await expect(password).toHaveValue('');
+});
+
 test('a wrong code says so at the code, and the next digit begins a new one', async ({ page }) => {
   await answers(page, 'sign-in', next('code'));
   const typed = await answers(page, 'sign-in/code', problem(422, 'WRONG_CODE'), problem(410, 'CODE_ENDED'));
@@ -124,26 +193,38 @@ test('another email comes after 45 seconds, with the password again, and too soo
   page,
 }) => {
   await page.clock.install();
-  const asked = await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 70), next('code'));
+  const asked = await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 40), next('code'));
   await toTheCode(page, 'horse battery 9');
   await expect(page.getByText(/Resend email in 0:4\d/)).toBeVisible();
   await expect(button(page, 'Resend email')).toHaveCount(0);
   await page.clock.runFor(46_000);
   await code(page).fill('48');
   await button(page, 'Resend email').click();
-  await expect(page.getByText(/Resend email in 1:\d\d/)).toBeVisible();
+  await expect(page.getByText(/Resend email in 0:(40|3\d)/)).toBeVisible();
   await expect(code(page)).toHaveValue('48');
-  await page.clock.runFor(71_000);
+  await page.clock.runFor(41_000);
   await button(page, 'Resend email').click();
   await expect(page.getByText(/Resend email in 0:4\d/)).toBeVisible();
   await expect(code(page)).toHaveValue('');
   expect(asked).toEqual(Array(3).fill({ email: EMAIL, password: 'horse battery 9' }));
 });
 
+test('too many emails in an hour says so, and until when, and the code can still be typed', async ({ page }) => {
+  await page.clock.install();
+  await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 3000));
+  await toTheCode(page);
+  await page.clock.runFor(46_000);
+  await code(page).fill('48');
+  await button(page, 'Resend email').click();
+  await expect(page.getByText(/Try again in (50:00|49:5\d)\./)).toBeVisible();
+  await expect(code(page)).toHaveValue('48');
+  await expect(button(page, 'Resend email')).toBeVisible();
+});
+
 test('back for another email, and the same one again opens the code that was sent', async ({ page }) => {
   await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 30));
   await toTheCode(page);
-  await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
+  await changeEmail(page).click();
   await expect(page.getByLabel('Your email')).toHaveValue(EMAIL);
   await page.getByLabel('Your email').fill('someone@example.com');
   await button(page, 'Continue').click();
@@ -153,6 +234,19 @@ test('back for another email, and the same one again opens the code that was sen
   await button(page, 'Continue').click();
   await expect(title(page, 'Enter your sign-in code')).toBeVisible();
   await expect(page.getByText(/Resend email in 0:(30|2\d)/)).toBeVisible();
+});
+
+test('an answer that doesn’t say how long to wait still has words', async ({ page }) => {
+  await answers(page, 'sign-in', { status: 429, body: 'Too many requests' }, next('code'));
+  await answers(page, 'sign-in/code', { status: 429, body: 'Too many requests' });
+  await page.goto('/sign-in');
+  await page.getByLabel('Your email').fill(EMAIL);
+  await button(page, 'Continue').click();
+  await expect(page.getByText('Wait a little and try again.')).toBeVisible();
+  await button(page, 'Continue').click();
+  await code(page).fill('482193');
+  await button(page, 'Sign in').click();
+  await expect(page.getByText('Wait a little and try again.')).toBeVisible();
 });
 
 test('what goes wrong has words, and nothing that was typed is lost', async ({ page }) => {
@@ -187,7 +281,7 @@ test('who works at two businesses chooses one', async ({ page }) => {
     { id: NTINDA, name: 'Ntinda Small Loans' },
   ];
   await answers(page, 'sign-in/code', next('choose', both));
-  const chosen = await answers(page, 'sign-in/business', next('signed_in'));
+  const chosen = await answers(page, 'sign-in/business', problem(503, 'UNAVAILABLE'), next('signed_in'));
   await toTheCode(page);
   await code(page).fill('482193');
   await button(page, 'Sign in').click();
@@ -197,8 +291,10 @@ test('who works at two businesses chooses one', async ({ page }) => {
   await page.getByRole('radio', { name: 'Ntinda Small Loans' }).check();
   expect(await axe(page)).toEqual([]);
   await button(page, 'Continue').click();
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  await button(page, 'Continue').click();
   await expect(page).toHaveURL('/');
-  expect(chosen).toEqual([{ id: NTINDA }]);
+  expect(chosen).toEqual([{ id: NTINDA }, { id: NTINDA }]);
 });
 
 test('the address never leads to another site', async ({ page }) => {

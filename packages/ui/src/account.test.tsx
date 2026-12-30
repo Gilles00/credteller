@@ -25,6 +25,7 @@ describe('the field for a code', () => {
     );
     const wrong = html(<CodeField label="Code" value="482197" onChange={nothing} error="That code is wrong." />);
     expect(wrong.match(/border-status-error-solid/g)).toHaveLength(6);
+    expect(wrong.match(/--ct-focus-brand/g)).toHaveLength(1);
     expect(wrong).toContain('aria-invalid="true"');
     expect(wrong).toMatch(/role="alert"[^>]*>That code is wrong\./);
   });

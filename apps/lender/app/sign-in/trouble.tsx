@@ -11,16 +11,20 @@ import { clock, useSecondsLeft } from './waiting.ts';
 /** What went wrong, and until when there is no use in trying again. */
 export interface Trouble {
   code: Failure['code'];
-  until: number;
+  /** Not there when the answer didn't say how long. */
+  until: number | undefined;
 }
 
-export const troubleOf = ({ code, wait = 0 }: Failure): Trouble => ({ code, until: Date.now() + wait * 1000 });
+export const troubleOf = ({ code, wait }: Failure): Trouble => ({
+  code,
+  until: wait === undefined ? undefined : Date.now() + wait * 1000,
+});
 
 /** Shown above the fields. What has a time counts down, and is gone when the time is over. */
 export function TroubleBanner({ trouble }: { trouble: Trouble }): ReactNode {
-  const left = useSecondsLeft(trouble.until);
+  const left = useSecondsLeft(trouble.until ?? 0);
   const { title, text } = wordsFor(trouble.code);
-  const waits = trouble.code === 'LOCKED' || trouble.code === 'TOO_MANY_REQUESTS';
+  const waits = trouble.until !== undefined && (trouble.code === 'LOCKED' || trouble.code === 'TOO_MANY_REQUESTS');
   if (waits && left === 0) return null;
   return (
     <Banner tone="error" title={title}>

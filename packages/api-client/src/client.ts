@@ -58,10 +58,13 @@ function known(code: unknown): code is ErrorCode {
   return ErrorCodeValues.some((value) => value === code);
 }
 
-/** Something in front of the API may write a date there. That one isn't used. */
+const LONGEST_WAIT = 86_400; // No limit of the API is longer than a day.
+
+/** Something in front of the API may write a date there, or anything else. That isn't used. */
 function waitIn(response: Response): number | undefined {
-  const seconds = Number(response.headers.get('Retry-After'));
-  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
+  const said = response.headers.get('Retry-After') ?? '';
+  const seconds = /^\d{1,5}$/.test(said) ? Number(said) : 0;
+  return seconds > 0 && seconds <= LONGEST_WAIT ? seconds : undefined;
 }
 
 /** The address under the API's own, or nothing when a value could lead to another address. */

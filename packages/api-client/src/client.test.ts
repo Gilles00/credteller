@@ -129,6 +129,12 @@ describe('what goes wrong', () => {
     const late = JSON.stringify({ title: 'x', status: 429, code: 'LOCKED' });
     for (const [said, wait] of [
       ['41', 41],
+      ['86400', 86_400],
+      ['86401', undefined],
+      ['1e300', undefined],
+      ['0x10', undefined],
+      ['1.5', undefined],
+      ['-5', undefined],
       ['0', undefined],
       ['Wed, 30 Dec 2026 09:00:00 GMT', undefined],
     ] as const) {

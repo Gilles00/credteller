@@ -9,7 +9,7 @@ import { AccountPage, Button, CODE_LENGTH, CodeField, LINK, Note } from '@credte
 
 import type { GoOn } from './after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
-import { clock, useOneAtATime, useSecondsLeft } from './waiting.ts';
+import { clock, useSecondsLeft, type OneAtATime } from './waiting.ts';
 
 const api = createApi('/api/v1');
 
@@ -24,15 +24,24 @@ export interface CodePageProps {
   resend: () => Promise<Failure | 'sent' | 'too soon'>;
   goOn: GoOn;
   onBack: () => void;
+  oneAtATime: OneAtATime;
 }
 
 /** Figma, Lender sign-up 16 and 18, with the wrong code of 2a. */
-export function CodePage({ title, button, email, againFrom, resend, goOn, onBack }: CodePageProps): ReactNode {
+export function CodePage({
+  title,
+  button,
+  email,
+  againFrom,
+  resend,
+  goOn,
+  onBack,
+  oneAtATime: [busy, run],
+}: CodePageProps): ReactNode {
   const [code, setCode] = useState('');
   const [wrong, setWrong] = useState<string>();
   const [trouble, setTrouble] = useState<Trouble>();
   const [lost, setLost] = useState(false);
-  const [busy, run] = useOneAtATime();
   const left = useSecondsLeft(againFrom);
 
   const fail = (failure: Failure): void => {
