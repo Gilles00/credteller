@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(91);
+select plan(92);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text
@@ -107,7 +107,8 @@ select is_empty(
 select results_eq(
   $$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'private'::regnamespace
     and has_function_privilege('ct_worker', p.oid, 'execute') order by 1$$,
-  array['clean_up', 'fail_work', 'finish_work', 'late_jobs', 'put_work', 'take_work', 'use_call'],
+  array['clean_up', 'fail_work', 'finish_work', 'late_jobs', 'message_not_sent', 'message_sent', 'message_to_send',
+    'put_work', 'take_work', 'use_call'],
   'what the worker can do in this schema');
 select is_empty(
   $$select r || ' ' || p.proname from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff']) r
@@ -280,6 +281,8 @@ from unnest(array['2 days', '25 hours', '23 hours', '-1 minute']::interval[]) ag
 insert into private.job_call select gen_random_uuid(), now() - age from unnest(array['25 hours', '10 minutes']::interval[]) age;
 insert into private.job_run (job, queue, msg_id, try, started_at, ended_at)
 select 'clean_up', 'nightly', 9, 1, now() - age, now() - age from unnest(array['91 days', '89 days']::interval[]) age;
+insert into cron.job_run_details (runid, start_time)
+select -extract(day from age), now() - age from unnest(array['8 days', '6 days']::interval[]) age;
 select is(pg_temp.work('select private.clean_up()'), '', 'it cleans up');
 select is((select min(created_at) from private.idempotency_key), now() - interval '29 days 23 hours',
   'an answer stays 30 days, because a phone may send its repayment again');
@@ -288,6 +291,7 @@ select is((select count(*)::int from private.rate_limit where name = 'clean'), 2
 select is((select count(*)::int from private.job_call where used_at < now() - interval '1 day'), 0, 'old calls go');
 select is((select count(*)::int from private.job_call), 3, 'those that could still be sent again stay');
 select is((select count(*)::int from private.job_run where msg_id = 9), 1, 'runs go after 90 days');
+select is((select array_agg(runid) from cron.job_run_details where runid < 0), array[-6::bigint], 'the clock''s own list, after 7');
 select is((select count(*)::int from pgmq.q_nightly), 0, 'nothing is left to do');
 insert into private.rate_limit select 'clean', 'address', 'n' || n, now() - interval '2 days', 1 from generate_series(1, 5) n;
 select is(pg_temp.work('select private.clean_up(2)'), '', 'with more than fits in one time');
