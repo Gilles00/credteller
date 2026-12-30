@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { createApi, type NextStep } from '@credteller/api-client';
 import { AccountPage, Button, RadioGroup } from '@credteller/ui';
 
+import { NewPassword } from './new-password.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 import type { OneAtATime } from './waiting.ts';
 
@@ -16,39 +17,43 @@ export type GoOn = (step: NextStep) => 'leaving' | undefined;
 export interface AfterCodeProps {
   /** The page to open once they are in. */
   to: string;
-  /** Back to the start, for another email. */
-  onRestart: () => void;
+  /** Back to the start: for another email, or because it took too long. */
+  onRestart: (trouble?: Trouble) => void;
   /** The same for every step, so that two of them never ask at once. */
   oneAtATime: OneAtATime;
   /** Where the code is typed, or the link is opened. */
   children: (goOn: GoOn) => ReactNode;
 }
 
-/** What comes after a right code: in, or first which business. */
+/** What comes after a right code: in, or first a new password, or which business. */
 export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProps): ReactNode {
-  const [businesses, setBusinesses] = useState<NextStep['businesses']>([]);
-  const goOn: GoOn = (step) => {
-    if (step.next === 'signed_in') {
+  const [step, setStep] = useState<NextStep>();
+  const goOn: GoOn = (next) => {
+    if (next.next === 'signed_in') {
       // Loads the app anew, so that nothing that was typed here, and nothing of who was in before, stays in memory.
       window.location.replace(to);
       return 'leaving';
     }
-    setBusinesses(step.businesses);
+    setStep(next);
     return undefined;
   };
-  if (businesses.length === 0) return children(goOn);
-  const restart = (): void => {
-    if (oneAtATime[0]) return;
-    setBusinesses([]);
-    onRestart();
+  const same = {
+    goOn,
+    onRestart: (trouble?: Trouble): void => {
+      setStep(undefined);
+      onRestart(trouble);
+    },
+    oneAtATime,
   };
-  return <ChooseBusiness businesses={businesses} goOn={goOn} onRestart={restart} oneAtATime={oneAtATime} />;
+  if (step?.next === 'new_password') return <NewPassword {...same} />;
+  if (step?.next === 'choose') return <ChooseBusiness businesses={step.businesses} {...same} />;
+  return children(goOn);
 }
 
 interface ChooseBusinessProps {
   businesses: NextStep['businesses'];
   goOn: GoOn;
-  onRestart: () => void;
+  onRestart: (trouble?: Trouble) => void;
   oneAtATime: OneAtATime;
 }
 
@@ -60,7 +65,12 @@ function ChooseBusiness({ businesses, goOn, onRestart, oneAtATime: [busy, run] }
   return (
     <AccountPage
       title="Choose a business"
-      back={{ label: 'Change email', onBack: onRestart }}
+      back={{
+        label: 'Change email',
+        onBack: () => {
+          if (!busy) onRestart();
+        },
+      }}
       action={
         <Button type="submit" loading={busy}>
           Continue
@@ -73,7 +83,8 @@ function ChooseBusiness({ businesses, goOn, onRestart, oneAtATime: [busy, run] }
         run(async () => {
           const answer = await api('signInBusiness', { body: { id } });
           if (answer.ok) return goOn(answer.data);
-          setTrouble(troubleOf(answer));
+          if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));
+          else setTrouble(troubleOf(answer));
           return undefined;
         });
       }}

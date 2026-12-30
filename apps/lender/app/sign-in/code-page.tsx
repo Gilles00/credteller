@@ -81,7 +81,12 @@ export function CodePage({
   return (
     <AccountPage
       title={title}
-      back={{ label: 'Change email', onBack }}
+      back={{
+        label: 'Change email',
+        onBack: () => {
+          if (!busy) onBack();
+        },
+      }}
       action={
         <Button type="submit" loading={busy}>
           {button}

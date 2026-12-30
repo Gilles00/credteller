@@ -1,51 +1,21 @@
 // The pages to sign in, with answers of the API that are made up here, in the shapes of the contract.
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import type { ErrorCode, NextStep } from '@credteller/api-client';
-
-const EMAIL = 'brian@example.com';
-const KATO = '6f1e1c1e-0000-4000-8000-000000000001';
-const NTINDA = '6f1e1c1e-0000-4000-8000-000000000002';
-
-const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 1024;
-const axe = async (page: Page): Promise<unknown> => (await new AxeBuilder({ page }).analyze()).violations;
-const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
-const code = (page: Page) => page.getByLabel('The 6-digit code from the email');
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-
-const next = (step: NextStep['next'], businesses: NextStep['businesses'] = []) => ({
-  json: { next: step, businesses } satisfies NextStep,
-});
-const problem = (status: number, name: ErrorCode, wait?: number) => ({
-  status,
-  contentType: 'application/problem+json',
-  headers: wait === undefined ? {} : { 'Retry-After': String(wait) },
-  body: JSON.stringify({ title: 'x', status, code: name }),
-});
-
-type Reply = Parameters<Route['fulfill']>[0];
-
-/** Gives these answers one after another, the last one for ever, and tells what was sent. */
-async function answers(page: Page, address: string, ...replies: Reply[]): Promise<unknown[]> {
-  const sent: unknown[] = [];
-  await page.route(`**/api/v1/${address}`, async (route) => {
-    const reply = replies[Math.min(sent.length, replies.length - 1)];
-    sent.push(route.request().postDataJSON());
-    await route.fulfill(reply);
-  });
-  return sent;
-}
-
-const changeEmail = (page: Page) => page.getByRole('button', { name: 'Change email' }).filter({ visible: true });
-
-async function toTheCode(page: Page, password = ''): Promise<void> {
-  await page.goto('/sign-in');
-  await page.getByLabel('Your email').fill(` ${EMAIL} `);
-  await page.getByLabel('Password').fill(password);
-  await button(page, 'Continue').click();
-  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
-}
+import {
+  EMAIL,
+  KATO,
+  NTINDA,
+  answers,
+  axe,
+  button,
+  changeEmail,
+  code,
+  isPhone,
+  next,
+  problem,
+  title,
+  toTheCode,
+} from './made-up-answers.ts';
 
 test('an owner signs in with a password and a code, and goes on where they were', async ({ page }) => {
   const asked = await answers(page, 'sign-in', next('code'));
