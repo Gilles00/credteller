@@ -13,6 +13,7 @@
     "./problems": "./src/problems.ts",
     "./request-errors": "./src/request-errors.ts",
     "./visitor": "./src/visitor.ts",
+    "./when": "./src/when.ts",
     "./words": "./src/words.ts"
   },
   "scripts": {

@@ -1,6 +1,9 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+
+import { Icon } from './icon.tsx';
 
 export interface DialogProps {
   open: boolean;
@@ -13,6 +16,8 @@ export interface DialogProps {
   secondary?: ReactNode;
   /** While something is being saved, nothing closes the pop-up. */
   busy?: boolean | undefined;
+  /** For a pop-up in which neither button only closes it: a cross beside the title. */
+  cross?: boolean | undefined;
 }
 
 // Figma's pop-up (States 6): a sheet from the bottom on a phone, a dialog in the middle from 1024 px. It is the browser's
@@ -23,7 +28,16 @@ const SHEET =
   'text-text-primary backdrop:bg-surface-inverse/50 open:flex open:flex-col open:gap-3';
 const CENTRED = 'lg:inset-0 lg:m-auto lg:h-fit lg:w-130 lg:rounded-xl lg:p-6 lg:shadow-3 lg:open:gap-4';
 
-export function Dialog({ open, onClose, title, children, primary, secondary, busy = false }: DialogProps): ReactNode {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  primary,
+  secondary,
+  busy = false,
+  cross,
+}: DialogProps): ReactNode {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const pressedBeside = useRef(false);
@@ -82,9 +96,22 @@ export function Dialog({ open, onClose, title, children, primary, secondary, bus
       {open ? (
         <>
           <span aria-hidden className="mx-auto h-1 w-10 shrink-0 rounded-full bg-border-strong lg:hidden" />
-          <h2 id={titleId} className="ct-heading-h3">
-            {title}
-          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={titleId} className="ct-heading-h3">
+              {title}
+            </h2>
+            {cross ? (
+              <button
+                type="button"
+                aria-label="Close"
+                aria-disabled={busy || undefined}
+                onClick={askToClose}
+                className="-my-2 -mr-3 flex size-11 shrink-0 items-center justify-center rounded-full"
+              >
+                <Icon icon={X} size={20} className="text-icon-default" />
+              </button>
+            ) : null}
+          </div>
           {children}
           <div className="flex flex-col gap-3 lg:flex-row-reverse">
             {primary}

@@ -8,10 +8,10 @@ import { LenderFrame } from '../lender-frame.tsx';
 import type { Me } from '../me.ts';
 import { PAGES, canOpen, menusFor, type PageId } from '../pages.ts';
 
-/** Under the heading "Your work". On a desktop, Network updates is reached from Settings. */
+/** Under the heading "Your work". On a desktop, these are reached from Settings. */
 function workOn(page: PageId, me: Me): readonly PageId[] {
   if (page === 'more') return menusFor(me).more;
-  return page === 'settings' && canOpen(me, 'networkUpdates') ? ['networkUpdates'] : [];
+  return page === 'settings' ? (['users', 'networkUpdates'] as const).filter((id) => canOpen(me, id)) : [];
 }
 
 export function NotBuiltYet({ page }: { page: PageId }): ReactNode {

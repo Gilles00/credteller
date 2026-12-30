@@ -185,6 +185,15 @@ describe('List', () => {
   });
 });
 
+describe('List with something to open', () => {
+  it('makes the row one button, and keeps the arrow beside the tag', () => {
+    const out = html(
+      <List items={[{ key: 'a', title: 'Allan', end: <Tag>Invited</Tag>, onSelect: () => undefined }]} />,
+    );
+    expect(out).toMatch(/<button type="button".*Allan.*Invited.*<svg.*<\/button>/);
+  });
+});
+
 describe('Progress', () => {
   it('is a native progress bar that says what it counts and keeps its value between the ends', () => {
     const out = html(<Progress value={60} label="Records fixed" showValue />);

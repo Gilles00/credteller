@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 
-import type { ErrorCode, LenderAccess, Me, NextStep } from '@credteller/api-client';
+import type { ErrorCode, LenderAccess, Me, NextStep, User, Users } from '@credteller/api-client';
 
 export const EMAIL = 'brian@example.com';
 export const KATO = '6f1e1c1e-0000-4000-8000-000000000001';
@@ -112,3 +112,42 @@ export async function signInAs(page: Page, me: Me): Promise<void> {
   await hasSession(page);
   await page.route('**/api/v1/me', (route) => route.fulfill({ json: me }));
 }
+
+const role = (id: string, name: string, access: Partial<LenderAccess>): Users['roles'][number] => ({
+  id: `6f1e1c1e-0000-4000-8000-0000000000${id}`,
+  name,
+  access: { ...NOTHING, ...access },
+});
+const user = (id: string, more: Partial<User> & Pick<User, 'name' | 'role'>): User => ({
+  id: `6f1e1c1e-0000-4000-8000-0000000000${id}`,
+  phone: null,
+  is_owner: false,
+  branches: ['Mbarara'],
+  status: 'active',
+  last_sign_in_at: '2026-12-19T13:40:00Z',
+  invitation: null,
+  ...more,
+});
+export const invited = (name: string, email: string, more: Partial<NonNullable<User['invitation']>> = {}): User =>
+  user('26', {
+    name,
+    role: 'Cashier',
+    status: 'invited',
+    last_sign_in_at: null,
+    invitation: { email, sent_at: '2026-12-21T07:05:00Z', delivery: 'sent', reason: null, ...more },
+  });
+
+/** The list as Figma has it (Users and roles 1), with 4 of the 6 places taken. */
+export const USERS: Users = {
+  places: { used: 4, most: 6, each_branch: 3, branches: 2 },
+  users: [
+    user('21', { name: 'Brian Kato', role: 'Owner', is_owner: true, branches: null, phone: '0772 ••• 905' }),
+    user('24', { name: 'Grace Ainebyona', role: 'Loan officer', branches: ['Ishaka'], phone: '0782 ••• 114' }),
+    user('25', { name: 'Amina Nakku', role: 'Accountant', branches: null }),
+    invited('Allan Mugume', 'allan@example.com'),
+  ],
+  roles: [
+    role('31', 'Cashier', { collections: 'change', borrowers: 'see', loans: 'see' }),
+    role('32', 'Accountant', { collections: 'see', loans: 'see', reports: 'see', billing: 'change' }),
+  ],
+};

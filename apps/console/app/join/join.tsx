@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import {
   TroubleBanner,
@@ -8,6 +8,7 @@ import {
   troubleOf,
   useChosenPassword,
   useOneAtATime,
+  useProof,
   useRead,
   type Trouble,
 } from '@credteller/account';
@@ -15,20 +16,6 @@ import type { StaffInvitation } from '@credteller/api-client';
 import { AccountPage, Button, Checkbox, LINK, Link, Loading, buttonClasses } from '@credteller/ui';
 
 import { STAFF } from '../staff.ts';
-
-/** What proves the invitation stands after the #, which a browser never sends to a server. A newer link changes only that. */
-function useProof(): string | undefined {
-  return useSyncExternalStore(
-    (changed) => {
-      window.addEventListener('hashchange', changed);
-      return () => {
-        window.removeEventListener('hashchange', changed);
-      };
-    },
-    () => window.location.hash.slice(1),
-    () => undefined, // The server doesn't know it.
-  );
-}
 
 /** The link in the email to someone who was added to the staff (Figma, Admin 60 and Sales rep 13). */
 export function Join(): ReactNode {

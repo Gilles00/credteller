@@ -4,8 +4,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import type { Me } from '@credteller/api-client';
-
+import type { Me } from '../app/me.ts';
 import { menusFor } from '../app/pages.ts';
 import { ACCOUNTANT, CASHIER, NOTHING, OWNER, signInAs } from './made-up-answers.ts';
 
@@ -23,7 +22,7 @@ const PEOPLE = [
     me: OWNER,
     side: 'Dashboard, Collections, Defaulters, Loans, Applications, Borrowers, Check borrower, Uploads, Disputes, Reports, Settings',
     bar: 'Home, Collections, Check, Loans, More',
-    more: 'Defaulters, Applications, Borrowers, Disputes, Network updates, Reports, Settings',
+    more: 'Defaulters, Applications, Borrowers, Disputes, Network updates, Reports, Users and roles, Settings',
     tools: 'Upload loans, Check borrower',
     card: 'Owner · Mbarara, Ishaka',
   },
@@ -81,15 +80,23 @@ test('who has no dashboard begins at the first page of their menu', async ({ pag
 
 // Network only 1 and Weekly upload 1. No page shows them until the API says which plan a lender has (M2.3).
 test('the menus of Network only hold what that plan has', () => {
-  const owner = { ...NOTHING, borrowers: 'change', checks: 'change', network: 'change', billing: 'change' } as const;
-  const checker = { ...NOTHING, borrowers: 'see', checks: 'change' } as const;
+  const owner = {
+    ...NOTHING,
+    users: 'change',
+    borrowers: 'change',
+    checks: 'change',
+    network: 'change',
+    billing: 'change',
+  } as const;
+  const checker = { ...NOTHING, users: 'no', borrowers: 'see', checks: 'change' } as const;
   const menus = (access: Me['access'], updates: 'typed' | 'file'): string[] => {
     const { side, bar, more } = menusFor({ ...OWNER, access, plan: 'network-only', updates });
     return [side, bar, more].map((ids) => ids.join(' '));
   };
   const [bar, rest] = ['home borrowers check loans more', 'disputes settings'];
-  expect(menus(owner, 'typed')).toEqual([`home borrowers loans check updates ${rest}`, bar, `updates ${rest}`]);
-  expect(menus(owner, 'file')).toEqual([`home borrowers loans check uploads ${rest}`, bar, `uploads ${rest}`]);
+  const more = 'disputes users settings';
+  expect(menus(owner, 'typed')).toEqual([`home borrowers loans check updates ${rest}`, bar, `updates ${more}`]);
+  expect(menus(owner, 'file')).toEqual([`home borrowers loans check uploads ${rest}`, bar, `uploads ${more}`]);
   expect(menus(checker, 'typed')).toEqual(['home borrowers check', 'home borrowers check more', '']);
 });
 

@@ -1,0 +1,22 @@
+// A moment as people read it, by the clock in Kampala wherever the phone is (docs/architecture/database.md).
+const part = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', ...options });
+const TIME = part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const PARTS = part({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+function dayOf(moment: Date): { day: string; year: string } {
+  const found = Object.fromEntries(PARTS.formatToParts(moment).map(({ type, value }) => [type, value]));
+  // Some browsers write Sept.
+  const month = (found.month ?? '').slice(0, 3);
+  return { day: `${found.weekday ?? ''} ${found.day ?? ''} ${month}`, year: found.year ?? '' };
+}
+
+/** "Today, 07:58", "Sat 19 Dec, 16:40", and with the year when it is another one: "Fri 19 Dec 2025, 16:40". */
+export function dayAndTime(moment: string, now = new Date()): string {
+  const when = new Date(moment);
+  const [then, today] = [dayOf(when), dayOf(now)];
+  const sameYear = then.year === today.year;
+  const time = TIME.format(when);
+  if (sameYear && then.day === today.day) return `Today, ${time}`;
+  return `${then.day}${sameYear ? '' : ` ${then.year}`}, ${time}`;
+}

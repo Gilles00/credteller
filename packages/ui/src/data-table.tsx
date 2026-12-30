@@ -8,6 +8,8 @@ import { List, type ListItem } from './list.tsx';
 export interface Column<Row> {
   key: string;
   header: string;
+  /** The header is only for a screen reader, as above a row of buttons. */
+  quiet?: boolean | undefined;
   cell: (row: Row) => ReactNode;
   /** Amounts: equal-width figures. */
   numeric?: boolean | undefined;
@@ -55,7 +57,7 @@ export function DataTable<Row>({
                     'ct-caption-medium bg-surface-subtle py-3 text-text-secondary first:rounded-tl-lg last:rounded-tr-lg',
                   )}
                 >
-                  {column.header}
+                  {column.quiet ? <span className="sr-only">{column.header}</span> : column.header}
                 </th>
               ))}
             </tr>

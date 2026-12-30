@@ -22,11 +22,13 @@ import {
 import { useMe, type Me } from './me.ts';
 import { PAGES, canOpen, firstPage, menusFor, wayBack, type PageId } from './pages.ts';
 
-type Heading = Partial<Pick<FrameProps, 'title' | 'back' | 'heading' | 'detail'>>;
+type Heading = Partial<Pick<FrameProps, 'title' | 'back' | 'heading' | 'detail' | 'action'>>;
 
-export interface LenderFrameProps extends Heading {
+export interface LenderFrameProps {
   /** The menu item that this page belongs to. */
   page: PageId;
+  /** What stands around the page itself, once it is known who opens it, and only when their role does. */
+  around?: (me: Me) => Heading;
   children: (me: Me) => ReactNode;
 }
 
@@ -34,7 +36,7 @@ export interface LenderFrameProps extends Heading {
  * The menus around a page of the lender app, for who is signed in. In place of a page that the role doesn't open, it says so.
  * Before the API said who it is, there is no menu and no name.
  */
-export function LenderFrame({ page, children, ...props }: LenderFrameProps): ReactNode {
+export function LenderFrame({ page, around, children }: LenderFrameProps): ReactNode {
   const { me, error, refetch } = useMe();
   const router = useRouter();
   // Home is the dashboard. Who has none begins at the first page of their menu.
@@ -45,7 +47,7 @@ export function LenderFrame({ page, children, ...props }: LenderFrameProps): Rea
 
   if (me && !instead) {
     return (
-      <Menus me={me} page={page} {...props}>
+      <Menus me={me} page={page} {...(canOpen(me, page) ? around?.(me) : undefined)}>
         {canOpen(me, page) ? children(me) : <NotForYou me={me} page={page} />}
       </Menus>
     );

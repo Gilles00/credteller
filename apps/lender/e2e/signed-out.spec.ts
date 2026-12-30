@@ -33,7 +33,7 @@ test('without a session every page leads to the sign-in page, and holds nothing'
 
 test('a page with a folder of its own asks for a session too', () => {
   const pages = readdirSync('app', { recursive: true, encoding: 'utf8' }).filter(
-    (name) => path.basename(name) === 'page.tsx' && !/^(sign-in|forgot-password)\//.test(name),
+    (name) => path.basename(name) === 'page.tsx' && !/^(sign-in|forgot-password|join)\//.test(name),
   );
   expect(pages).toContain('[[...path]]/page.tsx');
   for (const page of pages) expect(readFileSync(path.join('app', page), 'utf8'), page).toContain('await onlySignedIn(');
