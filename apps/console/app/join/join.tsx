@@ -14,8 +14,7 @@ import {
 import type { StaffInvitation } from '@credteller/api-client';
 import { AccountPage, Button, Checkbox, LINK, Link, Loading, buttonClasses } from '@credteller/ui';
 
-// The API decides (apps/api/credteller/accounts/passwords.py).
-const SHORTEST = 12;
+import { STAFF } from '../staff.ts';
 
 /** What proves the invitation stands after the #, which a browser never sends to a server. A newer link changes only that. */
 function useProof(): string | undefined {
@@ -137,7 +136,7 @@ interface WelcomeProps {
 function Welcome({ proof, invitation: { name, role }, onEnded, onJoined }: WelcomeProps): ReactNode {
   const [busy, run] = useOneAtATime();
   const { fields, checked, refused } = useChosenPassword(
-    SHORTEST,
+    STAFF.shortestPassword,
     ['Password', 'Type it again'],
     busy,
     'At least 12 letters and numbers',

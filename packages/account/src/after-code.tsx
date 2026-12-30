@@ -11,6 +11,7 @@ import { useWhenOver, type OneAtATime } from './waiting.ts';
 
 // How long the API waits for the step after the code.
 const STEP_WORKS = 15 * 60 * 1000;
+const TOO_LONG = { title: 'That took too long', text: 'Sign in again.' };
 
 /** Takes the step that the API names. Says `leaving` when they are in. */
 export type GoOn = (step: NextStep) => 'leaving' | undefined;
@@ -29,6 +30,8 @@ export interface AfterCodeProps {
   kind: Kind;
   /** The page to open once they are in. */
   to: string;
+  /** The step to begin with, when no code comes before it. */
+  first?: NextStep | undefined;
   /** Back to the start: for another email, or because it took too long. */
   onRestart: (trouble?: Trouble) => void;
   /** The same for every step, so that two of them never ask at once. */
@@ -40,8 +43,10 @@ export interface AfterCodeProps {
 }
 
 /** What comes after a right code: in, or first a new password, or a step of the app's own. */
-export function AfterCode({ kind, to, onRestart, oneAtATime, ownStep, children }: AfterCodeProps): ReactNode {
-  const [step, setStep] = useState<NextStep & { until: number }>();
+export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, children }: AfterCodeProps): ReactNode {
+  const [step, setStep] = useState<(NextStep & { until: number }) | undefined>(
+    () => first && { ...first, until: Date.now() + STEP_WORKS },
+  );
   const [busy] = oneAtATime;
   const goOn: GoOn = (next) => {
     if (next.next === 'signed_in') {
@@ -54,8 +59,10 @@ export function AfterCode({ kind, to, onRestart, oneAtATime, ownStep, children }
     return undefined;
   };
   const restart = (trouble?: Trouble): void => {
+    // The app shows a new code each time, so there is none to ask for.
+    const ofTheApp = step?.next === 'app' || step?.next === 'set_up_app';
     setStep(undefined);
-    onRestart(trouble);
+    onRestart(trouble?.code === 'CODE_ENDED' && ofTheApp ? { ...trouble, words: TOO_LONG } : trouble);
   };
   // What was typed doesn't stay on a page that nobody uses any more.
   useWhenOver(busy ? undefined : step?.until, () => {

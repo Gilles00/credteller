@@ -10,6 +10,7 @@ const API_ORIGIN = process.env.API_ORIGIN ?? 'http://127.0.0.1:8000';
 // The Chrome that is already on the machine: no browser is downloaded.
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'with-the-api.spec.ts', // It has a configuration of its own.
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: { baseURL: origin, channel: 'chrome' },

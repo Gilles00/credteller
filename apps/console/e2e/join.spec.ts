@@ -1,41 +1,15 @@
 // The link in the email to someone who was added to the staff, and the rules that they read first.
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import type { ErrorCode } from '@credteller/api-client';
+import { PASSWORD, answers, axe, button, password as first, problem, title } from './made-up-answers.ts';
 
 const PROOF = 'made-up_proof';
-const PASSWORD = 'horse battery 99';
 const ISAAC = { json: { name: 'Isaac Mugisha', role: 'Support' } };
 const JOINED = { status: 204 };
 
-type Reply = Parameters<Route['fulfill']>[0];
-const problem = (status: number, code: ErrorCode, fields?: Record<string, string[]>): Reply => ({
-  status,
-  contentType: 'application/problem+json',
-  body: JSON.stringify({ title: 'x', status, code, ...(fields ? { fields } : {}) }),
-});
-
-/** Gives these answers one after another, the last one for ever, and tells what was sent. */
-async function answers(page: Page, address: string, ...replies: Reply[]): Promise<unknown[]> {
-  const sent: unknown[] = [];
-  await page.route(`**/api/v1/staff/${address}`, async (route) => {
-    const reply = replies[Math.min(sent.length, replies.length - 1)];
-    sent.push(route.request().postDataJSON());
-    await route.fulfill(reply);
-  });
-  return sent;
-}
-
-const axe = async (page: Page): Promise<unknown> => {
-  await expect(page).toHaveTitle(/CredTeller/);
-  return (await new AxeBuilder({ page }).analyze()).violations;
-};
-const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
-const first = (page: Page) => page.getByLabel('Password', { exact: true });
 const second = (page: Page) => page.getByLabel('Type it again');
 const box = (page: Page) => page.getByRole('checkbox', { name: 'I have read the rules for staff' });
-const save = (page: Page) => page.getByRole('button', { name: 'Save and go on' });
+const save = (page: Page) => button(page, 'Save and go on');
 const ended = (page: Page) => page.getByText("This invitation doesn't work any more");
 
 async function fill(page: Page): Promise<void> {
