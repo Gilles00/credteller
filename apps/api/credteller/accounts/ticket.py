@@ -1,7 +1,7 @@
-"""What the page gets with a right code, and has to give back for the next step.
+"""What the page gets with a right code or password, and has to give back for the next step.
 
 The cookie of `/sign-in` stays in the browser when someone walks away, so it isn't enough by itself. This is only in
-the memory of the page where the code was typed, and gone with it. It is worked out from the cookie's hash with the
+the memory of the page where that was typed, and gone with it. It is worked out from the cookie's hash with the
 server's own key: nothing is stored, and neither the cookie nor a copy of the database gives it away.
 """
 
