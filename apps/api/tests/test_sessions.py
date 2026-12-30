@@ -445,7 +445,6 @@ def go_out() -> None:
             " from private.session where token_hash = %s",
             (token_hash(token_of("Patience Atuhaire")),),
         )
-        phone.execute("set local role ct_lender")
         phone.execute("select private.end_session()")
 
 
@@ -469,7 +468,7 @@ def test_a_later_request_does_not_pass_a_sign_out_that_waits(ends: Callable[[], 
         while admin_db.execute("select count(*) >= %s from pg_locks where not granted", (how_many,)).fetchall() == [
             (False,)
         ]:
-            assert not unless.done(), "it didn't wait"
+            assert not unless.done(), f"it didn't wait: {unless.exception() or unless.result()}"
             assert time.monotonic() < until
             time.sleep(0.01)
 
