@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -16,6 +17,12 @@ pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people")]
 
 HERS = "(select id from app.user where name = 'Patience Atuhaire')"
 TURN_OFF = f"select private.turn_off_user({HERS})"
+TURN_ON = f"select private.turn_on_user({HERS})"
+INVITE = """
+    select state from private.invite_user('Allan Mugume', 'allan@example.com', null,
+      (select id from app.role where name = 'Cashier' and company_id is null),
+      array(select id from app.branch where name = 'Mbarara'))
+"""
 CHANGE = f"""
     select private.change_user({HERS}, (select id from app.role where name = %s and company_id is null),
       array(select id from app.branch where name = 'Mbarara'))
@@ -29,6 +36,14 @@ HALF_WAY = """
     values (%s, %s, 'new_password', 'proven', %s, %s)
 """
 SET_NEW = "select next_step from private.set_new_password(%s, %s, %s, %s)"
+
+
+@pytest.fixture
+def _no_email_left(admin_db: Connection) -> Iterator[None]:
+    """Work that is left waiting is taken by a test of the jobs, instead of its own."""
+    yield
+    admin_db.execute("delete from private.message")
+    admin_db.execute("truncate pgmq.q_notices")
 
 
 def turn_off(there: Connection) -> object:
@@ -112,3 +127,28 @@ def test_who_is_being_turned_off_is_not_changed(admin_db: Connection) -> None:
     with meanwhile(admin_db, turn_off) as pool:
         changed = pool.submit(alone, lambda there: by_owner(there, CHANGE, "Accountant"))
     assert changed.result() == "not_there"
+
+
+@pytest.mark.usefixtures("_no_email_left")
+@pytest.mark.parametrize(("first", "second"), [(TURN_ON, INVITE), (INVITE, TURN_ON)])
+def test_the_last_place_goes_to_one(first: str, second: str, admin_db: Connection) -> None:
+    """Whether the owner turns someone on or invites someone, at the same moment."""
+    admin_db.execute(f"update app.user set status = 'off' where id = {HERS}")  # type: ignore[arg-type]
+    fill = """
+        insert into app.user (company_id, role_id, status, name, email)
+        select c.id, r.id, 'invited', 'Someone', n || '@example.com'
+        from app.company c, app.role r, private.places_of(c.id) p, generate_series(p.used + 2, p.most) n
+        where c.legal_name = 'Kato Quick Loans' and r.name = 'Cashier' and r.company_id is null
+    """
+    admin_db.execute(fill)
+    with meanwhile(admin_db, lambda there: by_owner(there, first)) as pool:
+        late = pool.submit(alone, lambda there: by_owner(there, second))
+    assert late.result() == "full"
+
+
+def test_who_is_turned_on_twice_at_the_same_moment_is_on_once(admin_db: Connection) -> None:
+    admin_db.execute(f"update app.user set status = 'off' where id = {HERS}")  # type: ignore[arg-type]
+    with meanwhile(admin_db, lambda there: by_owner(there, TURN_ON)) as pool:
+        second = pool.submit(alone, lambda there: by_owner(there, TURN_ON))
+    assert second.result() == "not_there"
+    assert ask(admin_db, "select count(*) from audit.entry where action = 'user_turned_on'") == (1,)

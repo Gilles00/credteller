@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(90);
+select plan(112);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -52,6 +52,7 @@ insert into private.session (id, token_hash, user_id, device) values
 create function pg_temp.changing(p_user text, p_role text, p_branches text default '{b1}') returns text language sql as $$
   select format('select private.change_user(%L, %L, %L)', pg_temp.id(p_user), pg_temp.role(p_role), (select array_agg(pg_temp.id(b)) from unnest(p_branches::text[]) b)) $$;
 create function pg_temp.turning_off(p_user text) returns text language sql as $$ select format('select private.turn_off_user(%L)', pg_temp.id(p_user)) $$;
+create function pg_temp.turning_on(p_user text) returns text language sql as $$ select format('select private.turn_on_user(%L)', pg_temp.id(p_user)) $$;
 create function pg_temp.signing_out(p_user text, p_session text) returns text language sql as $$
   select format('select private.sign_out_phone(%L, %L)', pg_temp.id(p_user), pg_temp.id(p_session)) $$;
 create function pg_temp.sees(p_user text) returns text language sql as $$
@@ -153,6 +154,30 @@ select results_eq($$select user_id, about_id from audit.entry where action = 'us
 select is(pg_temp.kato(pg_temp.sees('0c')), 'Moses Tugume, moses@example.com, Branch manager, Mbarara, 1, off, change', 'their name stays');
 select is(pg_temp.kato(pg_temp.turning_off('0c')), 'false', 'a second time there is nothing to do');
 select is(pg_temp.kato(pg_temp.changing('0c', 'Cashier')), 'not_there', 'nor to change');
+
+-- Access on again.
+select is(pg_temp.manager(pg_temp.turning_on('0c')), 'ONLY_THE_OWNER', 'a manager turns nobody on');
+select is(pg_temp.as_person(r, null, null, pg_temp.turning_on('0c')), 'permission denied for function turn_on_user', r || ' can''t even ask')
+from unnest(array['ct_public', 'ct_borrower', 'ct_staff', 'ct_worker']) r;
+select is(pg_temp.ntinda(pg_temp.turning_on('0c')), 'not_there', 'nor another lender');
+select is(pg_temp.kato(pg_temp.turning_on(u)), 'not_there', 'who isn''t off stays as they are: ' || u) from unnest(array['0a', '0b', '0e']) u;
+update app.user set status = 'paused' where id = pg_temp.id('0b');
+select is(pg_temp.kato(pg_temp.turning_on('0b')), 'not_there', 'also who is paused');
+update app.user set status = 'active' where id = pg_temp.id('0b');
+insert into app.user (company_id, role_id, status, name, email)
+select pg_temp.id('01'), pg_temp.role('Cashier'), 'invited', 'Someone', 'someone' || n || '@example.com' from generate_series(1, 3) n;
+select is(pg_temp.kato(pg_temp.turning_on('0c')), 'full', 'without a free place it isn''t done');
+select is((select status from app.user where id = pg_temp.id('0c')), 'off', 'and they stay off');
+select is((select count(*) from audit.entry where action = 'user_turned_on'), 0::bigint, 'none of this is in the record');
+delete from app.user where name = 'Someone' and email <> 'someone1@example.com' and email <> 'someone2@example.com';
+select is(pg_temp.kato(pg_temp.turning_on('0c')), 'on', 'the last place is enough');
+select is(pg_temp.places(), '6', 'and is taken');
+select is(pg_temp.kato(pg_temp.sees('0c')), 'Moses Tugume, moses@example.com, Branch manager, Mbarara, 1, active, change', 'they have what they had');
+select is(pg_temp.is_in(t), null, 'no session comes back: ' || t) from unnest(array['moses laptop', 'moses new phone']) t;
+select results_eq($$select user_id, about_id from audit.entry where action = 'user_turned_on'$$, $$values (pg_temp.id('0a'), pg_temp.id('0c'))$$, 'it is written down once');
+select is(pg_temp.kato(pg_temp.turning_on('0c')), 'not_there', 'a second time there is nothing to do');
+select is(private.start_session('lender', pg_temp.id('0c'), sha256('moses again')), true, 'they get in again');
+select is(pg_temp.is_in('moses again'), 'change', 'and work');
 
 -- What a session was made with.
 select set_config('ct.device', 'Firefox on Windows', true);
