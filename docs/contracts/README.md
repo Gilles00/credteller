@@ -22,3 +22,10 @@ What the parts say to each other. **Change the contract first, then the code, in
 - A NIN is never in an address, only in the body, and never in full in an answer unless that is the purpose of the call.
 - An answer has only what the screen needs. Never "everything we have".
 - Errors are `application/problem+json` with a code from `ErrorCode`. The app chooses the words, from Figma.
+
+## How the apps use it
+
+`pnpm codegen` makes `packages/api-client/src/made.ts` from `openapi.yaml`: a type for everything that is said, and every call by its `operationId`. Run it
+after each change of the contract and commit the two together. CI makes it again and stops when it differs, so changing it by hand is no use.
+
+- `scripts/codegen.mjs` knows only the parts of OpenAPI that the contract uses, and stops at any other. Teach it the new part, with a test.
