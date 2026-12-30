@@ -16,6 +16,7 @@ export function dayAndTime(moment: string, now = new Date()): string {
   const when = new Date(moment);
   const [then, today] = [dayOf(when), dayOf(now)];
   const sameYear = then.year === today.year;
-  const day = sameYear && then.day === today.day ? 'Today' : sameYear ? then.day : `${then.day} ${then.year}`;
-  return `${day}, ${TIME.format(when)}`;
+  const time = TIME.format(when);
+  if (sameYear && then.day === today.day) return `Today, ${time}`;
+  return `${then.day}${sameYear ? '' : ` ${then.year}`}, ${time}`;
 }
