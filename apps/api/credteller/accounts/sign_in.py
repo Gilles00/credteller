@@ -7,14 +7,19 @@ somebody has. A try is counted, and saved, before anyone looks whether it is rig
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from base64 import b32encode
+from collections.abc import Callable
+from contextlib import suppress
 from typing import Any, ClassVar
 from urllib.parse import quote
 from uuid import UUID
 
+from django.db import DatabaseError
 from django.http import HttpRequest
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from psycopg_pool import PoolTimeout
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -32,6 +37,7 @@ from credteller.messages.send import ADDRESS, MOST_TO_ONE_AN_HOUR
 
 # What the browser that asked holds, so that the code works in no other. With the same protection as the session's.
 BROWSER = "__Host-ct-in"
+_APP_CODE = re.compile("[0-9]{6}|[0-9a-f]{20}")
 _BROWSER_SECONDS = 1800  # 15 minutes for the code, and 15 for what comes after it.
 _SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
 
@@ -176,24 +182,41 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
     return response
 
 
-def _signed_in(request: HttpRequest, token: str, body: dict[str, Any]) -> Response:
-    """Called inside the transaction of the step, so that the session that this browser had ends together with it."""
+def app_code(typed: str) -> str:
+    """What can be a code of the app, or one that was written down. Anything else may be a password that someone typed
+    in the wrong place, and doesn't reach the database: it could end up in a log there. It counts as a wrong one.
+    """
+    bare = re.sub("[ -]", "", typed).lower()
+    return bare if _APP_CODE.fullmatch(bare) else ""
+
+
+def _end_old_session(request: HttpRequest) -> None:
+    """The one that this browser had before it got a new one. After that is saved: in one transaction with it, a request
+    of the old session that waits for the same person's app would hold it up, and the other way round.
+    """
     before = token_in(request)
     if before:
-        execute(_END_OLD_SESSION, (token_hash(before),))
+        # They are in by now. If this fails, the old one has no cookie any more, and ends by itself.
+        with suppress(DatabaseError, PoolTimeout), request_transaction(Caller()):
+            execute(_END_OLD_SESSION, (token_hash(before),))
+
+
+def _signed_in(token: str, body: dict[str, Any]) -> Response:
     response = Response({"next": "signed_in", **body})
     _set_cookie(response, COOKIE, token, _SESSION_SECONDS)
     response.delete_cookie(BROWSER, samesite="Lax")
     return response
 
 
-def _next(request: HttpRequest, token: str, found: list[tuple[Any, ...]]) -> Response:
-    """The answer to a step, inside its transaction."""
-    [(step, businesses)] = found
-    if step == "ended":
-        raise ApiError("CODE_ENDED")
+def _next(request: HttpRequest, token: str, take: Callable[[], list[tuple[Any, ...]]]) -> Response:
+    """Takes a step, and says what comes next. With the last one they are signed in."""
+    with request_transaction(Caller()):
+        [(step, businesses)] = take()
+        if step == "ended":
+            raise ApiError("CODE_ENDED")
     if step == "signed_in":
-        return _signed_in(request, token, {"businesses": []})
+        _end_old_session(request)
+        return _signed_in(token, {"businesses": []})
     return Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
 
 
@@ -211,9 +234,8 @@ def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str
     if proof is not None and not (id_in(words, proof) == challenge and can_be_right):
         raise ApiError("CODE_ENDED")  # Nobody types a link, so it is an older one, or another browser's.
     token = secrets.token_urlsafe(32)
-    with request_transaction(Caller()):
-        right = execute(_WAS_RIGHT, (kind, browser, challenge, code is not None, token_hash(token)))
-        return _next(request, token, right)
+    right = (kind, browser, challenge, code is not None, token_hash(token))
+    return _next(request, token, lambda: execute(_WAS_RIGHT, right))
 
 
 class SignInView(ApiView):
@@ -264,13 +286,14 @@ class SignInBusinessView(ApiView):
     only_app = "lender"
     limit = TRY
     most_bytes = 2048
+    own_transactions = SEPARATE
     safe_twice = "someone is signed in once"
 
     @extend_schema(operation_id="signInBusiness", request=ChosenBusinessSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
         person, token = _read(ChosenBusinessSerializer, request)["id"], secrets.token_urlsafe(32)
-        chosen = execute(_CHOOSE, (_browser(request._request), person, token_hash(token)))
-        return _next(request._request, token, chosen)
+        chosen = (_browser(request._request), person, token_hash(token))
+        return _next(request._request, token, lambda: execute(_CHOOSE, chosen))
 
 
 class ForgotPasswordView(ApiView):
@@ -306,9 +329,8 @@ class NewPasswordView(ApiView):
             raise ApiError("CODE_ENDED")
         check_new(self.kind, password)
         kept, token = hash_of(password), secrets.token_urlsafe(32)
-        with request_transaction(Caller()):
-            found = execute(_NEW_PASSWORD, (self.kind, browser, kept, token_hash(token)))
-            return _next(request._request, token, found)
+        new = (self.kind, browser, kept, token_hash(token))
+        return _next(request._request, token, lambda: execute(_NEW_PASSWORD, new))
 
 
 # The same for staff, at addresses of their own: the code, the cookie and the people of one are nothing to the other.
@@ -370,12 +392,13 @@ class StaffSignInAppView(ApiView):
         code, browser = _read(AppCodeSerializer, request)["code"], _browser(request._request)
         token = secrets.token_urlsafe(32)
         with request_transaction(Caller()):
-            [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, code, token_hash(token)))
-            if state == "right":
-                return _signed_in(request._request, token, {"write_down": spare_codes or []})
+            [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, app_code(code), token_hash(token)))
         if state == "locked":
             raise ApiError("LOCKED", wait=wait)
-        raise ApiError("WRONG_CODE" if state == "wrong" else "CODE_ENDED")
+        if state != "right":
+            raise ApiError("WRONG_APP_CODE" if state == "wrong" else "CODE_ENDED")
+        _end_old_session(request._request)
+        return _signed_in(token, {"write_down": spare_codes or []})
 
 
 class StaffNewAppView(ApiView):

@@ -554,7 +554,7 @@ paths:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '410': { $ref: '#/components/responses/CodeEnded' }
         '422':
-          description: WRONG_CODE. Or a field is missing, wrong or unknown
+          description: WRONG_APP_CODE. Or a field is missing, wrong or unknown
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -592,9 +592,9 @@ paths:
       summary: A lender's user is asked again, before something important
       description: >-
         For who heard NOT_CONFIRMED. Says what to type, and sends the code when it comes by email. Who signed in or did this in
-        the last 10 minutes isn't asked.
+        the last 10 minutes isn't asked. One person can have 20 such emails in a day, and one lender 45.
       security: [{ session: [] }]
-      x-safe-twice: The second within 45 seconds is refused. After that the older code stops.
+      x-safe-twice: The second within 45 seconds sends nothing, and the code of the first is still good. After that the older code stops.
       responses:
         '200':
           description: What to type
@@ -616,7 +616,8 @@ paths:
       tags: [account]
       summary: What they typed
       description: >-
-        Good for 10 minutes, in this browser. Five wrong ones lock it for 15 minutes, apart from the count of signing in.
+        Good for 10 minutes, in this browser. Five wrong ones lock it for 15 minutes, apart from the count of signing in. Send
+        one at a time: of two taps the second finds the code used, and counts as a wrong one.
       security: [{ session: [] }]
       x-safe-twice: A code works once, and a password twice does what it did once.
       requestBody:
@@ -636,7 +637,7 @@ paths:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '410': { $ref: '#/components/responses/CodeEnded' }
         '422':
-          description: WRONG_PASSWORD or WRONG_CODE. Or a field is missing, wrong or unknown
+          description: WRONG_OWN_PASSWORD, WRONG_CODE or WRONG_APP_CODE. Or a field is missing, wrong or unknown
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -651,7 +652,7 @@ paths:
         For who heard NOT_CONFIRMED. Says what to type, and sends the code when it comes by email. Who signed in or did this in
         the last 10 minutes isn't asked.
       security: [{ session: [] }]
-      x-safe-twice: The second within 45 seconds is refused. After that the older code stops.
+      x-safe-twice: The second within 45 seconds sends nothing, and the code of the first is still good. After that the older code stops.
       responses:
         '200':
           description: What to type
@@ -673,7 +674,9 @@ paths:
       tags: [account]
       summary: What they typed
       description: >-
-        Good for 10 minutes, in this browser. Five wrong ones lock it for 15 minutes, apart from the count of signing in.
+        Good for 10 minutes, in this browser. Five wrong ones lock it for 15 minutes, apart from the count of signing in. Send
+        one at a time: of two taps the second finds the code used, and counts as a wrong one. A main admin can also type one of
+        the codes that they wrote down, and that one is used up then.
       security: [{ session: [] }]
       x-safe-twice: A code works once, and a password twice does what it did once.
       requestBody:
@@ -693,7 +696,7 @@ paths:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '410': { $ref: '#/components/responses/CodeEnded' }
         '422':
-          description: WRONG_PASSWORD or WRONG_CODE. Or a field is missing, wrong or unknown
+          description: WRONG_OWN_PASSWORD, WRONG_CODE or WRONG_APP_CODE. Or a field is missing, wrong or unknown
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1005,6 +1008,8 @@ components:
         - LOCKED
         - WRONG_PASSWORD
         - WRONG_CODE
+        - WRONG_APP_CODE
+        - WRONG_OWN_PASSWORD
         - CODE_ENDED
         - LEAKED_PASSWORD
         - NOT_CONFIRMED

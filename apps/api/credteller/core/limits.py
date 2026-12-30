@@ -58,13 +58,23 @@ def count_person(limit: Limit, caller: Caller) -> None:
     """Once we know who it is: the user, then their lender. Always in this order, so that two never block each other."""
     if caller.actor_id is None:
         return
-    wait = 0
     with request_transaction(caller):
-        if limit.per_user is not None:
-            wait = execute(_COUNT, (limit.name, "user", limit.per_user, limit.seconds, None))[0][0]
-        if not wait and limit.per_lender is not None and caller.company_id is not None:
-            wait = execute(_COUNT, (limit.name, "lender", limit.per_lender, limit.seconds, None))[0][0]
+        wait = _count(limit, caller)
     _refuse(wait)
+
+
+def count_with_the_work(limit: Limit, caller: Caller) -> None:
+    """In the transaction of the work itself, so that only what was done counts. A refusal undoes both."""
+    _refuse(_count(limit, caller))
+
+
+def _count(limit: Limit, caller: Caller) -> int:
+    wait = 0
+    if limit.per_user is not None:
+        wait = execute(_COUNT, (limit.name, "user", limit.per_user, limit.seconds, None))[0][0]
+    if not wait and limit.per_lender is not None and caller.company_id is not None:
+        wait = execute(_COUNT, (limit.name, "lender", limit.per_lender, limit.seconds, None))[0][0]
+    return wait
 
 
 def _refuse(wait: int) -> None:

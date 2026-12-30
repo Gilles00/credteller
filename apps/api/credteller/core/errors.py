@@ -36,6 +36,8 @@ ERRORS: dict[str, tuple[int, str]] = {
     "LOCKED": (429, "Too many wrong tries"),
     "WRONG_PASSWORD": (422, "Wrong email or password"),
     "WRONG_CODE": (422, "Wrong code"),
+    "WRONG_APP_CODE": (422, "Wrong code of the authenticator app"),
+    "WRONG_OWN_PASSWORD": (422, "Wrong password of who is signed in"),
     "CODE_ENDED": (410, "This code has ended"),
     "LEAKED_PASSWORD": (422, "This password is known from a leak"),
     "NOT_CONFIRMED": (403, "Asked again who this is"),

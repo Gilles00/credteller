@@ -52,6 +52,12 @@ APPS = {Access.LENDER: ("lender",), Access.STAFF: ("console",), Access.BORROWER:
 KINDS: Mapping[Access, tuple[type, ...]] = {Access.LENDER: (Feature,), Access.STAFF: (StaffFeature, Right)}
 
 
+def _method(request: Request) -> str:
+    """Whoever may get something may also ask for only its headers."""
+    method = (request.method or "").lower()
+    return "get" if method == "head" else method
+
+
 class ApiView(APIView):
     """Runs the handler inside the request's one transaction, as the person who sent it."""
 
@@ -73,9 +79,9 @@ class ApiView(APIView):
     # For a visitor's endpoint that belongs to one app: its name in settings.APP_ORIGINS. Without it, each may ask.
     only_app: ClassVar[str | None] = None
 
-    # For something important (docs/architecture/sign-in.md, The second step): who didn't prove who they are in the last
-    # 10 minutes hears NOT_CONFIRMED, and does that first.
-    asks_again: ClassVar[bool] = False
+    # The methods that do something important (docs/architecture/sign-in.md, The second step): who didn't prove who they
+    # are in the last 10 minutes hears NOT_CONFIRMED, and does that first.
+    asks_again: ClassVar[frozenset[str]] = frozenset()
 
     # Only for signing out: it takes away the session that every other request holds on to.
     ends_session: ClassVar[bool] = False
@@ -96,6 +102,8 @@ class ApiView(APIView):
             raise TypeError(f"{cls.__name__} needs the database: without it nobody knows who asks")
         if cls.asks_again and not signed_in:
             raise TypeError(f"{cls.__name__} can't ask again who someone is: nobody is signed in")
+        if not cls.asks_again <= set(cls.needs):
+            raise TypeError(f"{cls.__name__} asks again for a method that it doesn't have")
         if cls.own_transactions and cls.access is Access.CLOCK:
             raise TypeError(f"{cls.__name__} has a transaction for each piece of work already")
         changes = any(hasattr(cls, method) for method in CHANGES)
@@ -125,7 +133,7 @@ class ApiView(APIView):
         return person.caller
 
     def _check_role(self, method: str) -> None:
-        need = self.needs.get("get" if method == "head" else method)
+        need = self.needs.get(method)
         if need is None:
             raise MethodNotAllowed(method)
         if not self.person.may(need):
@@ -154,7 +162,7 @@ class ApiView(APIView):
         with request_transaction(self.person.caller):
             if not self.ends_session and not hold_session():
                 raise ApiError("NOT_SIGNED_IN")
-            if self.asks_again and not is_confirmed():
+            if _method(self.request) in self.asks_again and not is_confirmed():
                 raise ApiError("NOT_CONFIRMED")
             yield
 
@@ -167,10 +175,13 @@ class ApiView(APIView):
                 return handler(request, *self.args, **self.kwargs)
             with request_transaction(Caller()):
                 return handler(request, *self.args, **self.kwargs)
-        method = (request.method or "").lower()
+        method = _method(request)
         count_person(self.limit, self.caller(request))
         self._check_role(method)
         if self.own_transactions:
+            if method in self.asks_again:
+                with self.transaction():  # before the handler does anything
+                    pass
             return handler(request, *self.args, **self.kwargs)
         with self.transaction():
             if method in CHANGES and not self.safe_twice:

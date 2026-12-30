@@ -491,7 +491,8 @@ def test_another_site_can_not_sign_someone_in(path: str) -> None:
 
 def test_an_old_browser_signs_in_only_from_its_own_app(settings: Any) -> None:
     paths = ["sign-in", "sign-in/code", "sign-in/link", "forgot-password", "new-password"]
-    for path in [*paths, "sign-in/business", *(f"staff/{path}" for path in paths)]:
+    of_staff = [f"staff/{path}" for path in [*paths, "sign-in/app", "sign-in/app/new"]]
+    for path in [*paths, "sign-in/business", *of_staff]:
         app = "console" if path.startswith("staff") else "lender"
         for other_app, origin in settings.APP_ORIGINS.items():
             answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers={"Origin": origin})

@@ -8,6 +8,8 @@ import hmac
 import re
 import struct
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -18,14 +20,18 @@ from django.test import RequestFactory
 from rest_framework.response import Response
 
 from credteller.accounts import confirm as confirm_views
-from credteller.accounts import sign_in
+from credteller.accounts import passwords, sign_in
 from credteller.accounts.passwords import which
 from credteller.core.access import Only, by_method
+from credteller.core.db import execute
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
 from credteller.core.views import Access, ApiView
 from credteller.messages.codes import code_of
-from tests.conftest import token_of
+from credteller.messages.send import MOST_A_DAY
+from tests.conftest import ADMIN_URL, token_of
+from tests.test_codes import signed_in as asks_as
+from tests.test_codes import until_waiting
 from tests.test_messages import Company, work
 from tests.test_sign_in import (
     NEW,
@@ -46,6 +52,8 @@ pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people", "_no_messa
 
 Admin = psycopg.Connection[tuple[object, ...]]
 WRONG = (422, "WRONG_CODE")
+WRONG_APP = (422, "WRONG_APP_CODE")
+WRONG_OWN = (422, "WRONG_OWN_PASSWORD")
 SARAH = "sarah@example.com"
 
 
@@ -90,7 +98,7 @@ def test_a_main_admin_sets_up_the_app_the_first_time(post: Company, capfd: pytes
     address, secret = urlsplit(shown.json()["address"]), shown.json()["secret"]
     assert (address.scheme, address.netloc, address.path) == ("otpauth", "totp", "/CredTeller:sarah%40example.com")
     assert parse_qs(address.query) == {"secret": [secret], "issuer": ["CredTeller"]}
-    assert browser.next("staff/sign-in/app", code=other(phone(secret))) == WRONG
+    assert browser.next("staff/sign-in/app", code=other(phone(secret))) == WRONG_APP
     answer = browser.ask("staff/sign-in/app", code=phone(secret))
     assert answer.json()["next"] == "signed_in"
     codes = answer.json()["write_down"]
@@ -104,13 +112,18 @@ def test_a_main_admin_sets_up_the_app_the_first_time(post: Company, capfd: pytes
 
 
 def test_from_then_on_only_the_app_lets_them_in(post: Company, admin_db: Admin) -> None:
-    _, secret, codes = with_app(post)
+    browser = Browser()
+    assert browser.next("staff/sign-in", email=SARAH, password=PASSWORD) == "code"
+    assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "set_up_app"
+    secret = browser.ask("staff/sign-in/app/new").json()["secret"]
+    used = phone(secret)
+    codes = browser.ask("staff/sign-in/app", code=used).json()["write_down"]
     emails = len(post.got)
     browser = Browser()
     browser.cookies[COOKIE] = token_of("Peace Akello")
     assert browser.next("staff/sign-in", email=SARAH, password=PASSWORD) == "app"
     assert browser.next("staff/sign-in/app/new") == OUT
-    assert browser.next("staff/sign-in/app", code=phone(secret)) == WRONG, "it was used"
+    assert browser.next("staff/sign-in/app", code=used) == WRONG_APP, "it was used"
     forget_step(admin_db)
     assert Browser().next("staff/sign-in/app", code=phone(secret)) == OUT, "in another browser"
     answer = browser.ask("staff/sign-in/app", code=phone(secret))
@@ -124,7 +137,7 @@ def test_from_then_on_only_the_app_lets_them_in(post: Company, admin_db: Admin) 
     lost.ask("staff/sign-in", email=SARAH, password=PASSWORD)
     assert lost.next("staff/sign-in/app", code=codes[0].upper()) == "signed_in"
     lost.ask("staff/sign-in", email=SARAH, password=PASSWORD)
-    assert lost.next("staff/sign-in/app", code=codes[0]) == WRONG
+    assert lost.next("staff/sign-in/app", code=codes[0]) == WRONG_APP
     work("codes")
     assert len(post.got) == emails, "no email went out"
 
@@ -146,7 +159,7 @@ def test_five_wrong_codes_of_the_app_lock_the_address(post: Company, admin_db: A
     forget_step(admin_db)
     browser = Browser()
     browser.ask("staff/sign-in", email=SARAH, password=PASSWORD)
-    assert [browser.next("staff/sign-in/app", code="nothing") for _ in range(6)] == [WRONG] * 5 + [(429, "LOCKED")]
+    assert [browser.next("staff/sign-in/app", code="nothing") for _ in range(6)] == [WRONG_APP] * 5 + [(429, "LOCKED")]
     refused = browser.ask("staff/sign-in/app", code=phone(secret))
     assert (refused.status_code, refused.json()["code"]) == (429, "LOCKED")
     assert 890 <= int(refused.headers["Retry-After"]) <= 900
@@ -154,21 +167,69 @@ def test_five_wrong_codes_of_the_app_lock_the_address(post: Company, admin_db: A
     assert Browser().next("staff/sign-in", email=SARAH, password=PASSWORD) == (429, "LOCKED")
 
 
+@pytest.fixture
+def seen(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """Every value that the endpoints send to the database."""
+    values: list[object] = []
+
+    def and_kept(statement: str, given: tuple[object, ...] = ()) -> Any:
+        values.extend(given)
+        return execute(statement, given)
+
+    for module in (sign_in, confirm_views):
+        monkeypatch.setattr(module, "execute", and_kept)
+    return values
+
+
+def test_a_password_typed_in_the_wrong_place_does_not_reach_the_database(
+    a_while_ago: None, has_app: None, post: Company, seen: list[object]
+) -> None:
+    assert confirm(signed_in("Brian Kato"), PASSWORD) == 204
+    assert confirm(signed_in("Sarah Nambi"), PASSWORD, "staff/confirm") == WRONG_APP
+    browser = Browser()
+    browser.ask("staff/sign-in", email=SARAH, password=PASSWORD)
+    assert browser.next("staff/sign-in/app", code=PASSWORD) == WRONG_APP
+    assert seen
+    assert [value for value in seen if PASSWORD in str(value)] == []
+
+
+def test_signing_in_again_and_a_request_of_the_session_before_it_do_not_stop_each_other(
+    post: Company, admin_db: Admin
+) -> None:
+    browser, secret, _ = with_app(post)
+    forget_step(admin_db)
+    browser.ask("staff/sign-in", email=SARAH, password=PASSWORD)
+    with ThreadPoolExecutor(1) as pool, psycopg.connect(ADMIN_URL) as asked_again:
+        asks_as(asked_again, "Sarah Nambi")
+        asked_again.execute("select private.confirming()")  # holds the session, as each request does
+        get_in = pool.submit(browser.next, "staff/sign-in/app", code=phone(secret))
+        until_waiting(admin_db, 1)
+        assert asked_again.execute("select state from private.try_again('')").fetchone() == ("wrong",)
+        asked_again.commit()
+        assert get_in.result() == "signed_in"
+    sessions = (
+        "select count(*) from private.session s join app.staff_user u on u.id = s.staff_user_id where u.name = %s"
+    )
+    assert admin_db.execute(sessions, ("Sarah Nambi",)).fetchone() == (2,), "the new one, and the one of the fixture"
+
+
 # Asking again.
 
 
-def important(name: str | None, access: Access = Access.LENDER) -> object:
-    """What an endpoint for something important answers."""
+def important(name: str | None, method: str = "POST", **more: object) -> object:
+    """What an endpoint for something important answers. Only its POST is."""
     parts = {
-        "access": access,
+        "access": Access.LENDER,
         "limit": Limit("test-important", per_address=1000, per_user=1000, per_lender=1000),
-        "needs": by_method(post=Only.SIGNED_IN),
+        "needs": by_method(get=Only.SIGNED_IN, post=Only.SIGNED_IN),
         "safe_twice": "it does nothing",
-        "asks_again": True,
+        "asks_again": frozenset({"post"}),
+        "get": lambda *_: Response({}),
         "post": lambda *_: Response({}),
+        **more,
     }
     headers = OWN if name is None else OWN | {"Cookie": f"{COOKIE}={token_of(name)}"}
-    answer = type("Important", (ApiView,), parts).as_view()(RequestFactory().generic("POST", "/x", headers=headers))
+    answer = type("Important", (ApiView,), parts).as_view()(RequestFactory().generic(method, "/x", headers=headers))
     return answer.status_code if answer.status_code == 200 else (answer.status_code, answer.data["code"])
 
 
@@ -200,7 +261,7 @@ def test_an_owner_types_the_password_again(a_while_ago: None, admin_db: Admin) -
     browser = signed_in("Brian Kato")
     assert important("Brian Kato") == ASKED
     assert browser.ask("confirm/start").json() == {"how": "password"}
-    assert confirm(browser, "not this 1") == (422, "WRONG_PASSWORD")
+    assert confirm(browser, "not this 1") == WRONG_OWN
     assert important("Brian Kato") == ASKED
     assert confirm(browser, PASSWORD) == 204
     assert important("Brian Kato") == 200
@@ -212,19 +273,20 @@ def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company
     browser = signed_in("Patience Atuhaire")
     assert confirm(browser, "123456") == OUT
     assert browser.ask("confirm/start").json() == {"how": "code"}
-    again = browser.ask("confirm/start")
-    assert (again.status_code, again.json()["code"]) == (429, "TOO_MANY_REQUESTS")
-    assert 40 <= int(again.headers["Retry-After"]) <= 45
+    assert browser.ask("confirm/start").json() == {"how": "code"}, "a second tap says the same"
     row = admin_db.execute("select id from private.login_challenge where purpose = 'confirm'").fetchone()
     assert row
     assert confirm(browser, code_of("confirm_code", row[0])) == WRONG, "nobody can know it before the email went out"
     work("codes")
-    code = re.search(r"\b\d{3} ?\d{3}\b", post.got[-1][1].text)
+    assert len(post.got) == 1, "and sends nothing"
+    text = post.got[-1][1].text
+    code = re.search(r"\b\d{3} ?\d{3}\b", text)
     assert code
+    assert "#" not in text, "no link that proves something"
     right = code.group().replace(" ", "")
     assert post.got[-1][0] == "patience@example.com"
     assert confirm(browser, other(right)) == WRONG
-    assert confirm(signed_in("Brian Kato"), right) == (422, "WRONG_PASSWORD")
+    assert confirm(signed_in("Brian Kato"), right) == WRONG_OWN
     assert Browser().next("sign-in/code", code=right) == OUT, "it signs nobody in"
     assert confirm(browser, f" {right[:3]} {right[3:]} ") == 204
     assert important("Patience Atuhaire") == 200
@@ -232,13 +294,64 @@ def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company
 
 
 def test_a_main_admin_uses_the_app_again(post: Company, admin_db: Admin) -> None:
-    browser, secret, _ = with_app(post)
+    browser, secret, codes = with_app(post)
     forget_step(admin_db)
     admin_db.execute("update private.session set confirmed_at = now() - interval '10 minutes'")
     assert browser.ask("staff/confirm/start").json() == {"how": "app"}
-    assert confirm(browser, PASSWORD, "staff/confirm") == WRONG
-    assert confirm(browser, phone(secret), "staff/confirm") == 204
-    assert confirm(browser, phone(secret), "staff/confirm") == WRONG
+    assert confirm(browser, PASSWORD, "staff/confirm") == WRONG_APP
+    now = phone(secret)
+    assert confirm(browser, now, "staff/confirm") == 204
+    assert confirm(browser, now, "staff/confirm") == WRONG_APP
+    assert confirm(browser, codes[0].upper(), "staff/confirm") == 204, "one that was written down, once"
+    assert confirm(browser, codes[0], "staff/confirm") == WRONG_APP
+
+
+def test_only_the_method_that_is_important_asks_again(a_while_ago: None) -> None:
+    assert [important("Brian Kato", method) for method in ("GET", "HEAD", "POST")] == [200, 200, ASKED]
+    gets = frozenset({"get"})
+    assert [important("Brian Kato", method, asks_again=gets) for method in ("GET", "HEAD", "POST")] == [
+        ASKED,
+        ASKED,
+        200,
+    ]
+
+
+def test_an_endpoint_with_transactions_of_its_own_can_not_forget_to_ask(a_while_ago: None) -> None:
+    assert important("Brian Kato", own_transactions="it works for a while") == ASKED
+    assert confirm(signed_in("Brian Kato"), PASSWORD) == 204
+    assert important("Brian Kato", own_transactions="it works for a while") == 200
+
+
+def test_a_password_that_nobody_could_look_at_is_no_try(a_while_ago: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    browser = signed_in("Brian Kato")
+    with monkeypatch.context() as busy:
+        busy.setattr(passwords, "_ROOM_SECONDS", 0.01)
+        busy.setattr(passwords, "_ROOM", BoundedSemaphore(1))
+        with passwords._ROOM:
+            assert [confirm(browser, PASSWORD) for _ in range(6)] == [(503, "UNAVAILABLE")] * 6
+    assert confirm(browser, PASSWORD) == 204
+
+
+def test_a_quarter_of_a_day_is_for_one_lender() -> None:
+    limit = confirm_views.EMAILS
+    assert ((limit.per_lender or 0) * 4, limit.seconds) == (MOST_A_DAY, 24 * 3600)
+
+
+@pytest.mark.parametrize(("per_user", "per_lender"), [(2, 100), (100, 2)])
+def test_one_person_and_one_lender_get_only_so_many_emails_for_it(
+    per_user: int, per_lender: int, a_while_ago: None, admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limit = Limit("confirm_emails", per_address=1, per_user=per_user, per_lender=per_lender)
+    monkeypatch.setattr(confirm_views, "EMAILS", limit)
+
+    def start(name: str) -> object:
+        admin_db.execute("delete from private.login_challenge")  # 45 seconds go by
+        found = signed_in(name).ask("confirm/start").json()
+        return found.get("how") or found["code"]
+
+    assert [start("Brian Kato") for _ in range(3)] == ["password"] * 3, "which needs no email"
+    assert [start("Patience Atuhaire") for _ in range(3)] == ["code", "code", "TOO_MANY_REQUESTS"]
+    assert admin_db.execute("select count(*) from private.message").fetchone() == (2,), "the third sends nothing"
 
 
 def test_who_is_signed_out_while_the_password_is_compared_confirms_nothing(
@@ -271,8 +384,7 @@ def test_a_code_that_ends_while_it_is_compared_confirms_nothing(
 
 def test_five_wrong_ones_lock_asking_again_and_nothing_else(a_while_ago: None) -> None:
     browser = signed_in("Brian Kato")
-    wrong = (422, "WRONG_PASSWORD")
-    assert [confirm(browser, "not this 1") for _ in range(6)] == [wrong] * 5 + [(429, "LOCKED")]
+    assert [confirm(browser, "not this 1") for _ in range(6)] == [WRONG_OWN] * 5 + [(429, "LOCKED")]
     refused = browser.ask("confirm", typed=PASSWORD)
     assert refused.status_code == 429
     assert 890 <= int(refused.headers["Retry-After"]) <= 900
@@ -301,6 +413,8 @@ def test_only_who_is_signed_in_on_their_own_side_is_asked(path: str) -> None:
 
 
 def test_only_an_endpoint_for_who_is_signed_in_can_ask_again() -> None:
-    parts = {"access": Access.PUBLIC, "limit": Limit("x", per_address=1), "asks_again": True}
+    parts = {"access": Access.PUBLIC, "limit": Limit("x", per_address=1), "asks_again": frozenset({"post"})}
     with pytest.raises(TypeError, match="nobody is signed in"):
         type("Nobody", (ApiView,), parts)
+    with pytest.raises(TypeError, match="a method that it doesn't have"):
+        important("Brian Kato", asks_again=frozenset({"patch"}))

@@ -172,6 +172,8 @@ export const ErrorCodeValues = [
   'LOCKED',
   'WRONG_PASSWORD',
   'WRONG_CODE',
+  'WRONG_APP_CODE',
+  'WRONG_OWN_PASSWORD',
   'CODE_ENDED',
   'LEAKED_PASSWORD',
   'NOT_CONFIRMED',

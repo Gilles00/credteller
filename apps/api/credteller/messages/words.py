@@ -43,6 +43,7 @@ class Words:
     app: str  # Where the button leads: which app, and which page of it.
     page: str
     has_code: bool = False
+    has_link: bool = True  # Does the button prove something? Otherwise it only opens CredTeller.
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +117,7 @@ def _confirm_code(app: str, names: Mapping[str, str]) -> Words:
         app=app,
         page="/",
         has_code=True,
+        has_link=False,
     )
 
 
@@ -185,7 +187,7 @@ CredTeller by Loomatic Systems · {{why}}</td></tr>
 def write(kind: str, names: Mapping[str, str], secret_id: UUID | None) -> Email:
     words = KINDS[kind](names)
     code = code_of(kind, secret_id) if secret_id and words.has_code else ""
-    proof = f"#{token_of(kind, secret_id)}" if secret_id else ""
+    proof = f"#{token_of(kind, secret_id)}" if secret_id and words.has_link else ""
     spaced = f"{code[:3]} {code[3:]}".strip()  # As in Figma. Whoever reads the code takes the space out.
     parts = {
         "title": words.title,
