@@ -196,3 +196,13 @@ def test_who_is_joining_a_lender_is_not_cancelled(admin_db: Connection, grace: o
         cancelled = pool.submit(alone, lambda there: by_owner(there, CANCEL))
     assert cancelled.result() is False
     assert ask(admin_db, STATUS, "grace@example.com") == ("active", 1)
+
+
+def test_an_invitation_that_is_being_cancelled_is_not_sent(admin_db: Connection, grace: object) -> None:
+    [message] = ask(admin_db, "select message_id from private.user_invitation where id = %s", grace)
+    to_send = "select count(*) from private.message_to_send(%s, 10, 100)"
+    with meanwhile(admin_db, lambda there: by_owner(there, CANCEL)) as pool:
+        taken = pool.submit(alone, lambda there: ask(there, to_send, message)[0])
+    assert taken.result() == 0
+    state = "select state, reason, tried_at from private.message where id = %s"
+    assert ask(admin_db, state, message) == ("not_sent", "replaced", None)
