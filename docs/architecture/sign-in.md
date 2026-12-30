@@ -24,7 +24,8 @@ and authenticator codes follow the standard (RFC 6238).
 - The cookie is `__Host-ct`, `Secure`, `HttpOnly` and `SameSite=Lax`, so page code can't read it and it belongs to one app.
 - Each request reads the session, the user, the role and the plan **fresh**. Turning a user off, or changing a role, works on
   their next tap.
-- A new token is made at sign-in, after the second step, and when the role changes. The old one stops at once.
+- A new token is made at sign-in and after the second step (M1.2b), and when the role changes (M1.5b). The old one stops at once. The new role doesn't wait for
+  that: it works on the next request.
 - Unused for 12 hours (lenders) or 30 minutes (staff): signed out. After 30 days, always. When it was last used is written down once a minute at most.
 - One function answers whose token it is and what they may do: `private.who_is_it`. Turning someone off deletes their sessions in the same transaction, so
   turning them on again brings none back.
