@@ -103,7 +103,7 @@ class UsersSerializer(serializers.Serializer[object]):
 _JOINERS = {"\u200c", "\u200d"}
 
 
-def _can_be_read(name: str) -> None:
+def can_be_read(name: str) -> None:
     """On one line, with a letter, and without the signs that turn a text around or hide in it."""
     kinds = [unicodedata.category(char) for char in name if char not in _JOINERS]
     hides = UNSEEN.search(name) or {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"} & set(kinds)
@@ -140,7 +140,7 @@ class InviteAgainSerializer(ForgotPasswordSerializer):
 
 
 class NewUserSerializer(InviteAgainSerializer):
-    name = serializers.CharField(max_length=100, validators=[_can_be_read])
+    name = serializers.CharField(max_length=100, validators=[can_be_read])
     phone = PhoneField(required=False, max_length=30)
     role = serializers.UUIDField()
     branches = ShortList(child=serializers.UUIDField(), min_length=1, max_length=200)
@@ -220,7 +220,7 @@ class UsersView(ApiView):
                 "places": {"used": used, "most": most, "each_branch": each_branch, "branches": branches},
                 "users": [_user(row) for row in execute(_USERS)],
                 "roles": [
-                    {"id": role, "name": name, "access": _access(json.loads(levels), plan)}
+                    {"id": role, "name": name, "access": access_of(json.loads(levels), plan)}
                     for role, name, levels in execute(_ROLES)
                 ],
             }
@@ -248,7 +248,7 @@ class UsersView(ApiView):
         return Response({"id": user}, status=201)
 
 
-def _access(given: Mapping[str, str], plan: frozenset[Feature]) -> dict[str, Level]:
+def access_of(given: Mapping[str, str], plan: frozenset[Feature]) -> dict[str, Level]:
     levels = levels_now(plan, given, in_charge=False)
     return {feature: levels.get(feature, Level.NO) for feature in Feature}
 
@@ -316,7 +316,7 @@ class UserView(ApiView):
                 "phone": hidden(phone),
                 "role": role,
                 "role_id": role_id,
-                "access": _access(json.loads(levels), in_the_plan(self.person.caller.company_id)),
+                "access": access_of(json.loads(levels), in_the_plan(self.person.caller.company_id)),
                 "branches": branches,
                 "branch_ids": branch_ids,
                 "status": status,

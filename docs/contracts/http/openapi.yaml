@@ -205,6 +205,131 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /roles:
+    get:
+      operationId: roles
+      tags: [users]
+      summary: The roles of this lender, and how many users have each
+      description: For the owner only. The owner's own role is not one of them, because nobody can change it.
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: The roles, and the features that the plan has
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Roles' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      operationId: makeRole
+      tags: [users]
+      summary: Make a role
+      description: 'For the owner only, who is asked again first: NOT_CONFIRMED.'
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveRole' }
+      responses:
+        '201':
+          description: Made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedRole' }
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: ROLE_NAME_IN_USE, or TOO_MANY_ROLES when there are 50. Or CONFLICT, for the Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown. Also a feature that the plan does not have
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /roles/{id}:
+    post:
+      operationId: changeRole
+      tags: [users]
+      summary: Change what a role is called and what it can do
+      description: >-
+        For the owner only, who is asked again first: NOT_CONFIRMED. It works on the next request of everyone who has the role. A ready-made
+        role becomes one of the lender's own, with another id, and nothing changes at another lender.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the role, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveRole' }
+      responses:
+        '200':
+          description: Changed, or it was so already
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedRole' }
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: ROLE_NAME_IN_USE. Or CONFLICT when this lender does not have the role (any more)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown. Also a feature that the plan does not have
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /roles/{id}/take-away:
+    post:
+      operationId: takeRoleAway
+      tags: [users]
+      summary: Take away a role that nobody has
+      description: >-
+        For the owner only, who is asked again first: NOT_CONFIRMED. A ready-made role stays. When the lender had changed one, the ready-made one
+        is there again.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the role, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: Taken away
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: ROLE_IN_USE when someone has it, also someone who is off. Or CONFLICT when it is not there any more, or is ready-made
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /users/{id}:
     get:
       operationId: user
@@ -256,7 +381,7 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '409':
-          description: CONFLICT. This user was turned off meanwhile, or is not one that can be changed
+          description: CONFLICT. This user is invited, is the owner, or is not there
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1309,6 +1434,56 @@ components:
               id: { type: string, format: uuid }
               name: { type: string }
               access: { $ref: '#/components/schemas/LenderAccess' }
+    Roles:
+      type: object
+      required: [features, roles]
+      properties:
+        features:
+          type: array
+          description: What the plan has. A role can't get another one
+          items:
+            type: string
+            enum: [collections, borrowers, applications, approve, loans, late_loans, checks, network, reports, loan_settings, billing]
+        roles:
+          type: array
+          items:
+            type: object
+            required: [id, name, access, ready_made, made_from, users, users_off]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              access: { $ref: '#/components/schemas/LenderAccess' }
+              ready_made: { type: boolean, description: The same for every lender. A change makes a copy }
+              made_from: { type: [string, 'null'], description: The name of the ready-made role that this lender changed into this one }
+              users: { type: integer, description: 'Who has it: active, invited or paused' }
+              users_off: { type: integer, description: Who is off and still has it }
+    SaveRole:
+      type: object
+      additionalProperties: false
+      required: [name, access]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        access:
+          type: object
+          description: "One that isn't there is a no"
+          additionalProperties: false
+          properties:
+            collections: { type: string, enum: ['no', see, change] }
+            borrowers: { type: string, enum: ['no', see, change] }
+            applications: { type: string, enum: ['no', see, change] }
+            approve: { type: string, enum: ['no', change] }
+            loans: { type: string, enum: ['no', see, change] }
+            late_loans: { type: string, enum: ['no', see, change] }
+            checks: { type: string, enum: ['no', change] }
+            network: { type: string, enum: ['no', see, change] }
+            reports: { type: string, enum: ['no', see] }
+            loan_settings: { type: string, enum: ['no', see, change] }
+            billing: { type: string, enum: ['no', see, change] }
+    SavedRole:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
     User:
       type: object
       required: [id, name, phone, is_owner, role, branches, status, last_sign_in_at, invitation]
@@ -1681,6 +1856,9 @@ components:
         - NOT_CONFIRMED
         - NO_USERS_LEFT
         - EMAIL_IN_USE
+        - ROLE_NAME_IN_USE
+        - ROLE_IN_USE
+        - TOO_MANY_ROLES
         - INTERNAL
         - UNAVAILABLE
     Problem:
