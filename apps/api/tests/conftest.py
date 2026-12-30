@@ -150,6 +150,22 @@ def token_of(name: str) -> str:
     return (name.replace(" ", "-") + "-").ljust(43, "x")
 
 
+APP_SECRET = "ab" * 20
+
+
+@pytest.fixture
+def has_app(people: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> None:
+    """Sarah, a main admin, has an authenticator app."""
+    admin_db.execute(
+        """
+        insert into private.authenticator (staff_user_id, secret_id, challenge_id, proven_at)
+        select id, vault.create_secret(%s, 'authenticator of Sarah'), gen_random_uuid(), now()
+        from app.staff_user where name = 'Sarah Nambi'
+        """,
+        (APP_SECRET,),
+    )
+
+
 @pytest.fixture
 def people(database: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> Iterator[None]:
     with admin_db.transaction():
