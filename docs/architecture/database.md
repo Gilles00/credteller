@@ -52,6 +52,8 @@ grant select, insert on app.follow_up to ct_lender;
 
 - `company_id` on every row that belongs to a lender, first in its indexes, and part of every reference between them.
 - `using` says which rows can be seen; `with check` says which can be written. Always both.
+- A table with a `branch_id` adds `and branch_id in (select private.my_branches())` to both. Then a user sees and writes only in the branches they work
+  in, also when the code forgets it.
 - Grant the least: no `delete` on anything about money (D49), `update` only on the columns that may change.
 - Rows that never change (repayments, reports, audit) also get the trigger `private.forbid_change()`.
 - The same pull request adds tests to `supabase/tests/`: the lender sees theirs, another lender sees nothing and can't write,
@@ -102,5 +104,6 @@ network needs, and nothing more, to `register`: the person, amounts, dates and s
 | A moment | `timestamptz`, stored in UTC, shown in Africa/Kampala |
 | A due date | `date`, the day in Kampala |
 | A phone number | `text`, like `+256772123456` |
+| A name of someone or something | `app.name`: one line, with nothing around it, 200 characters at most |
 | A choice | `text` with a `check`, so that a new choice is a small migration |
 | An id | `uuid`. People see the lender's own numbers (F20), never these |

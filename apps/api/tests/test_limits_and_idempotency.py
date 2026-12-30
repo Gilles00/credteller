@@ -71,13 +71,12 @@ def _probe(admin_db: Admin) -> Iterator[None]:
         create policy lender on app.probe for all to ct_lender
           using (company_id = (select private.company_id()))
           with check (company_id = (select private.company_id()));
-        grant usage on schema app to ct_lender;
         grant select, insert on app.probe to ct_lender;
         grant usage on sequence app.probe_id_seq to ct_lender;
         """
     )
     yield
-    admin_db.execute("drop table app.probe; revoke usage on schema app from ct_lender")
+    admin_db.execute("drop table app.probe")
     admin_db.execute("truncate private.rate_limit, private.idempotency_key")
 
 
