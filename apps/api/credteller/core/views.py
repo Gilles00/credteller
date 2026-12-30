@@ -143,7 +143,8 @@ class ApiView(APIView):
         if self.access is Access.CLOCK or self.from_anywhere:
             return
         apps = (self.only_app,) if self.only_app else APPS.get(self.access, settings.APP_ORIGINS)
-        if not comes_from(request, [settings.APP_ORIGINS[app] for app in apps]):
+        mine = {settings.APP_ORIGINS[app] for app in apps}
+        if not comes_from(request, mine, set(settings.APP_ORIGINS.values()) - mine):
             raise ApiError("NOT_ALLOWED")
 
     def _count_visitor(self, request: HttpRequest) -> None:
