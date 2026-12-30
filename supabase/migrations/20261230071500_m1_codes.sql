@@ -206,7 +206,7 @@ begin
   state := case when wait > 0 then 'locked' else 'try' end;
   id := v_challenge.id;
   words := private.words_for_code(p_kind, v_challenge.purpose);
-  can_be_right := v_challenge.email is not null and private.went_out(v_challenge.message_id);
+  can_be_right := private.went_out(v_challenge.message_id) and v_challenge.email is not null; -- asked for nobody too
   return next;
 end;
 $$;
@@ -322,10 +322,11 @@ declare
   v_passed pg_catalog.uuid[] := '{}'::pg_catalog.uuid[];
 begin
   -- Everyone who is half way in with this address, in one order. Who is getting in at this moment has a session once we are
-  -- past this, and it ends below with the others.
+  -- past this, and it ends below with the others. Only after the code: before it, the time of waiting would tell who is known.
   perform from private.login_challenge c
   where c.kind = p_kind and c.email = (select o.email from private.login_challenge o
-    where o.browser_hash = p_browser_hash and o.kind = p_kind)
+    where o.browser_hash = p_browser_hash and o.kind = p_kind and o.purpose = 'new_password' and o.step = 'proven'
+      and o.good_until > pg_catalog.now())
   order by c.id for update;
   select * into v_challenge from private.login_challenge c
   where c.browser_hash = p_browser_hash and c.kind = p_kind and c.purpose = 'new_password' and c.step = 'proven'

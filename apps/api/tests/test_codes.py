@@ -124,6 +124,16 @@ def test_a_new_password_also_ends_a_session_that_is_being_made(admin_db: Connect
     assert (sessions(admin_db, "thief"), sessions(admin_db, "owner after it")) == (0, 1)
 
 
+def test_a_new_password_waits_for_whatever_else_ends_sessions(admin_db: Connection, password: UUID) -> None:
+    start(admin_db, "owner", purpose="new_password")
+    sent(admin_db)
+    assert right(admin_db, "owner") == "new_password"
+    lock = "select pg_advisory_xact_lock(private.sessions_lock(id)) from app.user where name = 'Brian Kato'"
+    with meanwhile(admin_db, lambda there: there.execute(lock)) as pool:
+        saved = pool.submit(alone, lambda there: new_password(there, "owner"))
+    assert saved.result() == "signed_in"
+
+
 def test_of_two_new_passwords_at_the_same_moment_one_is_set(admin_db: Connection, password: UUID) -> None:
     for browser in ("one", "two"):
         start(admin_db, browser, purpose="new_password")
