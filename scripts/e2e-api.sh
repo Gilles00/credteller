@@ -23,7 +23,14 @@ if [[ -z $ADMIN ]]; then
   for file in $(migrations "$ROOT"); do sql -U postgres -1 -f "$file"; done
   ADMIN="postgresql://postgres@127.0.0.1:$PORT/postgres"
 fi
-[[ $ADMIN =~ @(127\.0\.0\.1|localhost): ]] || { echo "Only a database on this machine." >&2; exit 1; }
+# It changes a password and adds people, so only a throwaway database on this machine: the whole address has to fit, nothing
+# around it may lead elsewhere, and one that has a name (credteller-dev, credteller-staging) is never it.
+unset PGHOST PGHOSTADDR PGPORT PGSERVICE PGSERVICEFILE
+[[ $ADMIN =~ ^postgresql://postgres(:[a-z]+)?@(127\.0\.0\.1|localhost):[0-9]+/postgres$ ]] ||
+  { echo "Only a database on this machine." >&2; exit 1; }
+name=$(psql -X -A -t -d "$ADMIN" -c "select shobj_description(oid, 'pg_database') from pg_database where datname = current_database()")
+[[ $name != credteller-* ]] || { echo "This database is $name, and not a throwaway one." >&2; exit 1; }
+[[ ${1:-} != --check ]] || exit 0
 
 cd "$ROOT/apps/api"
 export DJANGO_SETTINGS_MODULE=credteller.settings.dev
