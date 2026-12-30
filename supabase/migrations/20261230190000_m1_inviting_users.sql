@@ -35,7 +35,7 @@ end;
 $$;
 
 insert into audit.kind (action, about, fields) values
-  ('user_invited', 'user', '{name,email,role,branches}'), ('user_invited_again', 'user', '{email}'),
+  ('user_invited', 'user', '{name,email,role,branches,branch_count}'), ('user_invited_again', 'user', '{email}'),
   ('user_invitation_cancelled', 'user', '{name,email}'), ('user_joined', 'user', '{}');
 
 -- What the plan of a lender gives. The same for everyone, until M7 reads the plan.
@@ -69,7 +69,7 @@ language sql stable security definer set search_path = ''
 as $$ select p.* from private.places_of(private.company_id()) p where private.is_owner() $$;
 
 -- `delivery` is for who is invited: waiting, sent, arrived, did_not_arrive (the email company says so, and `reason` why),
--- not_sent (we didn't), or ended.
+-- not_sent (we didn't, and the owner needn't know why), or ended.
 create function private.my_users() returns table (id uuid, name text, phone text, is_owner boolean, role text, branches text[],
   status text, last_sign_in_at timestamptz, email text, sent_at timestamptz, delivery text, reason text)
 language sql stable security definer set search_path = ''
@@ -80,7 +80,7 @@ as $$
       when m.state in ('did_not_arrive', 'not_sent') then m.state
       when i.good_until > pg_catalog.now() then coalesce(m.state, 'sent')
       else 'ended' end,
-    case when u.status = 'invited' and m.state in ('did_not_arrive', 'not_sent') then m.reason end
+    case when u.status = 'invited' and m.state = 'did_not_arrive' then m.reason end
   from app.user u
     left join app.role r on r.id = u.role_id
     left join private.last_sign_in l on l.user_id = u.id
@@ -115,6 +115,30 @@ begin
 end;
 $$;
 
+-- An endpoint has looked at these before. Here once more, because the table's own check would put the whole row in the
+-- database's log.
+create function private.check_new_user(p_name text, p_email text, p_phone text) returns void
+language plpgsql immutable set search_path = ''
+as $$
+begin
+  if coalesce(p_name <> pg_catalog.btrim(p_name) or pg_catalog.length(p_name) not between 1 and 200 or p_name ~ '[[:cntrl:]]', true)
+    or coalesce(p_email <> pg_catalog.lower(p_email) or p_email !~ '^[^@[:space:]]+@[^@[:space:]]+$' or pg_catalog.length(p_email) > 254, true)
+    or p_phone !~ '^[+][1-9][0-9]{7,14}$' then
+    raise exception using errcode = '22023', message = 'NOT_A_USER';
+  end if;
+end;
+$$;
+
+-- What the record says of the branches: their names, or how many there are when that is too much for one line.
+create function private.branches_for_record(p_user uuid) returns jsonb
+language sql stable set search_path = ''
+as $$
+  select case when pg_catalog.length(pg_catalog.to_jsonb(b.names)::pg_catalog.text) <= 1500
+    then pg_catalog.jsonb_build_object('branches', b.names)
+    else pg_catalog.jsonb_build_object('branch_count', pg_catalog.cardinality(b.names)) end
+  from (select private.branches_of(p_user) as names) b
+$$;
+
 -- A new user, who takes a place at once. `state`: invited, or why not: email_taken, full, no_such_role, no_such_branch.
 create function private.invite_user(p_name text, p_email text, p_phone text, p_role uuid, p_branches uuid[])
 returns table (state text, id uuid)
@@ -127,6 +151,7 @@ begin
   if not private.is_owner() then
     raise exception using errcode = '42501', message = 'ONLY_THE_OWNER';
   end if;
+  perform private.check_new_user(p_name, p_email, p_phone);
   -- One after another for each lender, so that two never both see the last place, or one address.
   perform from app.company c where c.id = v_company for no key update;
   select r.name into v_role from private.my_roles() r where r.id = p_role;
@@ -146,7 +171,7 @@ begin
     insert into app.user_branch (company_id, user_id, branch_id) select distinct v_company, id, g.branch from pg_catalog.unnest(p_branches) g (branch);
     perform private.send_user_invitation(id);
     perform private.write_down('user_invited', id, null, pg_catalog.jsonb_build_object('name', p_name, 'email', p_email,
-      'role', v_role, 'branches', pg_catalog.to_jsonb(private.branches_of(id))));
+      'role', v_role) || private.branches_for_record(id));
     state := 'invited';
   end if;
   return next;
@@ -165,6 +190,7 @@ begin
   if not private.is_owner() then
     raise exception using errcode = '42501', message = 'ONLY_THE_OWNER';
   end if;
+  perform private.check_new_user('-', p_email, null);
   perform from app.company c where c.id = v_company for no key update;
   select u.email into v_before from app.user u
   where u.id = p_user and u.company_id = v_company and u.status = 'invited' and not u.is_owner for update;
@@ -207,6 +233,65 @@ end;
 $$;
 grant execute on function private.my_places(), private.my_users(), private.my_roles(), private.invite_user(text, text, text, uuid, uuid[]),
   private.invite_again(uuid, text), private.cancel_invitation(uuid) to ct_lender;
+
+-- An invitation that is gone, because it was sent again, cancelled or corrected, isn't sent any more if it still waits.
+create function private.stop_its_message() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.message_not_sent(old.message_id, 'replaced');
+  return null;
+end;
+$$;
+create trigger message_stops after delete on private.user_invitation for each row execute function private.stop_its_message();
+
+-- What counts together for one address in an hour. Otherwise someone could use up the codes with which somebody signs in.
+create function private.counted_as(p_kind text) returns text
+language sql immutable set search_path = ''
+as $$
+  select case when p_kind in ('confirm_code', 'staff_confirm_code') then 'confirm'
+    when p_kind in ('invitation', 'staff_invitation') then 'invitation'
+    when p_kind = 'join_code' then 'join'
+    else 'other' end
+$$;
+
+-- As before (M1.2b), with these counts. Invitations count for each lender apart, so that none sees what another one sent.
+create or replace function private.message_to_send(p_id uuid, p_most_to_one integer, p_most_a_day integer)
+returns table (kind text, sent_to text, names jsonb, secret_id uuid)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_message private.message;
+  v_reason pg_catalog.text;
+begin
+  -- One worker after another, so that two never both see room for one more. Only this function waits for this row.
+  perform 1 from private.job j where j.name = 'send_code' for no key update;
+  select * into v_message from private.message m where m.id = p_id and m.state = 'waiting';
+  if not found then
+    return;
+  end if;
+  if pg_catalog.lower(v_message.sent_to) like '%.invalid' then
+    v_reason := 'nobody';
+  elsif v_message.good_until <= pg_catalog.now() then
+    v_reason := 'too_late';
+  elsif (select pg_catalog.count(*) from private.message m
+      where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to) and m.id <> p_id
+        and private.counted_as(m.kind) = private.counted_as(v_message.kind)
+        and (private.counted_as(m.kind) <> 'invitation' or m.company_id is not distinct from v_message.company_id)
+        and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 hour') >= p_most_to_one then
+    v_reason := 'too_many';
+  elsif (select pg_catalog.count(*) from private.message m
+      where m.id <> p_id and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 day') >= p_most_a_day then
+    v_reason := 'too_many_today';
+  end if;
+  if v_reason is not null then
+    perform private.message_not_sent(p_id, v_reason);
+    return;
+  end if;
+  update private.message m set tried_at = pg_catalog.now() where m.id = p_id;
+  return query select v_message.kind, v_message.sent_to, v_message.names, v_message.secret_id;
+end;
+$$;
 
 -- The owner hears it when an invitation came back (R28), if it is still the one that counts.
 create function private.tell_owner_it_came_back() returns trigger

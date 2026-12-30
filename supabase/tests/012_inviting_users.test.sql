@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(92);
+select plan(112);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -196,6 +196,55 @@ update private.user_invitation set good_until = now() where id = pg_temp.link('a
 select is(pg_temp.types('two'), 'ended', 'joins nobody after the 3 days');
 select is(pg_temp.delivery('allan'), 'ended', 'as the owner sees');
 select is((select status from app.user where id = pg_temp.user('allan')), 'invited', 'they still wait');
+
+select is(pg_temp.starts((select link from allans), 'three'), 'ended 0', 'nor does the link of before send another code');
+
+-- Someone who works at one lender joins another with the same address.
+update app.user set status = 'off' where email = 'ritah@example.com' and company_id = pg_temp.id('01');
+insert into app.user (id, company_id, role_id, status, name, email) select pg_temp.id('0e'), pg_temp.id('02'), pg_temp.role('Cashier'), 'active', 'Joan', 'joan@example.com';
+select is(pg_temp.kato(pg_temp.inviting('joan')), 'invited', 'who works elsewhere is invited');
+create temp table joan as select u.id, i.id as link from private.user_invitation i join app.user u on u.id = i.user_id where u.email = 'joan@example.com';
+select is(pg_temp.starts((select link from joan), 'joan'), 'code 0', 'gets a code');
+select pg_temp.goes_out();
+select is(pg_temp.types('joan'), 'signed_in', 'and joins');
+select results_eq($$select user_id = (select id from joan) from private.session where token_hash = sha256('joan session')$$, array[true], 'here, and not there');
+select is((select count(*) from private.session where user_id = pg_temp.id('0e')), 0::bigint, 'where nothing changed');
+
+-- The emails that one can cause.
+create function pg_temp.puts(p_kind text, p_company text default '') returns uuid language plpgsql as $$
+begin
+  perform set_config('ct.company_id', p_company, true);
+  return private.put_message(case when p_kind like '%invitation' then 'send_notice' else 'send_code' end, p_kind, 'victim@example.com', '{}', '15 minutes');
+end $$;
+create function pg_temp.sends(p_id uuid) returns text language sql as $$
+  select coalesce((select 'sent' from private.message_to_send(p_id, 2, 1000)), (select reason from private.message where id = p_id)) $$;
+select pg_temp.sends(pg_temp.puts('invitation', pg_temp.id('01')::text)) from generate_series(1, 2);
+select is(pg_temp.sends(pg_temp.puts('invitation', pg_temp.id('01')::text)), 'too_many', 'one lender sends only so many to one address');
+select is(pg_temp.sends(pg_temp.puts('invitation', pg_temp.id('02')::text)), 'sent', 'which another lender doesn''t notice');
+select is(pg_temp.sends(pg_temp.puts('join_code')), 'sent', 'nor does a code for joining');
+select pg_temp.sends(pg_temp.puts('join_code'));
+select is(pg_temp.sends(pg_temp.puts('join_code')), 'too_many', 'which has a count of its own');
+select is(pg_temp.sends(pg_temp.puts('sign_in_code')), 'sent', 'and signing in still works');
+select is(pg_temp.sends(pg_temp.puts('confirm_code')), 'sent', 'as does being asked again');
+update private.message set state = 'not_sent', reason = 'too_many', sent_at = null, carrier = null where id = (select message_id from private.user_invitation where user_id = pg_temp.user('allan'));
+select is(pg_temp.delivery('allan'), 'not_sent', 'the owner sees that we sent nothing, and not why');
+select pg_temp.kato(pg_temp.again('allan', 'allan@example.com'));
+create temp table waits as select message_id as id from private.user_invitation where user_id = pg_temp.user('allan');
+select is(pg_temp.kato(pg_temp.again('allan', 'allan.b@example.com')), 'sent', 'a wrong address is corrected in time');
+select results_eq('select state, reason from private.message m join waits using (id)', $$values ('not_sent', 'replaced')$$, 'and then the first one isn''t sent');
+update waits set id = (select message_id from private.user_invitation where user_id = pg_temp.user('allan.b'));
+select is(pg_temp.kato(pg_temp.cancelling('allan.b')), 'true', 'nor');
+select results_eq('select state, reason from private.message m join waits using (id)', $$values ('not_sent', 'replaced')$$, 'one that is cancelled');
+
+-- What an endpoint should have refused.
+select is(pg_temp.kato(format('select private.invite_again(%L, %L)', pg_temp.user('moses.t'), e)), 'NOT_A_USER', 'no line in the log has the row: ' || coalesce(e, 'null'))
+from unnest(array['Moses@example.com', 'moses', null]) e;
+
+-- Many branches.
+insert into app.branch (company_id, name) select pg_temp.id('01'), 'A branch with a long name, number ' || n from generate_series(1, 90) n;
+select is(pg_temp.kato(format('select state from private.invite_user(''Many'', ''many@example.com'', null, %L, array(select id from app.branch where company_id = %L))',
+  pg_temp.role('Cashier'), pg_temp.id('01'))), 'invited', 'someone can work in many branches');
+select is((select new ->> 'branch_count' from audit.entry where new ->> 'name' = 'Many'), '92', 'and then the record says how many');
 
 select * from finish();
 rollback;

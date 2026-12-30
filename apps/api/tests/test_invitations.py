@@ -1,4 +1,4 @@
-"""Joining with an invitation: two at the same moment. The rest is in supabase/tests/010_invitations.test.sql."""
+"""Joining with an invitation: two at the same moment. The rest is in supabase/tests, 010 and 012."""
 
 from __future__ import annotations
 

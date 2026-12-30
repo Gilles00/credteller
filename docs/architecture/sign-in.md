@@ -89,7 +89,9 @@ Lenders' users and staff join by a link in an email (D69). It works once, for 3 
   (`private.places_of`). Cancelling takes the person's row away: they never got in, and the record keeps who it was.
 - They join with the link and then a code to the same address (`private.start_join`). The code is one of signing in, with the same tries, lock and browser: `private.login_challenge` with the purpose
   `join`. When it is right they are a user, and signed in (`private.join_lender`). A link that was sent again, cancelled or too old meanwhile joins nobody, also with a right code.
-- When the email company says that an invitation didn't arrive, the owner gets an email about it.
+- When the email company says that an invitation didn't arrive, the owner gets an email about it. When we didn't send it ourselves, the list says only that, and not why.
+- Invitations, codes for joining and codes for signing in each have a count of their own for one address (`private.counted_as`), and invitations one for each lender. So nobody uses up the codes
+  of someone who works elsewhere, or sees that they do. An invitation that was replaced or cancelled while it still waited isn't sent.
 - **The first main admin** has nobody who can invite them. Who keeps the database runs `private.invite_first_main_admin(name, email)`. It refuses as soon as a main admin has
   joined, also when that one is turned off.
 
