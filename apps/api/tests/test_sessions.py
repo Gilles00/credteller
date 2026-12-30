@@ -282,6 +282,13 @@ def test_a_change_comes_only_from_our_own_app(headers: Mapping[str, str], status
         assert as_("Brian Kato").get("/v1/me").status_code == 200
 
 
+@pytest.mark.parametrize(("app", "status"), [("console", 204), ("lender", 403), ("web", 403)])
+def test_staff_change_things_only_from_the_console(app: str, status: int) -> None:
+    """A browser that says only which app it is on, without Sec-Fetch-Site."""
+    headers = {"Origin": settings.APP_ORIGINS[app]}
+    assert sign_out("Peace Akello", "/v1/staff/sign-out", headers).status_code == status
+
+
 def test_that_is_looked_at_before_anything_else(admin_db: Admin) -> None:
     before = admin_db.execute("select last_used_at from private.session order by id").fetchall()
     admin_db.execute("update private.session set last_used_at = last_used_at - interval '5 minutes'")
