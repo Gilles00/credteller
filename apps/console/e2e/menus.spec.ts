@@ -142,6 +142,17 @@ test('who may still be signed in is told so, each time', async ({ page }) => {
   await expect(page).toHaveURL('/sign-in');
 });
 
+test('who tried too often is still told so when the wait is over', async ({ page }) => {
+  await page.clock.install();
+  await signInAs(page, SALES_REP);
+  await answers(page, 'sign-out', { ...problem(429, 'TOO_MANY_REQUESTS'), headers: { 'Retry-After': '30' } });
+  await page.goto('/today');
+  await out(page).click();
+  await expect(page.getByRole('main').getByText(STILL_IN)).toBeVisible();
+  await page.clock.runFor(40_000);
+  await expect(page.getByRole('main').getByText('Try again before you leave.')).toBeVisible();
+});
+
 test('a failure to sign out shows also on the page that was opened since', async ({ page }) => {
   await signInAs(page, SALES_REP);
   let fail = (): void => undefined;

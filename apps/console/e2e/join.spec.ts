@@ -50,6 +50,10 @@ test('who was invited reads the rules, chooses a password and goes on to sign in
   // What a server writes down: neither is in an address or a header.
   expect(told.length).toBeGreaterThan(5);
   expect(told.filter((one) => /made-up_proof|horse|battery/.test(one))).toEqual([]);
+  await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
+  await signIn.click();
+  await expect(title(page, 'CredTeller staff')).toBeVisible();
+  await expect(page.locator('html[data-before]')).toHaveCount(0); // Loaded anew.
 });
 
 test('nothing is sent before the password is good, the same twice, and the rules are read', async ({ page }) => {
@@ -134,6 +138,10 @@ test('a link that has ended says what to do, and shows nothing of anyone', async
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
   await expect(page.locator('input')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
+  await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(title(page, 'CredTeller staff')).toBeVisible();
+  await expect(page.locator('html[data-before]')).toHaveCount(0); // Loaded anew.
 });
 
 test('half a link is as good as none', async ({ page }) => {

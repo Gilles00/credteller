@@ -5,7 +5,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import type { Answer } from '@credteller/api-client';
 
-import { troubleOf, type Trouble } from './trouble.tsx';
+import type { Trouble } from './trouble.tsx';
 import { useOneAtATime } from './waiting.ts';
 
 interface SignOut {
@@ -38,7 +38,9 @@ export function SignOutProvider({
       setFailed(undefined); // So that the same words are read out again.
       const answer = await ask();
       if (!answer.ok && answer.code !== 'NOT_SIGNED_IN') {
-        setFailed({ trouble: { ...troubleOf(answer), words: MAY_BE_IN }, on: window.location.pathname });
+        // Without a time, because these words stay true when the time is over.
+        const trouble = { code: answer.code, until: undefined, words: MAY_BE_IN };
+        setFailed({ trouble, on: window.location.pathname });
         return undefined;
       }
       // Loads the page anew, so that nothing of who was in stays in memory. The next one doesn't start where they were.

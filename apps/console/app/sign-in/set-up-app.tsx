@@ -185,7 +185,7 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
   useLayoutEffect(() => {
     // Only their hashes are kept, so nobody can show them again. The browser asks before it closes or loads anew, and the
     // way back leads here again: this page stands twice in its history. Who is quicker than that is asked by the browser,
-    // because the pages before this one are loaded anew: their links to signing in are plain ones.
+    // because the pages before this one are loaded anew: their links to signing in are plain ones. Safari on an iPhone doesn't ask.
     const ask = (event: BeforeUnloadEvent): void => {
       if (!leaves.current) event.preventDefault();
     };
