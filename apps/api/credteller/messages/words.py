@@ -104,7 +104,7 @@ _CODE = (
     f'color:{INK}">{{}}</p>'
 )
 # Tables and styles on each part, because mail programs know little else. No picture and nothing from another address:
-# opening the email tells nobody anything. Mailjet adds nothing either. Brevo may (docs/delivery/setup/accounts.md).
+# opening the email tells nobody anything. A company may add something: docs/delivery/setup/accounts.md.
 _HTML = f"""<!doctype html>
 <html lang="en">
 <head>
