@@ -11,7 +11,6 @@ import pytest
 from django.conf import settings
 from django.http.response import HttpResponseBase
 from django.test import Client, RequestFactory
-from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.core.access import Feature, Need, Only, Right, StaffFeature, by_method, change, see
@@ -32,6 +31,10 @@ def as_(name: str | None) -> Client:
     if name is not None:
         client.cookies[COOKIE] = token_of(name)
     return client
+
+
+def sign_out(name: str, path: str = "/v1/sign-out", headers: Mapping[str, str] = OWN) -> Any:
+    return as_(name).generic("POST", path, headers=headers)  # Without a body. Django's own post() sends an empty form.
 
 
 def opens(name: str | None, need: Need, access: Access = Access.LENDER, method: str = "GET") -> int:
@@ -148,7 +151,7 @@ def test_something_that_is_no_token_asks_the_database_nothing(token: str, monkey
 def test_a_lenders_token_opens_nothing_of_staff_nor_the_other_way_round() -> None:
     assert as_("Brian Kato").get("/v1/staff/me").status_code == 401
     assert as_("Sarah Nambi").get("/v1/me").status_code == 401
-    assert as_("Sarah Nambi").post("/v1/sign-out", headers=OWN).status_code == 401
+    assert sign_out("Sarah Nambi").status_code == 401
     assert as_("Sarah Nambi").get("/v1/staff/me").status_code == 200
 
 
@@ -173,7 +176,9 @@ def test_someone_who_is_turned_off_is_out_on_the_next_request(status: str, admin
         ("Sarah Nambi", "/v1/staff/me", "0 minutes", "30 days", 401),
     ],
 )
-def test_a_session_ends_by_itself(name: str, path: str, unused: str, age: str, status: int, admin_db: Admin) -> None:
+def test_a_session_ends_by_itself(  # noqa: PLR0917 - one line of the table above
+    name: str, path: str, unused: str, age: str, status: int, admin_db: Admin
+) -> None:
     admin_db.execute(
         "update private.session set last_used_at = now() - %s::interval, created_at = now() - %s::interval",
         (unused, age),
@@ -224,9 +229,8 @@ def test_the_same_for_staff(name: str, need: Need, status: int) -> None:
 
 def test_a_role_that_changes_works_on_the_next_request(admin_db: Admin) -> None:
     assert opens("Patience Atuhaire", change(Feature.CHECKS)) == 403
-    admin_db.execute(
-        "update app.user set role_id = (select id from app.role where name = 'Checker') where name = 'Patience Atuhaire'"
-    )
+    checker = "update app.user set role_id = (select id from app.role where name = 'Checker') where name = %s"
+    admin_db.execute(checker, ("Patience Atuhaire",))
     assert opens("Patience Atuhaire", change(Feature.CHECKS)) == 200
     assert opens("Patience Atuhaire", see(Feature.LOANS)) == 403
 
@@ -271,7 +275,7 @@ LENDER_APP = settings.APP_ORIGINS["lender"]
     ],
 )
 def test_a_change_comes_only_from_our_own_app(headers: Mapping[str, str], status: int, admin_db: Admin) -> None:
-    response = as_("Brian Kato").post("/v1/sign-out", headers=headers)
+    response = sign_out("Brian Kato", headers=headers)
     assert response.status_code == status
     if status == 403:
         assert response.json()["code"] == "NOT_ALLOWED"
@@ -281,7 +285,7 @@ def test_a_change_comes_only_from_our_own_app(headers: Mapping[str, str], status
 def test_that_is_looked_at_before_anything_else(admin_db: Admin) -> None:
     before = admin_db.execute("select last_used_at from private.session order by id").fetchall()
     admin_db.execute("update private.session set last_used_at = last_used_at - interval '5 minutes'")
-    as_("Brian Kato").post("/v1/sign-out", headers={"Sec-Fetch-Site": "cross-site"})
+    assert sign_out("Brian Kato", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert admin_db.execute("select count(*) from private.rate_limit").fetchall() == [(0,)]
     after = admin_db.execute("select last_used_at + interval '5 minutes' from private.session order by id").fetchall()
     assert after == before
@@ -308,19 +312,18 @@ def cookie(response: HttpResponseBase) -> dict[str, Any]:
     ("name", "path"), [("Patience Atuhaire", "/v1/sign-out"), ("Peace Akello", "/v1/staff/sign-out")]
 )
 def test_signing_out_ends_this_session_and_no_other(name: str, path: str, admin_db: Admin) -> None:
-    client = as_(name)
-    response = client.post(path, headers=OWN)
+    response = sign_out(name, path)
     assert (response.status_code, response.content) == (204, b"")
     # A browser only believes this for a `__Host-` cookie when all of it is right.
     assert cookie(response) == {"value": "", "max-age": 0, "path": "/", "secure": True, "samesite": "Lax", "domain": ""}
     # With the same token as before, as someone who had copied it.
-    assert as_(name).post(path, headers=OWN).status_code == 401
+    assert sign_out(name, path).status_code == 401
     assert admin_db.execute("select count(*) from private.session").fetchall() == [(5,)]
 
 
 def test_no_answer_and_no_line_in_the_log_has_the_token(capfd: pytest.CaptureFixture[str]) -> None:
     client = as_("Brian Kato")
-    answers = [client.get("/v1/me"), client.get("/v1/staff/me"), client.post("/v1/sign-out", headers=OWN)]
+    answers = [client.get("/v1/me"), client.get("/v1/staff/me"), sign_out("Brian Kato")]
     out, err = capfd.readouterr()
     assert json.loads(out.splitlines()[-1])["route"] == "v1/sign-out"
     for text in (out, err, *(answer.content.decode() + str(answer.headers) for answer in answers)):

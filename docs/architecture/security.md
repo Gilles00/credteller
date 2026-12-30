@@ -14,12 +14,12 @@ attacks on systems like this come from people who have an account, so the rules 
 | **Finding out who lent to a person** | The register has no reader. One function answers with counts (R8). Its answer has no place for a name | M9 |
 | **Trying a list of NINs** | Consent is needed for each check; limits for each user, lender and day; the same answer and time for "unknown"; staff see unusual numbers | M9, M11 |
 | **Putting a script in a page** (XSS) | React shows text as text; HTML from text is refused by the linter; a new nonce for each page, so that no other script runs | Now |
-| **Another site using someone's sign-in** (CSRF) | The cookie belongs to one app, `SameSite`, and a check of where the request comes from | M1 |
+| **Another site using someone's sign-in** (CSRF) | The cookie belongs to one app, `SameSite`, and a check of where the request comes from | Now |
 | **Guessing passwords and codes** | 5 tries, counted in the database for the person and not only the address; slow hashing; leaked passwords refused; a second step | M1 |
 | **Making us or a lender pay for SMS** | No sign-in, sign-up or invitation sends an SMS (D83). For the rest: limits for each number, lender and day; only Ugandan numbers at first; a stop button | M1, M7 |
 | **Using up our emails, or filling someone's inbox** | Limits for each email address, internet address and day; the same answer whether the address is known or not | M1 |
-| **Stealing a session** | Page code can't read the cookie; the database holds only hashes; short lives; one phone can be signed out | M1 |
-| **A cashier acting as the owner** | Role, plan and branch are checked on the server for each request, fresh. An endpoint that doesn't say who may open it stops the app from starting | Now, M1 |
+| **Stealing a session** | Page code can't read the cookie; the database holds only hashes; short lives; one phone can be signed out | Now; one phone M1.8 |
+| **A cashier acting as the owner** | Role, plan and branch are checked on the server for each request, fresh. An endpoint that doesn't say who may open it, and what each method needs, stops the app from starting | Now; the plan M7 |
 | **A false payment notice** | We always ask Pesapal ourselves, and compare amount, currency and reference | M7 |
 | **Paying once, getting twice** | Each payment, check, repayment and SMS has one id and is counted once, with the row locked | M4 to M9 |
 | **A dangerous file** | Type by content, size, a clean copy, random names, private buckets, links that end | M2 |
