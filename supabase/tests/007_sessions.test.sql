@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(56);
+select plan(63);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 
@@ -116,6 +116,24 @@ select is(pg_temp.me('ct_lender', 'e1'), null, 'staff are no lender''s users');
 select is(pg_temp.me('ct_staff', 'e2', ''), '("Peace Akello","Finance officer","Sarah Nambi")', 'staff learn who a main admin is');
 select is(pg_temp.me('ct_staff', '0a', ''), null, 'a lender''s user is no staff');
 
+-- A request holds on to its session while it works.
+create function pg_temp.hold(p_role text, p_actor text, p_session text) returns boolean
+language plpgsql as $$
+declare
+  v_answer boolean;
+begin
+  perform set_config('ct.actor_id', '6f1e1c1e-0000-4000-8000-0000000000' || p_actor, true),
+    set_config('ct.session_id', '6f1e1c1e-0000-4000-8000-0000000000' || p_session, true);
+  execute format('set local role %I', p_role);
+  v_answer := private.hold_session();
+  reset role;
+  return v_answer;
+end;
+$$;
+select ok(pg_temp.hold('ct_lender', '0a', 'f1'), 'a request holds on to its own session');
+select ok(pg_temp.hold('ct_staff', 'e1', 'f4'), 'also one of staff');
+select ok(not pg_temp.hold('ct_lender', '0b', 'f1'), 'and never to someone else''s');
+
 -- Signing out.
 create function pg_temp.sign_out(p_role text, p_actor text, p_session text) returns void
 language plpgsql as $$
@@ -132,6 +150,7 @@ select is(left(pg_temp.who('lender', 'brian'), 2), 'f1', 'stays');
 select lives_ok($$select pg_temp.sign_out('ct_lender', '0a', 'f1')$$, 'one''s own');
 select is(pg_temp.who('lender', 'brian'), null, 'ends at once');
 select is(left(pg_temp.who('lender', 'brian''s laptop'), 2), 'f2', 'on this phone only');
+select ok(not pg_temp.hold('ct_lender', '0a', 'f1'), 'and a request that was on its way finds it gone');
 select lives_ok($$select pg_temp.sign_out('ct_lender', '0a', 'f1')$$, 'twice does no harm');
 select lives_ok($$select pg_temp.sign_out('ct_staff', 'e3', 'f6')$$, 'staff too');
 select is(pg_temp.who('staff', 'esther'), null, 'are signed out');
@@ -143,8 +162,17 @@ select is(pg_temp.who('lender', t), null, format('someone who is turned off is o
 select is(pg_temp.me('ct_lender', '0b'), null, 'and has no name here');
 update app.user set status = 'active' where name = 'Patience Atuhaire';
 select is(pg_temp.who('lender', 'patience'), null, 'and still out when they are turned on again');
+update app.user set status = 'off' where name = 'Patience Atuhaire';
+insert into private.session (token_hash, user_id) values (pg_temp.hash('patience late'), '6f1e1c1e-0000-4000-8000-00000000000b');
+update app.user set status = 'active' where name = 'Patience Atuhaire';
+select is(pg_temp.who('lender', 'patience late'), null, 'also with a session that was made meanwhile');
+update app.user set status = 'active' where name = 'Brian Kato';
+select is(left(pg_temp.who('lender', 'brian''s laptop'), 2), 'f2', 'and saving what they were already signs nobody out');
 update app.staff_user set status = 'off' where name = 'Peace Akello';
 select is((select string_agg(right(id::text, 2), ' ' order by id) from private.session), 'f2 f4', 'the same for staff, and nobody else is signed out');
+insert into private.session (token_hash, staff_user_id) select pg_temp.hash('peace late'), id from app.staff_user where name = 'Peace Akello';
+update app.staff_user set status = 'active' where name = 'Peace Akello';
+select is(pg_temp.who('staff', 'peace late'), null, 'nor comes back with a session that was made meanwhile');
 -- Also when the rows were still there.
 alter table app.staff_user disable trigger signed_out_everywhere;
 update app.staff_user set status = 'off' where name = 'Sarah Nambi';
@@ -176,8 +204,8 @@ select is_empty(
 select results_eq(
   $$select (p.proname || ' ' || r) collate "default" from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
     where p.pronamespace = 'private'::regnamespace
-      and p.proname in ('is_live', 'who_is_it', 'lender_me', 'staff_me', 'end_session', 'end_sessions_of_person') and has_function_privilege(r, p.oid, 'execute') order by 1$$,
-  array['end_session ct_lender', 'end_session ct_staff', 'lender_me ct_lender', 'staff_me ct_staff', 'who_is_it ct_public'], 'and each function is for who needs it');
+      and p.proname in ('is_live', 'who_is_it', 'hold_session', 'lender_me', 'staff_me', 'end_session', 'end_sessions_of_person') and has_function_privilege(r, p.oid, 'execute') order by 1$$,
+  array['end_session ct_lender', 'end_session ct_staff', 'hold_session ct_lender', 'hold_session ct_staff', 'lender_me ct_lender', 'staff_me ct_staff', 'who_is_it ct_public'], 'and each function is for who needs it');
 
 select * from finish();
 rollback;

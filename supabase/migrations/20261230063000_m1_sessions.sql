@@ -68,6 +68,21 @@ end;
 $$;
 grant execute on function private.who_is_it(text, bytea) to ct_public;
 
+-- The first thing that a request does in the transaction of its work, because the session can end after who_is_it answered.
+-- Holding on to the row makes signing out and turning off wait until the work is done. No session any more: no work. Signing
+-- out doesn't call this: it takes the row away itself, and two at the same moment would wait for each other.
+create function private.hold_session() returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform from private.session s
+  where s.id = private.session_id() and coalesce(s.user_id, s.staff_user_id) = private.actor_id()
+  for key share;
+  return found;
+end;
+$$;
+grant execute on function private.hold_session() to ct_lender, ct_staff;
+
 -- What an app shows of the person of this request: their name, their role, who can change it, and their business. Someone
 -- who is in charge has the role of that name.
 create function private.lender_me() returns table (name text, role text, owner text, business text)
@@ -102,7 +117,8 @@ as $$
 $$;
 grant execute on function private.end_session() to ct_lender, ct_staff;
 
--- Turned off or paused: signed out everywhere, whoever does it, and still so when they are turned on again.
+-- Turned off or paused: signed out everywhere, whoever does it. Turned on again too, so that a session that was being made
+-- while they were turned off doesn't come back with them.
 create function private.end_sessions_of_person() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -116,9 +132,9 @@ begin
 end;
 $$;
 create trigger signed_out_everywhere after update of status on app.user
-  for each row when (new.status <> 'active') execute function private.end_sessions_of_person();
+  for each row when (new.status is distinct from old.status) execute function private.end_sessions_of_person();
 create trigger signed_out_everywhere after update of status on app.staff_user
-  for each row when (new.status <> 'active') execute function private.end_sessions_of_person();
+  for each row when (new.status is distinct from old.status) execute function private.end_sessions_of_person();
 
 -- The nightly work takes out the ones that ended by themselves. The rest is as it was.
 create or replace function private.clean_up(p_most integer default 5000) returns void
