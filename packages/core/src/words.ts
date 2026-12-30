@@ -11,10 +11,10 @@ export interface Words {
 const OUR_SIDE: Words = { title: 'Something went wrong on our side', text: 'Try again in a few minutes.' };
 
 const WORDS: Readonly<Record<FailureCode, Words>> = {
-  NO_ANSWER: { title: 'CredTeller didn't answer', text: 'Check your internet.' },
+  NO_ANSWER: { title: "CredTeller didn't answer", text: 'Check your internet.' },
   NOT_SIGNED_IN: { title: 'You were signed out', text: 'Sign in again to go on.' },
-  NOT_ALLOWED: { title: 'You can't open this', text: 'Ask the person who gave you access if you need it.' },
-  NOT_FOUND: { title: 'We couldn't find this', text: 'Check the address, or go back and open it again.' },
+  NOT_ALLOWED: { title: "You can't open this", text: 'Ask the person who gave you access if you need it.' },
+  NOT_FOUND: { title: "We couldn't find this", text: 'Check the address, or go back and open it again.' },
   VALIDATION_FAILED: { title: 'Something needs a change', text: 'Check what you typed and try again.' },
   CONFLICT: { title: 'This was changed a moment ago', text: 'Open it again to see how it is now.' },
   TOO_LARGE: { title: 'This is too large to send', text: 'Make it smaller and try again.' },
