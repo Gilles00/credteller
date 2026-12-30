@@ -336,8 +336,9 @@ select is(pg_temp.what('brian@example.com'), 'not_sent too_many_from_there, wait
 select is((select string_agg(distinct left(visitor, 2), ' ') from private.message), 'aa bb', 'because each message says from where');
 insert into private.message (kind, sent_to, good_until, state, reason, tried_at) values ('test', 'refused@example.com', now(), 'not_sent', 'refused', now());
 set local role ct_worker;
-select is(private.emails_today(), 3, 'the worker sees how many went out today');
+select set_config('test.today', private.emails_today()::text, true);
 reset role;
+select is(current_setting('test.today'), '3', 'the worker sees how many went out today');
 update private.message set tried_at = tried_at - interval '1 day' where visitor like 'a%';
 select is(private.emails_today(), 1, 'and only those');
 
