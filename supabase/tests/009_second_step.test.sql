@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(94);
+select plan(95);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text language plpgsql as $$
@@ -49,7 +49,7 @@ select is((select string_agg(private.app_code('12345678901234567890', t / 30), '
 
 -- What a visitor asks.
 create function pg_temp.start(p_who text, p_browser text) returns text language sql as $$
-  select pg_temp.as_role('ct_public', format('select state from private.start_challenge(''staff'', ''sign_in'', %L, %L, %L, %L, null)', p_who || '@example.com',
+  select pg_temp.as_role('ct_public', format('select state from private.start_challenge(''staff'', ''sign_in'', %L, %L, %L, %L, null, repeat(''ab'', 32))', p_who || '@example.com',
     encode(pg_temp.hash(p_who), 'hex'), array(select p.id from private.password p join app.staff_user u on u.id = p.staff_user_id where u.email = p_who || '@example.com'), pg_temp.hash(p_browser)))
 $$;
 create function pg_temp.right(p_browser text) returns text language sql as $$
@@ -107,6 +107,7 @@ select is(pg_temp.app('someone else', pg_temp.phone('sarah', 1)), 'ended', 'nor 
 select is(pg_temp.app('s3', overlay(pg_temp.phone('sarah', 1) placing ' ' from 4 for 0)), 'right', 'the next one does, with a space too');
 select is(pg_temp.app('s3', pg_temp.phone('sarah', 1)), 'ended', 'once');
 select pg_temp.forget_step();
+delete from private.sign_in_try;
 select is(pg_temp.start('sarah', 's4') || ' ' || pg_temp.app('s4', pg_temp.phone('sarah', -2)), 'app wrong', 'one of a minute ago is too old');
 select is(pg_temp.app('s4', pg_temp.phone('sarah', -1)), 'right', 'one of half a minute ago is not');
 select pg_temp.forget_step();
@@ -116,6 +117,7 @@ select is(pg_temp.app('d1', pg_temp.phone('sarah')), 'wrong', 'hers opens nothin
 select is(pg_temp.start('peace', 'p1') || ' ' || pg_temp.right('p1'), 'code signed_in', 'other staff have no app');
 
 -- The codes that were written down.
+delete from private.sign_in_try;
 create temp table written as select private.new_spare_codes('6f1e1c1e-0000-4000-8000-0000000000e1') as codes;
 grant select on written to ct_public;
 select ok((select bool_and(c ~ '^([0-9a-f]{4}-){4}[0-9a-f]{4}$') and count(distinct c) = 8 from written, unnest(codes) c), 'eight, of 80 bits each');
@@ -124,7 +126,11 @@ select is(pg_temp.start('sarah', 's5') || ' ' || pg_temp.app('s5', (select upper
 select is(pg_temp.start('sarah', 's6') || ' ' || pg_temp.app('s6', (select codes[3] from written)), 'app wrong', 'once');
 create temp table his as select private.new_spare_codes('6f1e1c1e-0000-4000-8000-0000000000e3') as codes;
 select is(pg_temp.app('d1', (select codes[1] from his)), 'wrong', 'never to prove a new app');
+insert into private.rate_limit (name, counted_by, subject, ends_at, hits)
+select 'sign_in_for_one', 'address', encode(pg_temp.hash(who), 'hex'), now() + interval '1 hour', 3 from unnest(array['david', 'sarah']) who;
 select is(pg_temp.app('d1', pg_temp.phone('david')), 'right 8', 'which David does now');
+select is((select string_agg(hits::text, ' ' order by subject = encode(pg_temp.hash('david'), 'hex')) from private.rate_limit where name = 'sign_in_for_one'), '3 2',
+  'and what was asked for this address is taken back');
 select is(pg_temp.start('david', 'd2') || ' ' || pg_temp.app('d2', (select codes[4] from written)), 'app wrong', 'hers are not his');
 update written set codes = codes where private.new_spare_codes('6f1e1c1e-0000-4000-8000-0000000000e1') is not null;
 select is(pg_temp.app('s6', (select codes[4] from written)), 'wrong', 'new ones stop the old ones');
