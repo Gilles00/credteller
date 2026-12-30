@@ -1,0 +1,150 @@
+"""The words of every email, and the one layout they share (Figma, Users and roles 4a).
+
+The words are fixed. Only names come from people, and a name is shown as text: never as HTML, and never as something
+that a mail program makes a link of.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import unicodedata
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from uuid import UUID
+
+from django.conf import settings
+
+from credteller.messages.codes import code_of, token_of
+
+LONGEST_NAME = 80
+_LINKS = re.compile(r"([.:/@\\\u3002\uff61])(?=\S)")
+
+# From design/tokens (tests/test_message_words.py compares them). A mail program knows no variables.
+INK, GREY, LIGHT_GREY, PAPER, YELLOW = "#212121", "#616161", "#757575", "#FAFAFA", "#FEBB1B"
+
+
+@dataclass(frozen=True, slots=True)
+class Words:
+    """What one kind of message says. A subject is in the lists of the email company, so it never has the code."""
+
+    subject: str
+    title: str
+    text: str
+    button: str
+    small: str
+    why: str
+    app: str  # Where the button leads: which app, and which page of it.
+    page: str
+    has_code: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Email:
+    subject: str
+    text: str
+    html: str
+
+
+def _name(names: Mapping[str, str], which: str) -> str:
+    """A name as someone typed it, with nothing in it that can be tapped, hidden or turned around."""
+    clean = "".join(
+        " " if char.isspace() else char
+        for char in unicodedata.normalize("NFKC", names[which])
+        if char.isspace() or not unicodedata.category(char).startswith("C")
+    )
+    short = " ".join(_LINKS.sub(r"\1 ", clean).split())
+    return short if len(short) <= LONGEST_NAME else short[: LONGEST_NAME - 1].rstrip() + "…"
+
+
+def _sign_in_code(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your code for CredTeller",
+        title="Sign in to CredTeller",
+        text=f"Hello {_name(names, 'person')}, type this code where you are signing in, or tap the button:",
+        button="Sign in",
+        small=(
+            "The code and the button work once, for 15 minutes. If you didn't ask for them, ignore this email."
+            " CredTeller will never ask you for the code by phone."
+        ),
+        why="You get this email because someone typed this address to sign in.",
+        app="lender",
+        page="/sign-in/link",
+        has_code=True,
+    )
+
+
+# One for each kind of message that a database function puts in.
+KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {"sign_in_code": _sign_in_code}
+
+_TEXT = """{title}
+
+{text}
+{code}
+{button}: {link}
+
+{small}
+
+CredTeller by Loomatic Systems · {why}
+"""
+
+_FONT = "font-family:Inter,'Helvetica Neue',Arial,sans-serif"
+_CODE = (
+    '<p style="margin:0 0 20px;font-size:32px;line-height:40px;font-weight:600;letter-spacing:4px;'
+    f'color:{INK}">{{}}</p>'
+)
+# Tables and styles on each part, because mail programs know little else. No picture and nothing from another address:
+# opening the email tells nobody anything.
+_HTML = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
+<title>{{title}}</title>
+</head>
+<body style="margin:0;padding:0;background:{PAPER};{_FONT}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPER}">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;{_FONT}">
+<tr><td style="background:#FFFFFF;border-radius:16px;padding:32px">
+<p style="margin:0 0 20px;font-size:18px;line-height:32px;font-weight:600;color:{INK}">
+<span style="display:inline-block;width:32px;border-radius:8px;background:{YELLOW};font-size:14px;text-align:center"
+ aria-hidden="true">C</span>&nbsp; CredTeller</p>
+<h1 style="margin:0 0 20px;font-size:24px;line-height:32px;font-weight:600;color:{INK}">{{title}}</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:24px;color:{GREY}">{{text}}</p>
+{{code}}
+<a href="{{link}}" style="display:block;margin:0 0 20px;padding:12px 24px;border-radius:9999px;background:{YELLOW};
+color:{INK};font-size:16px;line-height:24px;font-weight:600;text-align:center;text-decoration:none">{{button}}</a>
+<p style="margin:0;font-size:12px;line-height:16px;color:{LIGHT_GREY}">{{small}}</p>
+</td></tr>
+<tr><td style="padding:20px 0 0;font-size:12px;line-height:16px;color:{LIGHT_GREY}">
+CredTeller by Loomatic Systems · {{why}}</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+def write(kind: str, names: Mapping[str, str], secret_id: UUID) -> Email:
+    words = KINDS[kind](names)
+    code = code_of(secret_id) if words.has_code else ""
+    spaced = f"{code[:3]} {code[3:]}".strip()  # As in Figma. Whoever reads the code takes the space out.
+    parts = {
+        "title": words.title,
+        "text": words.text,
+        "button": words.button,
+        "small": words.small,
+        "why": words.why,
+        # After #, so that it is in no server's log: neither ours nor one on the way.
+        "link": f"{settings.APP_ORIGINS[words.app]}{words.page}#{token_of(secret_id)}",
+    }
+    safe = {name: html.escape(part) for name, part in parts.items()}
+    return Email(
+        subject=words.subject,
+        text=_TEXT.format(**parts, code=f"\n{spaced}\n" if code else ""),
+        html=_HTML.format(**safe, code=_CODE.format(spaced) if code else ""),
+    )
