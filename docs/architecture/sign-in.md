@@ -110,6 +110,17 @@ For the owner only, who is asked again first. Nobody changes the owner's row thi
 - `private.my_user` and `private.phones_of` are what the page of a user shows. `private.session.device` says what someone signed in with, like "Chrome on Android": the
   API picks it from a short list of its own (`credteller/core/device.py`), and what the browser says of itself is never kept.
 
+## Roles of a lender
+
+For the owner only, who is asked again first. The owner has no role in the table, so nobody can change it, and "Users and roles" is no feature that a role can have.
+
+- `private.save_role` makes a role, or changes one. A ready-made role is the same for every lender, so the first change makes a copy for this lender
+  (`app.role.made_from`) and gives it to everyone there who had the ready-made one, also who is off. The ready-made one is hidden for that lender while there is a copy.
+- A role only gets features of the plan (`private.features_of`). What the plan lost keeps its level and doesn't work: each request looks at the plan too.
+- `private.take_role_away` takes away one of the lender's own, when nobody has it. Who is off counts too, because they have it again when they are turned on. After
+  a copy, the ready-made role is there again. Its name is never free for another role.
+- Whoever gives, copies or takes away a role holds the row of the lender first. Otherwise someone could get a role at the moment that it goes.
+
 ## The second step
 
 | Who | First | Second |

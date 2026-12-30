@@ -137,7 +137,7 @@ def test_the_owner_sees_the_users_the_places_and_the_roles(admin_db: Admin, grac
         "0772 ••• 905",
     )
     assert (cashier["branches"], cashier["phone"], cashier["invitation"]) == (["Mbarara"], None, None)
-    assert [role["name"] for role in found["roles"]] == ["Accountant", "Branch manager", "Cashier", "Loan officer"]
+    assert [role["name"] for role in found["roles"]] == ["Branch manager", "Loan officer", "Cashier", "Accountant"]
     [levels] = [role["access"] for role in found["roles"] if role["name"] == "Cashier"]
     assert (levels["collections"], levels["loans"], levels["reports"]) == ("change", "see", "no")
 
