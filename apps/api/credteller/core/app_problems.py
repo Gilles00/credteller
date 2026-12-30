@@ -35,6 +35,7 @@ class AppProblemView(ApiView):
     most_bytes = 16_384  # Twenty places need 6,000.
     # No transaction around it: nothing of the database is held while Sentry answers.
     uses_database = False
+    from_anywhere = "an app's own server tells too, and it changes nothing for anyone"
     safe_twice = "the same problem is passed on at most twice an hour, and nothing is kept"
 
     @extend_schema(

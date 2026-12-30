@@ -68,16 +68,26 @@ class Only(StrEnum):
     IN_CHARGE = "in_charge"  # The owner of the lender, or a main admin.
 
 
-# There is nothing to change in these, not even for who is in charge.
-_ONLY_TO_SEE: frozenset[Feature | StaffFeature] = frozenset(
-    {Feature.REPORTS, StaffFeature.NETWORK, StaffFeature.AUDIT_LOG}
-)
+# There is nothing to change in these, not even for who is in charge. Apart, because both kinds have a "network", and Python
+# takes the two for the same.
+_ONLY_TO_SEE: Mapping[type, frozenset[str]] = {
+    Feature: frozenset({Feature.REPORTS}),
+    StaffFeature: frozenset({StaffFeature.NETWORK, StaffFeature.AUDIT_LOG}),
+}
+
+
+def _most(feature: Feature | StaffFeature) -> Level:
+    return Level.SEE if feature in _ONLY_TO_SEE[type(feature)] else Level.CHANGE
 
 
 @dataclass(frozen=True, slots=True)
 class Needs:
     feature: Feature | StaffFeature
     level: Level
+
+    def __post_init__(self) -> None:
+        if self.level is Level.NO or (self.level is Level.CHANGE and _most(self.feature) is Level.SEE):
+            raise ValueError(f"nobody can have {self.level} on {self.feature}")
 
 
 type Need = Needs | Right | Only
@@ -89,3 +99,38 @@ def see(feature: Feature | StaffFeature) -> Needs:
 
 def change(feature: Feature | StaffFeature) -> Needs:
     return Needs(feature, Level.CHANGE)
+
+
+@dataclass(frozen=True, slots=True)
+class Person:
+    """Who sent the request, and what they may do right now. Read anew for each request."""
+
+    caller: Caller
+    in_charge: bool
+    levels: Mapping[str, Level]
+    rights: frozenset[Right]
+
+    def may(self, need: Need) -> bool:
+        match need:
+            case Only.SIGNED_IN:
+                return True
+            case Only.IN_CHARGE:
+                return self.in_charge
+            case Right():
+                return need in self.rights
+            case Needs(feature, level):
+                return self.levels.get(feature, Level.NO) in {level, Level.CHANGE}
+
+
+def levels_now(
+    features: Iterable[Feature | StaffFeature], given: Mapping[str, str], *, in_charge: bool
+) -> dict[str, Level]:
+    """A level for every feature of this list, and for no other. Who is in charge has the most there is."""
+    if in_charge:
+        return {feature: _most(feature) for feature in features}
+    return {feature: Level(given.get(feature, Level.NO)) for feature in features}
+
+
+def in_the_plan(_company_id: object) -> frozenset[Feature]:
+    """The features that the lender's plan has today. Everything, until M7 reads the plan."""
+    return frozenset(Feature)
