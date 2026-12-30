@@ -6,7 +6,15 @@ export type FailureCode = ErrorCode | 'NO_ANSWER';
 
 export type Answer<T> =
   | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly code: FailureCode; readonly fields: NonNullable<Problem['fields']> };
+  | {
+      readonly ok: false;
+      readonly code: FailureCode;
+      readonly fields: NonNullable<Problem['fields']>;
+      /** How many seconds to wait before asking again, when the API says so. */
+      readonly wait: number | undefined;
+    };
+
+export type Failure = Extract<Answer<never>, { ok: false }>;
 
 type Name = keyof Calls;
 export type Asks<N extends Name> = Omit<Calls[N], 'answer'> & { readonly signal?: AbortSignal };
@@ -39,11 +47,24 @@ const IN_FRONT: Readonly<Record<number, ErrorCode>> = {
   504: 'UNAVAILABLE',
 };
 
-const failed = (code: FailureCode, fields: NonNullable<Problem['fields']> = {}) =>
-  ({ ok: false, code, fields }) as const;
+const failed = (code: FailureCode, fields: NonNullable<Problem['fields']> = {}, wait?: number): Failure => ({
+  ok: false,
+  code,
+  fields,
+  wait,
+});
 
 function known(code: unknown): code is ErrorCode {
   return ErrorCodeValues.some((value) => value === code);
+}
+
+const LONGEST_WAIT = 86_400; // No limit of the API is longer than a day.
+
+/** Something in front of the API may write a date there, or anything else. That isn't used. */
+function waitIn(response: Response): number | undefined {
+  const said = response.headers.get('Retry-After') ?? '';
+  const seconds = /^\d{1,5}$/.test(said) ? Number(said) : 0;
+  return seconds > 0 && seconds <= LONGEST_WAIT ? seconds : undefined;
 }
 
 /** The address under the API's own, or nothing when a value could lead to another address. */
@@ -69,10 +90,10 @@ async function read(response: Response): Promise<Answer<unknown>> {
   if (type === 'application/problem+json') {
     const { code, fields } = (await response.json()) as Partial<Problem>;
     // An app that was opened yesterday can meet a code that is new today.
-    return failed(known(code) ? code : 'INTERNAL', fields);
+    return failed(known(code) ? code : 'INTERNAL', fields, waitIn(response));
   }
   // Not from the API itself, but from something in front of it.
-  return failed(IN_FRONT[response.status] ?? 'INTERNAL');
+  return failed(IN_FRONT[response.status] ?? 'INTERNAL', {}, waitIn(response));
 }
 
 /**
