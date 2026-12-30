@@ -143,7 +143,10 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
           </a>
           <div className="flex flex-col gap-1">
             <p className="ct-body-default text-text-secondary">Can’t scan it? Type this key in the app:</p>
-            <p className="ct-body-medium ct-tabular text-balance text-text-primary">{inFours(data.secret)}</p>
+            {/* A browser that translates a page sends its words away. */}
+            <p translate="no" className="ct-body-medium ct-tabular text-balance text-text-primary">
+              {inFours(data.secret)}
+            </p>
           </div>
           <p className="ct-body-default text-text-secondary">
             Then type the 6-digit code that the app shows for CredTeller.
@@ -215,7 +218,10 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
         Your app works now. If you lose your phone, one of these codes gets you in instead. Each works once. We show
         them only now, so write them on paper and keep it in a safe place, away from your phone.
       </p>
-      <ol className="ct-body-medium ct-tabular flex flex-col gap-2 rounded-lg border border-border-default p-4 text-text-primary">
+      <ol
+        translate="no"
+        className="ct-body-medium ct-tabular flex flex-col gap-2 rounded-lg border border-border-default p-4 text-text-primary"
+      >
         {codes.map((one) => (
           <li key={one}>{one}</li>
         ))}

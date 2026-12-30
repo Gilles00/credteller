@@ -30,8 +30,10 @@ export function OpenedLink({ kind, ownStep }: Pick<AfterCodeProps, 'kind' | 'own
       return;
     }
     setLeaving(true);
-    router.push('/sign-in');
   };
+  useEffect(() => {
+    if (leaving && !busy) router.push('/sign-in'); // Once the step has ended, which takes the cookie of this one.
+  }, [leaving, busy, router]);
   // A newer link, opened in the same tab, changes only what stands after the #.
   useEffect(() => {
     const another = (): void => {
