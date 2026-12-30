@@ -45,7 +45,13 @@ export function ForgotPassword({ to }: { to: string }): ReactNode {
       otherwise={
         <>
           Remembered it?{' '}
-          <Link href={to === '/' ? '/sign-in' : `/sign-in?back=${encodeURIComponent(to)}`} className={LINK}>
+          <Link
+            href={to === '/' ? '/sign-in' : `/sign-in?back=${encodeURIComponent(to)}`}
+            onClick={(event) => {
+              if (oneAtATime[0]) event.preventDefault(); // An answer on its way could take the cookie of the other page.
+            }}
+            className={LINK}
+          >
             Sign in
           </Link>
         </>

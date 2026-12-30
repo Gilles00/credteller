@@ -27,6 +27,7 @@ export interface AfterCodeProps {
 /** What comes after a right code: in, or first a new password, or which business. */
 export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProps): ReactNode {
   const [step, setStep] = useState<NextStep>();
+  const [, run] = oneAtATime;
   const goOn: GoOn = (next) => {
     if (next.next === 'signed_in') {
       // Loads the app anew, so that nothing that was typed here, and nothing of who was in before, stays in memory.
@@ -36,11 +37,21 @@ export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProp
     setStep(next);
     return undefined;
   };
+  const restart = (trouble?: Trouble): void => {
+    setStep(undefined);
+    onRestart(trouble);
+  };
   const same = {
     goOn,
-    onRestart: (trouble?: Trouble): void => {
-      setStep(undefined);
-      onRestart(trouble);
+    onRestart: restart,
+    onBack: () => {
+      // The code was right, so without this the next one at a shared computer could go on from here. It is waited for: its
+      // answer takes the cookie away, and must not take the one of the next email.
+      run(async () => {
+        await api('signInForget');
+        restart();
+        return undefined;
+      });
     },
     oneAtATime,
   };
@@ -52,24 +63,26 @@ export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProp
 interface ChooseBusinessProps {
   businesses: NextStep['businesses'];
   goOn: GoOn;
-  onRestart: (trouble?: Trouble) => void;
+  onRestart: (trouble: Trouble) => void;
+  onBack: () => void;
   oneAtATime: OneAtATime;
 }
 
 /** For who works at more than one (Q31). Not drawn in Figma: the option cards of Lender sign-up 7, on this page. */
-function ChooseBusiness({ businesses, goOn, onRestart, oneAtATime: [busy, run] }: ChooseBusinessProps): ReactNode {
+function ChooseBusiness({
+  businesses,
+  goOn,
+  onRestart,
+  onBack,
+  oneAtATime: [busy, run],
+}: ChooseBusinessProps): ReactNode {
   const [id, setId] = useState('');
   const [missing, setMissing] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
   return (
     <AccountPage
       title="Choose a business"
-      back={{
-        label: 'Change email',
-        onBack: () => {
-          if (!busy) onRestart();
-        },
-      }}
+      back={{ label: 'Change email', onBack }}
       action={
         <Button type="submit" loading={busy}>
           Continue

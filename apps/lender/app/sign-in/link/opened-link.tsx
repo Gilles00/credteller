@@ -20,10 +20,13 @@ export function OpenedLink(): ReactNode {
   const [trouble, setTrouble] = useState<Trouble>();
   const oneAtATime = useOneAtATime();
   const [busy, run] = oneAtATime;
+  // The link did work, and then the next step took too long.
+  const [late, setLate] = useState(false);
   const ended = trouble?.code === 'CODE_ENDED';
   const restart = (problem?: Trouble): void => {
     setTrouble(problem);
-    if (!problem) router.push('/sign-in');
+    if (problem) setLate(true);
+    else router.push('/sign-in');
   };
   return (
     <AfterCode to="/" onRestart={restart} oneAtATime={oneAtATime}>
@@ -55,7 +58,7 @@ export function OpenedLink(): ReactNode {
           {ended ? null : (
             <p className="ct-body-default text-text-secondary">You opened the link, so there is no code to type.</p>
           )}
-          {ended ? (
+          {ended && !late ? (
             <Banner tone="error" title="That link doesn't work">
               It works once, for 15 minutes, and only in the browser where you asked for it. You can type the code there
               too.

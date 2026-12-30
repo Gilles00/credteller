@@ -248,6 +248,10 @@ export interface Calls {
     readonly body: ChosenBusiness;
     readonly answer: NextStep;
   };
+  /** Someone at a lender stops half way */
+  readonly signInForget: {
+    readonly answer: undefined;
+  };
   /** A code to set a new password with */
   readonly forgotPassword: {
     readonly body: ForgotPassword;
@@ -272,6 +276,10 @@ export interface Calls {
   readonly staffSignInLink: {
     readonly body: OpenedLink;
     readonly answer: NextStep;
+  };
+  /** Someone of CredTeller's staff stops half way */
+  readonly staffSignInForget: {
+    readonly answer: undefined;
   };
   /** A code to set a new password with */
   readonly staffForgotPassword: {
@@ -325,11 +333,13 @@ export const ADDRESSES = {
   signInCode: ['POST', '/sign-in/code'],
   signInLink: ['POST', '/sign-in/link'],
   signInBusiness: ['POST', '/sign-in/business'],
+  signInForget: ['POST', '/sign-in/forget'],
   forgotPassword: ['POST', '/forgot-password'],
   newPassword: ['POST', '/new-password'],
   staffSignIn: ['POST', '/staff/sign-in'],
   staffSignInCode: ['POST', '/staff/sign-in/code'],
   staffSignInLink: ['POST', '/staff/sign-in/link'],
+  staffSignInForget: ['POST', '/staff/sign-in/forget'],
   staffForgotPassword: ['POST', '/staff/forgot-password'],
   staffNewPassword: ['POST', '/staff/new-password'],
   staffSignInApp: ['POST', '/staff/sign-in/app'],

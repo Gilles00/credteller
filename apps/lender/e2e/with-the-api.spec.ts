@@ -56,41 +56,61 @@ test('an owner gets in with the password and the code, and not with a wrong one'
 });
 
 test('someone at two businesses gets in with a code only, and opens the one they chose', async ({ page }) => {
-  const last = await newest(page);
+  const toTheChoice = async (): Promise<void> => {
+    const last = await newest(page);
+    await ask(page, 'joan@example.com');
+    await typeTheCode(page, 'joan@example.com', last);
+    await expect(page.getByRole('heading', { level: 1, name: 'Choose a business' })).toBeVisible();
+  };
+  const waiting = async (): Promise<boolean> =>
+    (await page.context().cookies()).some(({ name }) => name === '__Host-ct-in');
   await page.goto('/sign-in');
-  await ask(page, 'joan@example.com');
-  await typeTheCode(page, 'joan@example.com', last);
+  await toTheChoice();
+  // Who goes back leaves nothing in this browser, and starts from the beginning.
+  expect(await waiting()).toBe(true);
+  await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
+  await expect(page.getByLabel('Your email')).toBeVisible();
+  expect(await waiting()).toBe(false);
+  await toTheChoice();
   await page.getByRole('radio', { name: 'Ntinda Small Loans' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/(collections)?$/);
   expect(await me(page)).toMatchObject({ name: 'Joan Atim', role: 'Loan officer', business: 'Ntinda Small Loans' });
 });
 
-test('nothing on the page tells whether an address is known', async ({ page }) => {
+test('nothing on the page tells whether an address is known', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'five wrong tries lock an address, and the words are the same on every width');
   // What the page says after each step, with the address itself taken out.
-  const says = async (email: string, password: string): Promise<string[]> => {
+  const says = async (email: string, password?: string): Promise<string[]> => {
     const main = page.getByRole('main');
     const now = async () => (await main.innerText()).replaceAll(email, 'EMAIL').replace(/\d:\d\d/, 'M:SS');
     await page.context().clearCookies();
-    await page.goto('/sign-in');
-    await ask(page, email, password);
-    if (password !== '') {
+    await page.goto(password === undefined ? '/forgot-password' : '/sign-in');
+    if (password === undefined) {
+      await page.getByLabel('Your email').fill(email);
+      await page.getByRole('button', { name: 'Send code' }).click();
+    } else await ask(page, email, password);
+    if (password) {
       await expect(main.getByRole('alert')).toBeVisible();
       return [await now()];
     }
-    await expect(page.getByRole('heading', { level: 1, name: 'Enter your sign-in code' })).toBeVisible();
+    await expect(page.getByLabel('The 6-digit code from the email')).toBeVisible();
     const asked = await now();
     await page.getByLabel('The 6-digit code from the email').fill('000000');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByLabel('The 6-digit code from the email').press('Enter');
     await expect(page.getByText('That code is wrong. Check the email and try again.')).toBeVisible();
     return [asked, await now()];
   };
   const last = await newest(page);
   const nobody = await says('nobody@example.com', '');
+  const forgot = await says('nobody@example.com');
   expect(await newest(page)).toBe(last); // Nobody gets an email.
   // Patience has no password, and Ritah has one but doesn't type it.
   expect(await says('patience@example.com', '')).toEqual(nobody);
   expect(await says('ritah@example.com', '')).toEqual(nobody);
+  // For a new password it is the other way round: only Ritah gets an email.
+  expect(await says('patience@example.com')).toEqual(forgot);
+  expect(await says('ritah@example.com')).toEqual(forgot);
   const wrong = await says('nobody@example.com', 'horse battery 8');
   expect(await says('patience@example.com', 'horse battery 8')).toEqual(wrong);
   expect(await says('ritah@example.com', 'horse battery 8')).toEqual(wrong);
@@ -130,4 +150,30 @@ test('a new password, by the code or by the link, signs its owner out everywhere
   await save(elsewhere);
   expect(await me(page)).toMatchObject({ code: 'NOT_SIGNED_IN' });
   await other.close();
+});
+
+test('the menu and the name come from the API, and who is signed out goes to the sign-in page and back', async ({
+  page,
+  isMobile,
+}) => {
+  const last = await newest(page);
+  await page.goto('/loans?late=yes');
+  await expect(page).toHaveURL('/sign-in?back=%2Floans%3Flate%3Dyes');
+  await ask(page, 'patience@example.com');
+  await typeTheCode(page, 'patience@example.com', last);
+  await expect(page).toHaveURL('/loans?late=yes');
+  // A cashier's menu.
+  const links = page.getByRole('navigation').getByRole('link').filter({ visible: true });
+  await expect(links).toHaveText(['Collections', 'Loans', 'Borrowers', ...(isMobile ? ['More'] : [])]);
+  if (isMobile) {
+    await links.last().click();
+    await expect(page.getByRole('main').getByText('Kato Quick Loans')).toBeVisible();
+  } else {
+    await expect(page.getByRole('navigation').getByText('Patience Atuhaire')).toBeVisible();
+    await expect(page.getByRole('navigation').getByText(/^Cashier · /)).toBeVisible();
+  }
+  expect(await page.evaluate(async () => (await fetch('/api/v1/sign-out', { method: 'POST' })).status)).toBe(204);
+  await page.getByRole('navigation').getByRole('link', { name: 'Borrowers' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL('/sign-in?back=%2Fborrowers');
+  await expect(page.getByText('Patience Atuhaire')).toHaveCount(0);
 });

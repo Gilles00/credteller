@@ -315,6 +315,7 @@ def test_one_address_can_be_asked_for_ten_times_an_hour_from_wherever(
         ("sign-in/link", 60, {"proof": "x"}),
         ("sign-in/business", 60, {"id": "x"}),
         ("new-password", 20, {"password": "x"}),
+        ("sign-in/forget", 60, {}),
     ],
 )
 @pytest.mark.parametrize("prefix", ["", "staff/"])
@@ -322,9 +323,9 @@ def test_one_internet_address_has_a_limit_a_minute(prefix: str, path: str, most:
     if prefix and path == "sign-in/business":
         return
     browser = Browser()
-    answers = Counter(browser.next(prefix + path, **body) for _ in range(most + 1))
-    assert answers[(429, "TOO_MANY_REQUESTS")] == 1
-    assert Browser().next(prefix + path, **body) != (429, "TOO_MANY_REQUESTS")
+    answers = Counter(browser.ask(prefix + path, **body).status_code for _ in range(most + 1))
+    assert answers[429] == 1
+    assert Browser().ask(prefix + path, **body).status_code != 429
 
 
 # Nobody hears who has an account.
@@ -385,10 +386,15 @@ def test_nothing_of_it_is_in_the_log(post: Company, with_password: None, capfd: 
     code, proof = emailed(post)
     browser.ask("sign-in/code", code=other(code))
     browser.ask("sign-in/link", proof=proof)
+    browser.ask("forgot-password", email="brian@example.com")
+    browser.ask("sign-in/code", code=emailed(post)[0])
+    assert browser.next("new-password", password=NEW) == "signed_in"
     out, err = capfd.readouterr()
     assert "v1/sign-in/link" in out
+    assert "v1/new-password" in out
     secrets = [
         PASSWORD,
+        NEW,
         code,
         other(code),
         proof,
@@ -399,6 +405,24 @@ def test_nothing_of_it_is_in_the_log(post: Company, with_password: None, capfd: 
 
 
 # A new password.
+
+
+def test_who_goes_back_after_the_code_leaves_nothing_for_the_next_one_at_that_browser(
+    post: Company, with_password: None, admin_db: Admin
+) -> None:
+    browser = Browser()
+    assert browser.next("forgot-password", email="brian@example.com") == "code"
+    assert browser.next("sign-in/code", code=emailed(post)[0]) == "new_password"
+    for _ in range(2):
+        assert browser.ask("sign-in/forget").status_code == 204
+        assert browser.next("new-password", password=NEW) == OUT
+    assert Browser().next("sign-in", email="brian@example.com", password=PASSWORD) == "code"
+    # Asking again works as ever, and nobody is signed out by it.
+    assert browser.next("forgot-password", email="brian@example.com") == "code"
+    assert browser.next("sign-in/code", code=emailed(post)[0]) == "new_password"
+    assert browser.next("new-password", password=NEW) == "signed_in"
+    assert browser.ask("sign-in/forget").status_code == 204
+    assert browser.get("/v1/me").status_code == 200
 
 
 def test_a_new_password_signs_out_everywhere_and_the_old_one_stops(
@@ -482,7 +506,9 @@ def test_what_does_not_fit_is_refused(path: str, body: dict[str, object], admin_
     assert admin_db.execute("select count(*) from private.sign_in_try").fetchone() == (0,)
 
 
-@pytest.mark.parametrize("path", ["sign-in", "sign-in/code", "sign-in/link", "sign-in/business", "new-password"])
+@pytest.mark.parametrize(
+    "path", ["sign-in", "sign-in/code", "sign-in/link", "sign-in/business", "sign-in/forget", "new-password"]
+)
 def test_another_site_can_not_sign_someone_in(path: str) -> None:
     for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Origin": "https://example.com"}, {}):
         answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers=headers)
@@ -490,13 +516,14 @@ def test_another_site_can_not_sign_someone_in(path: str) -> None:
 
 
 def test_an_old_browser_signs_in_only_from_its_own_app(settings: Any) -> None:
-    paths = ["sign-in", "sign-in/code", "sign-in/link", "forgot-password", "new-password"]
+    paths = ["sign-in", "sign-in/code", "sign-in/link", "sign-in/forget", "forgot-password", "new-password"]
     of_staff = [f"staff/{path}" for path in [*paths, "sign-in/app", "sign-in/app/new"]]
     for path in [*paths, "sign-in/business", *of_staff]:
         app = "console" if path.startswith("staff") else "lender"
         for other_app, origin in settings.APP_ORIGINS.items():
             answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers={"Origin": origin})
-            empty = 410 if path.endswith("app/new") else 422  # that one takes nothing, and nothing waits here
+            # Those two take nothing, and nothing waits here.
+            empty = 410 if path.endswith("app/new") else 204 if path.endswith("forget") else 422
             assert answer.status_code == (empty if other_app == app else 403), path
 
 

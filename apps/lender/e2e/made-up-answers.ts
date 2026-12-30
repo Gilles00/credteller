@@ -24,6 +24,9 @@ export const problem = (status: number, name: ErrorCode, wait?: number) => ({
   body: JSON.stringify({ title: 'x', status, code: name }),
 });
 
+/** The browser forgets a code that was right. */
+export const forgotten = { status: 204 };
+
 type Reply = Parameters<Route['fulfill']>[0];
 
 /** Gives these answers one after another, the last one for ever, and tells what was sent. */

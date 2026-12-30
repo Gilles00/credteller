@@ -124,6 +124,7 @@ ENDED = OpenApiResponse(description="Nothing waits in this browser, or not any m
 REFUSED = OpenApiResponse(description="Wrong, or a field is missing or unknown")
 STARTS = {200: NextStepSerializer, 400: NOT_JSON, 403: NOT_ALLOWED, 422: REFUSED, 429: TOO_MANY, 503: UNAVAILABLE}
 GOES_ON = {**STARTS, 410: ENDED}
+FORGOTTEN = {204: None, 400: NOT_JSON, 403: NOT_ALLOWED, 429: TOO_MANY}
 
 
 def _read(serializer: type[OnlyTheseFields], request: Request) -> dict[str, Any]:
@@ -300,6 +301,25 @@ class SignInBusinessView(ApiView):
         return _next(request._request, token, lambda: execute(_CHOOSE, chosen))
 
 
+class SignInForgetView(ApiView):
+    """Someone stops after the code was right, perhaps on a computer that others use too.
+
+    Without the cookie, which no script can read, nobody goes on from there. The rest, in the database, ends by itself.
+    """
+
+    access = Access.PUBLIC
+    only_app = "lender"
+    limit = TRY
+    most_bytes = 2048
+    safe_twice = "nothing is left to forget after the first"
+
+    @extend_schema(operation_id="signInForget", request=None, responses=FORGOTTEN, auth=[])
+    def post(self, _request: Request) -> Response:
+        response = Response(status=204)
+        response.delete_cookie(BROWSER, samesite="Lax")
+        return response
+
+
 class ForgotPasswordView(ApiView):
     access = Access.PUBLIC
     kind: ClassVar[str] = "lender"
@@ -358,6 +378,12 @@ class StaffSignInCodeView(SignInCodeView):
 class StaffSignInLinkView(SignInLinkView):
     access = Access.PUBLIC
     kind = "staff"
+    only_app = "console"
+
+
+@extend_schema_view(post=extend_schema(operation_id="staffSignInForget"))
+class StaffSignInForgetView(SignInForgetView):
+    access = Access.PUBLIC
     only_app = "console"
 
 
