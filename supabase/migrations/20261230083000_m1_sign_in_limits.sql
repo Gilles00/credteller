@@ -1,9 +1,5 @@
 -- M1.2b: what the endpoints of signing in need besides the codes themselves. docs/architecture/sign-in.md.
 
--- From where a code was asked: the keyed code of an internet address, as in private.rate_limit. Null for who is signed in.
-alter table private.message add column visitor text check (visitor ~ '^[0-9a-f]{64}$');
-create index on private.message (visitor, tried_at) where visitor is not null;
-
 -- A password was right, so that try is taken back. In a transaction of its own, straight after the password was looked at:
 -- when what comes next fails, the try of someone who knew it doesn't stay.
 create function private.password_was_right(p_kind text, p_subject text) returns void
@@ -39,11 +35,9 @@ as $$
   where m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 day'
 $$;
 
--- As before, with where it was asked from. The try of a password is taken back by password_was_right.
-drop function private.start_challenge(text, text, text, text, uuid[], bytea, bytea);
-create function private.start_challenge(
-  p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea,
-  p_visitor text
+-- As before, without taking the try of a password back: password_was_right did.
+create or replace function private.start_challenge(
+  p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea
 ) returns table (state text, wait integer)
 language plpgsql security definer set search_path = ''
 as $$
@@ -79,7 +73,6 @@ begin
     v_message := private.put_message('send_code', private.words_for_code(p_kind, p_purpose),
       case when v_known then p_email else 'nobody@credteller.invalid' end,
       pg_catalog.jsonb_build_object('person', case when v_known then v_who.name else '' end), interval '15 minutes', v_id);
-    update private.message m set visitor = p_visitor where m.id = v_message;
   end if;
   delete from private.login_challenge c where c.browser_hash = p_old_browser_hash;
   insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, passed, message_id)
@@ -113,48 +106,7 @@ begin
 end;
 $$;
 
--- As before, and one internet address gets a quarter of what a day may have.
-create or replace function private.message_to_send(p_id uuid, p_most_to_one integer, p_most_a_day integer)
-returns table (kind text, sent_to text, names jsonb, secret_id uuid)
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_message private.message;
-  v_reason pg_catalog.text;
-begin
-  -- One worker after another, so that two never both see room for one more. Only this function waits for this row.
-  perform 1 from private.job j where j.name = 'send_code' for no key update;
-  select * into v_message from private.message m where m.id = p_id and m.state = 'waiting';
-  if not found then
-    return;
-  end if;
-  if pg_catalog.lower(v_message.sent_to) like '%.invalid' then
-    v_reason := 'nobody';
-  elsif v_message.good_until <= pg_catalog.now() then
-    v_reason := 'too_late';
-  elsif (select pg_catalog.count(*) from private.message m
-      where pg_catalog.lower(m.sent_to) = pg_catalog.lower(v_message.sent_to) and m.id <> p_id
-        and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 hour') >= p_most_to_one then
-    v_reason := 'too_many';
-  elsif (select pg_catalog.count(*) from private.message m
-      where m.id <> p_id and m.state <> 'not_sent' and m.tried_at > pg_catalog.now() - interval '1 day') >= p_most_a_day then
-    v_reason := 'too_many_today';
-  elsif (select pg_catalog.count(*) from private.message m
-      where m.visitor = v_message.visitor and m.id <> p_id and m.state <> 'not_sent'
-        and m.tried_at > pg_catalog.now() - interval '1 day') >= p_most_a_day / 4 then
-    v_reason := 'too_many_from_there';
-  end if;
-  if v_reason is not null then
-    perform private.message_not_sent(p_id, v_reason);
-    return;
-  end if;
-  update private.message m set tried_at = pg_catalog.now() where m.id = p_id;
-  return query select v_message.kind, v_message.sent_to, v_message.names, v_message.secret_id;
-end;
-$$;
-
-grant execute on function private.password_was_right(text, text), private.may_set_password(text, bytea),
-  private.start_challenge(text, text, text, text, uuid[], bytea, bytea, text) to ct_public;
+grant execute on function private.password_was_right(text, text), private.may_set_password(text, bytea) to ct_public;
 grant execute on function private.emails_today() to ct_worker;
 
 -- As before, and what a visitor's request leaves behind goes after a day when nobody needs it.

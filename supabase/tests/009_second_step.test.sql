@@ -49,7 +49,7 @@ select is((select string_agg(private.app_code('12345678901234567890', t / 30), '
 
 -- What a visitor asks.
 create function pg_temp.start(p_who text, p_browser text) returns text language sql as $$
-  select pg_temp.as_role('ct_public', format('select state from private.start_challenge(''staff'', ''sign_in'', %L, %L, %L, %L, null, repeat(''ab'', 32))', p_who || '@example.com',
+  select pg_temp.as_role('ct_public', format('select state from private.start_challenge(''staff'', ''sign_in'', %L, %L, %L, %L, null)', p_who || '@example.com',
     encode(pg_temp.hash(p_who), 'hex'), array(select p.id from private.password p join app.staff_user u on u.id = p.staff_user_id where u.email = p_who || '@example.com'), pg_temp.hash(p_browser)))
 $$;
 create function pg_temp.right(p_browser text) returns text language sql as $$

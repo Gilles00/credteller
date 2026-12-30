@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(128);
+select plan(126);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_visitor(p_sql text) returns text language plpgsql as $$
@@ -44,10 +44,10 @@ insert into private.authenticator (staff_user_id, secret_id, challenge_id, prove
 
 -- What the API asks, as a visitor. p_browser is what the cookie of a browser holds.
 create function pg_temp.start(p_email text, p_browser text, p_old text default null, p_passed text default '{}', p_kind text default 'lender',
-  p_purpose text default 'sign_in', p_visitor text default 'aa') returns text language sql as $$
+  p_purpose text default 'sign_in') returns text language sql as $$
   select pg_temp.as_visitor(format('select private.password_was_right(%L, %L)', p_kind, pg_temp.subject(p_email))) where p_passed <> '{}';
-  select pg_temp.as_visitor(format('select concat_ws('' '', state, wait) from private.start_challenge(%L, %L, %L, %L, %L, %L, %L, %L)',
-    p_kind, p_purpose, p_email, pg_temp.subject(p_email), p_passed, pg_temp.hash(p_browser), pg_temp.hash(p_old), repeat(p_visitor, 32)))
+  select pg_temp.as_visitor(format('select concat_ws('' '', state, wait) from private.start_challenge(%L, %L, %L, %L, %L, %L, %L)',
+    p_kind, p_purpose, p_email, pg_temp.subject(p_email), p_passed, pg_temp.hash(p_browser), pg_temp.hash(p_old)))
 $$;
 create function pg_temp.try(p_browser text, p_typed boolean default true, p_kind text default 'lender') returns text language sql as $$
   select pg_temp.as_visitor(format('select concat_ws('' '', state, words, can_be_right) from private.try_code(%L, %L, %L)', p_kind, pg_temp.hash(p_browser), p_typed))
@@ -290,7 +290,7 @@ select pg_temp.post();
 select is(pg_temp.right('s2', p_kind => 'staff') || pg_temp.new_password('s2', p_kind => 'staff'), 'new_passwordapp', 'a main admin still needs the app');
 select is((select count(*) from private.session where staff_user_id is not null), 0::bigint, 'and isn''t in');
 
--- What the endpoints need besides: how often one address is asked for, from where, and whether a new password can be set.
+-- What the endpoints need besides: how often one address is asked for, and whether a new password can be set.
 create function pg_temp.asked(p_email text) returns text language sql as $$
   select coalesce(max(hits), 0)::text from private.rate_limit where name = 'sign_in_for_one' and subject = pg_temp.subject(p_email)
 $$;
@@ -299,9 +299,6 @@ create function pg_temp.ask(p_email text) returns text language sql as $$
 $$;
 create function pg_temp.may(p_browser text, p_kind text default 'lender') returns text language sql as $$
   select pg_temp.as_visitor(format('select private.may_set_password(%L, %L)', p_kind, pg_temp.hash(p_browser)))
-$$;
-create function pg_temp.what(p_email text) returns text language sql as $$
-  select string_agg(concat_ws(' ', state, reason), ', ' order by created_at, reason nulls first) from private.message where sent_to = p_email
 $$;
 delete from private.login_challenge;
 delete from private.message;
@@ -327,20 +324,14 @@ select pg_temp.later('15 minutes');
 select is(pg_temp.may('n1'), 'false', 'for 15 minutes');
 
 delete from private.message;
-select pg_temp.start(e, e) from unnest(array['patience@example.com', 'ruth@example.com']) e;
-select count(*) from private.message m, private.message_to_send(m.id, 100, 9);
-select pg_temp.start('brian@example.com', 'v3', p_purpose => 'new_password');
-select pg_temp.start('brian@example.com', 'v4', p_purpose => 'new_password', p_visitor => 'bb');
-update private.message set created_at = created_at + interval '1 second' where visitor like 'b%';
-select count(*) from private.message m, private.message_to_send(m.id, 100, 9) where m.state = 'waiting' and m.tried_at is null;
-select is(pg_temp.what('brian@example.com'), 'not_sent too_many_from_there, waiting', 'one internet address gets a quarter of the day, and another one its own');
-select is((select string_agg(distinct left(visitor, 2), ' ') from private.message), 'aa bb', 'because each message says from where');
+select pg_temp.start(e, e) from unnest(array['patience@example.com', 'ruth@example.com', 'nobody@example.com']) e;
+select pg_temp.post();
 insert into private.message (kind, sent_to, good_until, state, reason, tried_at) values ('test', 'refused@example.com', now(), 'not_sent', 'refused', now());
 set local role ct_worker;
 select set_config('test.today', private.emails_today()::text, true);
 reset role;
-select is(current_setting('test.today'), '3', 'the worker sees how many went out today');
-update private.message set tried_at = tried_at - interval '1 day' where visitor like 'a%';
+select is(current_setting('test.today'), '2', 'the worker sees how many went out today');
+update private.message set tried_at = tried_at - interval '1 day' where sent_to like 'ruth%';
 select is(private.emails_today(), 1, 'and only those');
 
 -- Who may do what, and the nightly work.
