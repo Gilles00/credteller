@@ -1,79 +1,17 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import {
-  TroubleBanner,
-  api,
-  troubleOf,
-  useOnceKey,
-  useOneAtATime,
-  useRead,
-  type Confirm,
-  type Trouble,
-} from '@credteller/account';
-import type { Answer, OneUser } from '@credteller/api-client';
-import { Banner, Button, Dialog } from '@credteller/ui';
+import { api, useRead } from '@credteller/account';
+import type { OneUser } from '@credteller/api-client';
+import { Banner } from '@credteller/ui';
 
 import type { Me } from '../../../me.ts';
+import { Sure, type SureProps } from '../../sure.tsx';
 import { branchesInside, firstName } from '../user-words.ts';
 
-interface CommonProps {
+interface CommonProps extends Pick<SureProps, 'confirm' | 'onDone' | 'onChanged' | 'onClose'> {
   user: OneUser;
-  confirm: Confirm;
-  onDone: () => void;
-  /** Something is different from what the page says, or can be. */
-  onChanged: () => void;
-  onClose: () => void;
-}
-
-interface SureProps extends Omit<CommonProps, 'user'> {
-  title: string;
-  /** The main button. */
-  does: string;
-  send: (key: string) => Promise<Answer<unknown>>;
-  children: ReactNode;
-}
-
-/** A question with one button that does it. */
-function Sure({ title, does, send, confirm, onDone, onChanged, onClose, children }: SureProps): ReactNode {
-  const [trouble, setTrouble] = useState<Trouble>();
-  const [busy, run] = useOneAtATime();
-  const { keyFor } = useOnceKey();
-  const go = (): void => {
-    run(async () => {
-      setTrouble(undefined);
-      const answer = await confirm.sure(() => send(keyFor(title)));
-      if (answer === 'stopped') return undefined;
-      if (answer.ok) onDone();
-      else {
-        setTrouble(troubleOf(answer));
-        onChanged();
-      }
-      return undefined;
-    });
-  };
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      busy={busy}
-      title={title}
-      primary={
-        <Button loading={busy} onClick={go}>
-          {does}
-        </Button>
-      }
-      secondary={
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
-          Cancel
-        </Button>
-      }
-    >
-      {trouble ? <TroubleBanner trouble={trouble} /> : null}
-      {children}
-    </Dialog>
-  );
 }
 
 /** Figma, Users and roles 8. Who takes over the loans comes with M6.6. */

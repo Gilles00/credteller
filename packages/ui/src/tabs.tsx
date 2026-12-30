@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from './cn.ts';
+import { Link } from './link.tsx';
 
 export interface Tab {
   id: string;
@@ -17,6 +18,45 @@ export interface TabsProps {
   /** The tab that opens first; the first tab when it isn't given. */
   defaultTab?: string | undefined;
   className?: string | undefined;
+}
+
+function Chip({ open, children }: { open: boolean; children: ReactNode }): ReactNode {
+  return (
+    <span
+      className={cn(
+        'ct-body-default-medium whitespace-nowrap rounded-full border px-4 py-2',
+        open ? 'border-surface-inverse bg-surface-inverse text-text-inverse' : 'border-border-strong text-text-primary',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export interface TabLinksProps {
+  /** Names them for a screen reader: "Users and roles". */
+  label: string;
+  links: readonly { href: string; label: string }[];
+  /** The address of the open one. */
+  current: string;
+}
+
+/** The same chips for tabs that are pages, each with an address and a main button of its own (Users and roles 1 and 9). */
+export function TabLinks({ label, links, current }: TabLinksProps): ReactNode {
+  return (
+    <nav aria-label={label} className="-m-1 flex gap-2 overflow-x-auto p-1">
+      {links.map(({ href, label: name }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={href === current ? 'page' : undefined}
+          className="flex min-h-11 shrink-0 items-center rounded-full"
+        >
+          <Chip open={href === current}>{name}</Chip>
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 // Figma's chips (Loan book, step 1): the open one is dark, the others have a thin border. The chip is 38 px tall inside a
@@ -70,16 +110,7 @@ export function Tabs({ label, tabs, defaultTab, className }: TabsProps): ReactNo
               }}
               className="flex min-h-11 shrink-0 items-center rounded-full"
             >
-              <span
-                className={cn(
-                  'ct-body-default-medium whitespace-nowrap rounded-full border px-4 py-2',
-                  open
-                    ? 'border-surface-inverse bg-surface-inverse text-text-inverse'
-                    : 'border-border-strong text-text-primary',
-                )}
-              >
-                {tab.label}
-              </span>
+              <Chip open={open}>{tab.label}</Chip>
             </button>
           );
         })}

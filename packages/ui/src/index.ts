@@ -33,6 +33,7 @@ export { Note } from './note.tsx';
 export { Progress, type ProgressProps, type ProgressTone } from './progress.tsx';
 export { Radio, RadioGroup, type RadioGroupProps, type RadioOption, type RadioProps } from './radio.tsx';
 export { SearchField, type SearchFieldProps } from './search-field.tsx';
+export { Segments, type Segment, type SegmentsProps } from './segments.tsx';
 export { Select, type SelectOption, type SelectProps } from './select.tsx';
 export {
   LOAN_STATUS,
@@ -54,7 +55,7 @@ export {
   type StepperProps,
 } from './stepper.tsx';
 export { Switch, type SwitchProps } from './switch.tsx';
-export { Tabs, type Tab, type TabsProps } from './tabs.tsx';
+export { TabLinks, Tabs, type Tab, type TabLinksProps, type TabsProps } from './tabs.tsx';
 export {
   BeingUpdated,
   CardPage,

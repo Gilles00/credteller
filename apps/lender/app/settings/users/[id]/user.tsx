@@ -86,13 +86,23 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
         ...(user?.status === 'off'
           ? {
               action: (
-                <Button
-                  onClick={() => {
-                    setOpened('on');
-                  }}
-                >
-                  Turn on access
-                </Button>
+                <div className="flex shrink-0 flex-col gap-2 lg:flex-row-reverse lg:gap-3">
+                  <Button
+                    onClick={() => {
+                      setOpened('on');
+                    }}
+                  >
+                    Turn on access
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setOpened('role');
+                    }}
+                  >
+                    Change role or branch
+                  </Button>
+                </div>
               ),
             }
           : {}),

@@ -14,6 +14,8 @@ export interface ListItem {
   /** What stands at the end, such as a status tag. A link without it gets an arrow. */
   end?: ReactNode;
   href?: string | undefined;
+  /** A link with something at the end keeps its arrow too (Figma, Users and roles 9). */
+  arrow?: boolean | undefined;
   /** Opens something on the same page. Such a row keeps its arrow also with something at the end. */
   onSelect?: (() => void) | undefined;
 }
@@ -30,7 +32,7 @@ const ROW = 'flex items-center gap-3 py-3';
 export function List({ label, items, className }: ListProps): ReactNode {
   return (
     <ul aria-label={label} className={cn('flex flex-col', className)}>
-      {items.map(({ key, title, detail, icon, end, href, onSelect }) => {
+      {items.map(({ key, title, detail, icon, end, href, arrow, onSelect }) => {
         const inside = (
           <>
             {icon ? <Icon icon={icon} className="shrink-0 text-icon-default" /> : null}
@@ -39,7 +41,7 @@ export function List({ label, items, className }: ListProps): ReactNode {
               {detail ? <span className="ct-caption-default text-text-secondary">{detail}</span> : null}
             </span>
             {end}
-            {onSelect || (href && end === undefined) ? (
+            {onSelect || (href && (arrow || end === undefined)) ? (
               <Icon icon={ChevronRight} size={20} className="shrink-0 text-icon-default" />
             ) : null}
           </>
