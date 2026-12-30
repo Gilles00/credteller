@@ -76,6 +76,6 @@ other: S is one small pull request, M is two or three, L is four or more, and ge
 
 ## Until launch
 
-There is no production, and nothing costs money. Staging runs on free plans, and **everyone in it is made up**: a free project can be stopped
-without notice and has no copies. Production is made in M14 with the same pipeline that staging has used since M0.10, first empty and closed to
+There is no production. Vercel is on its paid plan, the rest of staging on free ones, and **everyone in it is made up**: a free database can be
+stopped and has no copies. Production is made in M14 with the same pipeline that staging has used since M0.10, first empty and closed to
 search engines. Real lenders come only after that.
