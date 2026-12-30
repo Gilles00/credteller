@@ -183,7 +183,7 @@ test('the menu and the name come from the API, and who is signed out goes to the
   await expect(page.getByText('Patience Atuhaire')).toHaveCount(0);
 });
 
-test('an owner invites someone, who joins once, gets another role, and is out when access is turned off', async ({
+test('an owner invites someone, who joins once, gets another role, and is out until access is on again', async ({
   page,
   browser,
   isMobile,
@@ -244,5 +244,17 @@ test('an owner invites someone, who joins once, gets another role, and is out wh
   await page.getByRole('dialog').getByRole('button', { name: 'Turn off access' }).click();
   await expect(page).toHaveURL('/settings/users');
   expect(await me(theirs)).toMatchObject({ code: 'NOT_SIGNED_IN' });
+
+  await openThem();
+  await page.getByRole('button', { name: 'Turn on access' }).filter({ visible: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on access' }).click();
+  await expect(page.getByText(`${name.split(' ')[0] ?? ''}'s access is on`)).toBeVisible();
+  expect(await me(theirs)).toMatchObject({ code: 'NOT_SIGNED_IN' });
+  const again = await newest(page);
+  await theirs.goto('/sign-in');
+  await ask(theirs, email);
+  await typeTheCode(theirs, email, again);
+  await expect(theirs).toHaveURL(/\/(collections)?$/);
+  expect(await me(theirs)).toMatchObject({ name, role: 'Loan officer', branches: [{ name: 'Ishaka' }] });
   await other.close();
 });

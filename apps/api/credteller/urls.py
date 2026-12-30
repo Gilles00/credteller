@@ -25,6 +25,7 @@ from credteller.accounts.users import (
     InviteAgainView,
     SignOutPhoneView,
     TurnOffUserView,
+    TurnOnUserView,
     UsersView,
     UserView,
 )
@@ -66,6 +67,7 @@ urlpatterns = [
     path("v1/users/<uuid:id>", UserView.as_view(), name="user"),
     path("v1/users/<uuid:id>/role", ChangeUserView.as_view(), name="change-user"),
     path("v1/users/<uuid:id>/turn-off", TurnOffUserView.as_view(), name="turn-off-user"),
+    path("v1/users/<uuid:id>/turn-on", TurnOnUserView.as_view(), name="turn-on-user"),
     path("v1/users/<uuid:id>/phones/<uuid:phone>/sign-out", SignOutPhoneView.as_view(), name="sign-out-phone"),
     path("v1/users/<uuid:id>/invitation", InviteAgainView.as_view(), name="invite-again"),
     path("v1/users/<uuid:id>/invitation/cancel", CancelInvitationView.as_view(), name="cancel-invitation"),

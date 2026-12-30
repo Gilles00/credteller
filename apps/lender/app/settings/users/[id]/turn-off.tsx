@@ -15,7 +15,8 @@ import {
 import type { Answer, OneUser } from '@credteller/api-client';
 import { Banner, Button, Dialog } from '@credteller/ui';
 
-import { firstName } from '../user-words.ts';
+import type { Me } from '../../../me.ts';
+import { branchesInside, firstName } from '../user-words.ts';
 
 interface CommonProps {
   user: OneUser;
@@ -88,12 +89,29 @@ export function TurnOff({ user, ...common }: CommonProps): ReactNode {
     >
       <p className="ct-body-default text-text-secondary">
         {first} is signed out at once and can&apos;t sign in again. It frees one of your{' '}
-        {data ? `${String(data.places.most)} ` : ''}users. You can&apos;t undo this, or add {first} again with the same
-        email.
+        {data ? `${String(data.places.most)} ` : ''}users. You can turn it on again later.
       </p>
       <Banner tone="warning" title={`${first}'s work stays`}>
         Loans, receipts and notes keep the name {user.name}.
       </Banner>
+    </Sure>
+  );
+}
+
+/** Not drawn. It follows 8. */
+export function TurnOn({ user, me, ...common }: CommonProps & { me: Me }): ReactNode {
+  const first = firstName(user.name);
+  return (
+    <Sure
+      {...common}
+      title={`Turn on ${first}'s access?`}
+      does="Turn on access"
+      send={(key) => api('turnOnUser', { path: { id: user.id }, key })}
+    >
+      <p className="ct-body-default text-text-secondary">
+        {first} can sign in again with a code by email, as {user.role} at {branchesInside(user, me)}. It takes one of
+        your users.
+      </p>
     </Sure>
   );
 }
@@ -115,7 +133,7 @@ export function SignOutPhone({
     >
       <p className="ct-body-default text-text-secondary">
         {name}. {first} can sign in again with a code. Is the phone lost or stolen, and does it open the email too? Then
-        turn off access instead. That can&apos;t be undone.
+        turn off access instead.
       </p>
     </Sure>
   );

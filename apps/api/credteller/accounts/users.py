@@ -1,8 +1,8 @@
-"""The users of a lender, for the owner: who they are, inviting or changing one, turning access off (F28, F57, R18).
+"""The users of a lender, for the owner: who they are, inviting or changing one, access off and on (F28, F57, R18).
 
 What two requests at the same moment must not both do is in the database, with the lines of the record:
-private.invite_user, private.invite_again, private.cancel_invitation, private.change_user, private.turn_off_user and
-private.sign_out_phone.
+private.invite_user, private.invite_again, private.cancel_invitation, private.change_user, private.turn_off_user,
+private.turn_on_user and private.sign_out_phone.
 """
 
 from __future__ import annotations
@@ -53,6 +53,7 @@ _PHONES = "select id, device, last_used_at from private.phones_of(%s)"
 _LATEST = "select action, at from audit.entry where user_id = %s order by at desc, id limit 3"
 _CHANGE = "select private.change_user(%s, %s, %s::uuid[])"
 _TURN_OFF = "select private.turn_off_user(%s)"
+_TURN_ON = "select private.turn_on_user(%s)"
 _SIGN_OUT_PHONE = "select private.sign_out_phone(%s, %s)"
 
 _OF_UGANDA = re.compile(r"(?:\+?256|0)([0-9]{9})")
@@ -365,6 +366,23 @@ class TurnOffUserView(ApiView):
     def post(self, _request: Request, id: UUID) -> Response:
         [(turned_off,)] = execute(_TURN_OFF, (id,))
         if not turned_off:
+            raise ApiError("CONFLICT")
+        return Response(status=204)
+
+
+class TurnOnUserView(ApiView):
+    access = Access.LENDER
+    limit = CHANGE_USERS
+    needs = by_method(post=Only.IN_CHARGE)
+    most_bytes = 2048
+    asks_again = frozenset({"post"})
+
+    @extend_schema(operation_id="turnOnUser", request=None, responses={204: None, **CHANGED})
+    def post(self, _request: Request, id: UUID) -> Response:
+        [(state,)] = execute(_TURN_ON, (id,))
+        if state == "full":
+            raise ApiError("NO_USERS_LEFT")
+        if state != "on":
             raise ApiError("CONFLICT")
         return Response(status=204)
 

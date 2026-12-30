@@ -152,7 +152,7 @@ test('access is turned off after the owner shows that it is them', async ({ page
   await act(page, 'Turn off access').click();
   const box = dialog(page, "Turn off Moses's access?");
   await expect(box).toContainText('It frees one of your 6 users.');
-  await expect(box).toContainText("You can't undo this, or add Moses again with the same email.");
+  await expect(box).toContainText('You can turn it on again later.');
   await expect(box).toContainText('keep the name Moses Tugume');
   await fits(page);
   await box.getByRole('button', { name: 'Turn off access' }).click();
@@ -178,12 +178,27 @@ test('one phone is signed out, and the other stays', async ({ page }) => {
   expect(sent).toHaveLength(1);
 });
 
-test('whose access is off has no buttons left', async ({ page }) => {
-  await answers(page, ONE, { json: { ...MOSES, status: 'off', phones: [], latest: [] } });
+test('whose access is off can only be turned on, and has what they had', async ({ page }) => {
+  const off: OneUser = { ...MOSES, status: 'off', phones: [], latest: [] };
+  await answers(page, ONE, { json: off }, { json: off }, { json: { ...off, status: 'active' } });
+  const sent = await answers(page, `${ONE}/turn-on`, problem(409, 'NO_USERS_LEFT'), { status: 204 });
   await page.goto(HERE);
   await expect(page.getByRole('heading', { name: 'What Moses could do' })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+  await expect(act(page, 'Change role or branch')).toHaveCount(0);
+  await expect(act(page, 'Turn off access')).toHaveCount(0);
   await fits(page);
+  await act(page, 'Turn on access').click();
+  const box = dialog(page, "Turn on Moses's access?");
+  await expect(box).toContainText('with a code by email, as Loan officer at Mbarara.');
+  await fits(page);
+  await box.getByRole('button', { name: 'Turn on access' }).click();
+  await expect(box.getByRole('alert')).toContainText('Make room for one more first.');
+  await box.getByRole('button', { name: 'Turn on access' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(page.getByText("Moses's access is on")).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What Moses can do' })).toBeVisible();
+  await expect(act(page, 'Turn off access')).toBeVisible();
+  expect(sent).toHaveLength(2);
 });
 
 const CASHIER_ROLE = USERS.roles[0] ?? { id: '', name: '', access: NOTHING };
@@ -280,4 +295,18 @@ test('who is signed out sees nothing of a user, and comes back here', async ({ p
   await answers(page, ONE, problem(401, 'NOT_SIGNED_IN'));
   await page.goto(HERE);
   await expect(page).toHaveURL(back);
+});
+
+test('who was turned on is not shown as off when they can not be read again', async ({ page }) => {
+  await answers(page, ONE, { json: { ...MOSES, status: 'off', phones: [] } }, problem(400, 'VALIDATION_FAILED'), {
+    json: MOSES,
+  });
+  await answers(page, `${ONE}/turn-on`, { status: 204 });
+  await page.goto(HERE);
+  await act(page, 'Turn on access').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on access' }).click();
+  await expect(page.getByText("Moses's access is on")).toBeVisible();
+  await expect(act(page, 'Turn on access')).toHaveCount(0);
+  await button(page, 'Try again').click();
+  await expect(act(page, 'Turn off access')).toBeVisible();
 });

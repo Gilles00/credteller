@@ -15,10 +15,10 @@ import { useMe, type Me } from '../../../me.ts';
 import { PAGES } from '../../../pages.ts';
 import { FEATURES, branchesInside, branchesOf, firstName, levelOf, statusOf } from '../user-words.ts';
 import { ChangeRole } from './change-role.tsx';
-import { SignOutPhone, TurnOff } from './turn-off.tsx';
+import { SignOutPhone, TurnOff, TurnOn } from './turn-off.tsx';
 
 type Phone = OneUser['phones'][number];
-type Opened = 'role' | 'off' | Phone;
+type Opened = 'role' | 'off' | 'on' | Phone;
 
 /** Figma, Users and roles 6, with the pop-ups 7 and 8. For the owner only: nothing is asked for anyone else. */
 export function UserPage({ id }: { id: string }): ReactNode {
@@ -83,6 +83,19 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
               ),
             }
           : {}),
+        ...(user?.status === 'off'
+          ? {
+              action: (
+                <Button
+                  onClick={() => {
+                    setOpened('on');
+                  }}
+                >
+                  Turn on access
+                </Button>
+              ),
+            }
+          : {}),
       })}
     >
       {(me) => {
@@ -112,6 +125,20 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
                 {...common}
                 onDone={() => {
                   backToTheList(`${firstName(user.name)}'s access is off`);
+                }}
+              />
+            ) : null}
+            {opened === 'on' ? (
+              <TurnOn
+                {...common}
+                me={me}
+                onDone={() => {
+                  // They stay here: the role or the branch may have to be another one now.
+                  close();
+                  forget(['users']);
+                  // Not only read again: if that fails, the page would go on saying that it is off.
+                  forget(['user', id]);
+                  say(`${firstName(user.name)}'s access is on`);
                 }}
               />
             ) : null}
