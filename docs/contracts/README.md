@@ -30,6 +30,7 @@ after each change of the contract and commit the two together. CI makes it again
 
 ```ts
 const api = createApi('/api/v1'); // In a browser. It only talks to its own app.
+// On an app's own server: createApi(`${originFrom(process.env, 'API_ORIGIN')}/v1`, withVisitor(headers, process.env))
 const answer = await api('tellProblem', { body });
 if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no internet, or nobody answered in time.
 ```

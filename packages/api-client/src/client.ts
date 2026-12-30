@@ -48,8 +48,9 @@ function known(code: unknown): code is ErrorCode {
 
 /** The address under the API's own, or nothing when a value could lead to another address. */
 export function addressOf(pattern: string, { path = {}, query = {} }: AnyAsks): string | undefined {
-  // A browser reads `.` and `..` as a way to another folder, also when they are encoded. Half a letter can't be encoded.
-  const strange = (value: string) => /^\.{0,2}$/.test(value) || !value.isWellFormed();
+  // A browser reads `.` and `..` as a way to another folder, and Django reads a slash as a slash, also when they are
+  // encoded. Half a letter can't be encoded.
+  const strange = (value: string) => /^\.{0,2}$|[/\\]/.test(value) || !value.isWellFormed();
   if (Object.values(path).some((value) => strange(String(value)))) return undefined;
   const address = pattern.replaceAll(/\{([^}]+)\}/g, (_, name: string) => encodeURIComponent(String(path[name])));
   const search = new URLSearchParams();
@@ -76,8 +77,10 @@ async function read(response: Response): Promise<Answer<unknown>> {
 
 /**
  * `base` is `/api/v1` in a browser, which only talks to its own app. On an app's server it is the API's own address, with
- * the visitor's signed headers.
+ * the visitor's signed headers (packages/core/src/visitor.ts): without them all visitors would share one limit.
  */
+export function createApi(base: '/api/v1'): Api;
+export function createApi(base: string, headers: Headers): Api;
 export function createApi(base: string, headers?: Headers): Api {
   const ask = async (name: Name, asks: AnyAsks = {}): Promise<Answer<unknown>> => {
     const [method, pattern] = ADDRESSES[name];

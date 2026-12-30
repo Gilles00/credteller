@@ -47,6 +47,8 @@ describe('a call', () => {
     answers(204, null, 'text/plain');
     // @ts-expect-error There is no such call.
     expect(() => api('everyBorrower')).toBeTypeOf('function');
+    // @ts-expect-error An app's server says for whom it asks.
+    expect(() => createApi('https://api.example/v1')).toBeTypeOf('function');
     // @ts-expect-error A problem needs a body.
     expect(() => api('tellProblem')).toBeTypeOf('function');
     // @ts-expect-error And one with every field.
@@ -133,14 +135,14 @@ describe('what goes wrong', () => {
 
 describe('an address', () => {
   it('has its parts and its search written safely', () => {
-    expect(addressOf('/loans/{loan}/x/{n}', { path: { loan: 'a/b?c', n: 3 } })).toBe('/loans/a%2Fb%3Fc/x/3');
+    expect(addressOf('/loans/{loan}/x/{n}', { path: { loan: 'a&b?c', n: 3 } })).toBe('/loans/a%26b%3Fc/x/3');
     expect(addressOf('/loans', { query: { q: 'a&b', late: true, tag: ['x', 'y'], none: undefined } })).toBe(
       '/loans?q=a%26b&late=true&tag=x&tag=y',
     );
   });
 
   it('never leads to another address', () => {
-    for (const loan of ['', '.', '..', '\uD800'])
+    for (const loan of ['', '.', '..', '7/cancel', '..\\x', '\uD800'])
       expect(addressOf('/loans/{loan}', { path: { loan } })).toBeUndefined();
   });
 });
