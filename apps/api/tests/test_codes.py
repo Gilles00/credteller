@@ -175,3 +175,71 @@ def test_who_is_turned_off_while_they_get_in_has_no_session(admin_db: Connection
     with meanwhile(admin_db, lambda there: ask(there, get_in, token_hash("new"))) as pool:
         pool.submit(alone, lambda there: there.execute(turn_off))
     assert sessions(admin_db, "new") == 0
+
+
+# The authenticator app, and asking again.
+
+TRY_APP = "select state from private.try_app(%s, %s, %s)"
+
+
+@pytest.fixture
+def app_of_sarah(admin_db: Connection) -> str:
+    """Sarah, a main admin, is at the step of her app in the browser of that name. The code that it shows now."""
+    [secret] = ask(admin_db, "select vault.create_secret(%s, 'authenticator of Sarah')", "ab" * 20)
+    has_app = """
+        insert into private.authenticator (staff_user_id, secret_id, challenge_id, proven_at)
+        select id, %s, gen_random_uuid(), now() from app.staff_user where name = 'Sarah Nambi' returning staff_user_id
+    """
+    [sarah] = ask(admin_db, has_app, secret)
+    [known] = ask(
+        admin_db, "insert into private.password (staff_user_id, hash) values (%s, %s) returning id", sarah, PASSWORD
+    )
+    at_the_app = "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null)"
+    assert ask(admin_db, at_the_app, SUBJECT, [known], token_hash("browser")) == ("app",)
+    now = "select private.app_code(decode(%s, 'hex'), floor(extract(epoch from now()) / 30)::bigint)"
+    return str(ask(admin_db, now, "ab" * 20)[0])
+
+
+def at_the_same_moment(times: int, statement: str, *values: object) -> Counter[object]:
+    barrier = Barrier(10)
+
+    def some(_: int) -> list[object]:
+        with psycopg.connect(ADMIN_URL, autocommit=True) as there:
+            barrier.wait()
+            return [ask(there, statement, *values)[0] for _ in range(times // 10)]
+
+    with ThreadPoolExecutor(10) as pool:
+        return Counter(state for states in pool.map(some, range(10)) for state in states)
+
+
+def test_fifty_wrong_codes_of_the_app_at_the_same_moment_count_as_fifty(
+    admin_db: Connection, app_of_sarah: str
+) -> None:
+    states = at_the_same_moment(50, TRY_APP, token_hash("browser"), "not a code", token_hash("new"))
+    assert states == {"wrong": 5, "locked": 45}
+    assert ask(admin_db, "select wrong from private.sign_in_try") == (50,)
+    assert ask(admin_db, TRY_APP, token_hash("browser"), app_of_sarah, token_hash("new")) == ("locked",)
+
+
+def test_a_code_of_the_app_works_once_also_at_the_same_moment(admin_db: Connection, app_of_sarah: str) -> None:
+    assert at_the_same_moment(10, TRY_APP, token_hash("browser"), app_of_sarah, token_hash("new"))["right"] == 1
+    assert sessions(admin_db, "new") == 1
+
+
+def test_two_taps_at_the_same_moment_send_one_code(admin_db: Connection) -> None:
+    signed_in = """
+        select set_config('ct.actor_id', user_id::text, false), set_config('ct.session_id', id::text, false),
+          set_config('ct.company_id', (select company_id::text from app.user u where u.id = user_id), false)
+        from private.session where user_id = (select id from app.user where name = 'Patience Atuhaire')
+    """
+
+    def tap(there: Connection) -> object:
+        ask(there, signed_in)
+        return ask(there, "select state from private.ask_again()")[0]
+
+    with meanwhile(admin_db, tap) as pool:
+        second = pool.submit(alone, tap)
+    assert second.result() == "too_soon"
+    assert ask(admin_db, "select count(*) from private.message where kind = 'confirm_code'") == (1,)
+    admin_db.execute("delete from private.message")
+    admin_db.execute("select pgmq.purge_queue('codes')")

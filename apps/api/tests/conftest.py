@@ -138,6 +138,8 @@ SIGNED_IN = """
 """
 _NOBODY = """
     delete from private.session; delete from private.login_challenge; delete from private.password;
+    delete from private.spare_code; delete from private.authenticator;
+    delete from vault.secrets where name like 'authenticator %';
     delete from app.user_branch; delete from app.user; delete from app.staff_user;
     delete from app.branch; delete from app.role where company_id is not null; delete from app.company;
     truncate private.rate_limit, private.idempotency_key, private.sign_in_try;
