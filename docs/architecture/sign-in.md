@@ -74,8 +74,9 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
 
 ## Invitations
 
-Lenders' users and staff join by a link in an email (D69). It works once, for 3 days, for the address that it was sent to and while that person is `invited`.
-`private.user_invitation` holds the ones that wait, at most one for each person: a new one takes the place of the old one, and a used one is gone.
+Lenders' users and staff join by a link in an email (D69). It works once, for 3 days.
+`private.user_invitation` holds the ones that wait, at most one for each person: a new one takes the place of the old one. When the person's
+`status` or address changes, theirs is gone, and doesn't come back.
 
 - The link is worked out from the id of that row, as for a code. So nothing in the database opens it, and a database function can send one by itself.
 - `private.send_invitation` is the only way to send one, for a function that has checked who asks. No role of the API can run it.

@@ -6,13 +6,27 @@ create table private.user_invitation (
   id uuid primary key default gen_random_uuid(),
   user_id uuid unique references app.user (id),
   staff_user_id uuid unique references app.staff_user (id),
-  sent_to text not null, -- it works for this address only, also when the person's is changed
   message_id uuid not null, -- private.message says what became of the email
   created_at timestamptz not null default now(),
   good_until timestamptz not null default now() + interval '3 days',
   check (pg_catalog.num_nonnulls(user_id, staff_user_id) = 1)
 );
 alter table private.user_invitation enable row level security, force row level security;
+
+-- It is for this address, and for who hasn't joined yet. When either changes it is gone, and doesn't come back when that is
+-- changed back.
+create function private.stop_invitation() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from private.user_invitation i where coalesce(i.user_id, i.staff_user_id) = new.id;
+  return null;
+end;
+$$;
+create trigger invitation_stops after update of status, email on app.user for each row
+  when (new.status is distinct from old.status or new.email is distinct from old.email) execute function private.stop_invitation();
+create trigger invitation_stops after update of status, email on app.staff_user for each row
+  when (new.status is distinct from old.status or new.email is distinct from old.email) execute function private.stop_invitation();
 
 -- Sends one to someone who hasn't joined yet, and stops the one before. For a function that knows who asks and why: none of
 -- the API's roles may run it. p_names: what the email says (credteller/messages/words.py).
@@ -33,20 +47,20 @@ begin
     raise exception using errcode = '22023', message = 'NOT_INVITED';
   end if;
   delete from private.user_invitation i where coalesce(i.user_id, i.staff_user_id) = p_person;
-  insert into private.user_invitation (id, user_id, staff_user_id, sent_to, message_id)
-  values (v_id, case when p_kind = 'lender' then p_person end, case when p_kind = 'staff' then p_person end, v_email,
+  insert into private.user_invitation (id, user_id, staff_user_id, message_id)
+  values (v_id, case when p_kind = 'lender' then p_person end, case when p_kind = 'staff' then p_person end,
     private.put_message('send_notice', case p_kind when 'staff' then 'staff_invitation' else 'invitation' end, v_email,
       p_names, interval '3 days', v_id));
 end;
 $$;
 
--- Whom this invitation is for. No row: it was used, a newer one was sent, it is too old, or they may not join any more.
+-- Whom this invitation is for. No row: it was used or stopped, a newer one was sent, or it is too old.
 create function private.staff_invitation(p_id uuid) returns table (name text, role text)
 language sql stable security definer set search_path = ''
 as $$
   select u.name, r.name
   from private.user_invitation i join app.staff_user u on u.id = i.staff_user_id join app.staff_role r on r.id = u.role_id
-  where i.id = p_id and i.good_until > pg_catalog.now() and u.status = 'invited' and u.email = i.sent_to
+  where i.id = p_id and i.good_until > pg_catalog.now() and u.status = 'invited'
 $$;
 
 -- They chose a password, and from now on they sign in with it and the second step. This by itself lets nobody in: who has a
@@ -63,10 +77,9 @@ begin
   if not exists (select 1 from private.staff_invitation(p_id)) then
     return false;
   end if;
-  delete from private.user_invitation i where i.id = p_id;
   delete from private.password p where p.staff_user_id = v_staff;
   insert into private.password (staff_user_id, hash) values (v_staff, p_hash);
-  update app.staff_user u set status = 'active' where u.id = v_staff;
+  update app.staff_user u set status = 'active' where u.id = v_staff; -- and the invitation is gone (stop_invitation)
   return true;
 end;
 $$;

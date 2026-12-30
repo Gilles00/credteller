@@ -138,6 +138,7 @@ SIGNED_IN = """
 """
 _NOBODY = """
     delete from private.session; delete from private.login_challenge; delete from private.password;
+    delete from private.user_invitation;
     delete from private.spare_code; delete from private.authenticator;
     delete from vault.secrets where name like 'authenticator %';
     delete from app.user_branch; delete from app.user; delete from app.staff_user;

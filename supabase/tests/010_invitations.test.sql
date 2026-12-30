@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(60);
+select plan(65);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text language plpgsql as $$
@@ -24,6 +24,9 @@ insert into app.company (id, legal_name) values ('6f1e1c1e-0000-4000-8000-000000
 insert into app.user (id, company_id, role_id, status, name, email)
 select '6f1e1c1e-0000-4000-8000-00000000000b', '6f1e1c1e-0000-4000-8000-000000000001', id, 'invited', 'Patience Atuhaire', 'patience@example.com'
 from app.role where name = 'Cashier';
+insert into app.user (company_id, role_id, status, name, email)
+select '6f1e1c1e-0000-4000-8000-000000000001', r.id, p.status, 'Joan Atim', p.status || '@example.com'
+from (values ('active'), ('off'), ('paused')) p (status) join app.role r on r.name = 'Cashier';
 insert into app.staff_user (id, role_id, status, name, email)
 select ('6f1e1c1e-0000-4000-8000-0000000000' || p.id)::uuid, r.id, p.status, p.name, p.email
 from (values ('e2', 'Support', 'invited', 'Isaac Mugisha', 'isaac@example.com'), ('e3', 'Sales rep', 'invited', 'Moses Okello', 'moses@example.com'),
@@ -65,12 +68,13 @@ from unnest(array['ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker']) r;
 
 -- What is sent.
 select lives_ok($$select pg_temp.invite('isaac')$$, 'someone who hasn''t joined is invited');
-select results_eq($$select m.kind, m.sent_to, m.names, m.state, m.secret_id = i.id, m.good_until = i.good_until, i.sent_to from private.message m join private.user_invitation i on i.message_id = m.id$$,
-  $$values ('staff_invitation', 'isaac@example.com', '{"person": "isaac"}'::jsonb, 'waiting', true, true, 'isaac@example.com')$$, 'by one email to their address, as long as the invitation is good');
+select results_eq($$select m.kind, m.sent_to, m.names, m.state, m.secret_id = i.id, m.good_until = i.good_until from private.message m join private.user_invitation i on i.message_id = m.id$$,
+  $$values ('staff_invitation', 'isaac@example.com', '{"person": "isaac"}'::jsonb, 'waiting', true, true)$$, 'by one email to their address, as long as the invitation is good');
 select is((select count(*) from pgmq.q_notices), 1::bigint, 'which waits with the notices');
 select is((select count(*) from pgmq.q_codes), 0::bigint, 'and not before the codes');
 select is((select good_until - created_at from private.user_invitation), interval '3 days', 'for 3 days');
 select throws_ok($$select pg_temp.invite('peace')$$, '22023', 'NOT_INVITED', 'nobody who is there already');
+select throws_ok(format('select pg_temp.invite(%L, ''lender'')', s), '22023', 'NOT_INVITED', 'nor a lender''s user who is ' || s) from unnest(array['active', 'off', 'paused']) s;
 select throws_ok($$select private.send_invitation('staff', gen_random_uuid(), '{}')$$, '22023', 'NOT_INVITED', 'nobody who doesn''t exist');
 select throws_ok($$select private.send_invitation('lender', pg_temp.person('isaac'), '{}')$$, '22023', 'NOT_INVITED', 'no staff as a lender''s user');
 select throws_ok($$select private.send_invitation('staff', pg_temp.person('patience'), '{}')$$, '22023', 'NOT_INVITED', 'and no lender''s user as staff');
@@ -113,16 +117,23 @@ select pg_temp.later('1 second');
 select is(pg_temp.opens(pg_temp.link('moses')), 'nothing', 'and no longer');
 select is(pg_temp.joins(pg_temp.link('moses')), 'false', 'also for joining');
 select pg_temp.invite('moses');
+create temp table before as select pg_temp.link('moses') as link;
 update app.staff_user set status = 'off' where email = 'moses@example.com';
-select is(pg_temp.opens(pg_temp.link('moses')), 'nothing', 'nobody who was turned off meanwhile');
-select is(pg_temp.joins(pg_temp.link('moses')), 'false', 'joins');
-select is(pg_temp.has('moses'), 'off 0 0 1', 'and they stay off');
+select is(pg_temp.joins((select link from before)), 'false', 'nobody joins who was turned off meanwhile');
+select is(pg_temp.has('moses'), 'off 0 0 0', 'and they stay off');
 select throws_ok($$select pg_temp.invite('moses')$$, '22023', 'NOT_INVITED', 'nor are they invited');
 update app.staff_user set status = 'invited' where email = 'moses@example.com';
-create temp table before as select pg_temp.link('moses') as link;
+select is(pg_temp.opens((select link from before)), 'nothing', 'the old one doesn''t come back');
+select is(pg_temp.joins((select link from before)), 'false', 'with them');
+select pg_temp.invite('moses');
+update before set link = pg_temp.link('moses');
+update app.staff_user set name = 'Moses K. Okello' where email = 'moses@example.com';
+select is(pg_temp.opens((select link from before)), 'Moses K. Okello, Sales rep', 'another name changes nothing');
 update app.staff_user set email = 'moses.new@example.com' where email = 'moses@example.com';
-select is(pg_temp.opens((select link from before)), 'nothing', 'one for an address that they no longer have');
-select is(pg_temp.joins((select link from before)), 'false', 'lets nobody join');
+update app.staff_user set email = 'moses@example.com' where email = 'moses.new@example.com';
+select is(pg_temp.joins((select link from before)), 'false', 'another address does, for good');
+update app.user set status = 'off' where email = 'patience@example.com';
+select is(pg_temp.link('patience'), null, 'and so it is for a lender''s user');
 
 -- The first main admin.
 select lives_ok($$select private.invite_first_main_admin('Sarah Nambi', ' Sarah@Example.com ')$$, 'the first main admin is invited');
