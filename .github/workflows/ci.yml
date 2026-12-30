@@ -52,6 +52,8 @@ jobs:
               - 'packages/**'
               - 'design/tokens/**'
               - 'docs/contracts/**'
+              - 'apps/api/**' # The browser signs in with the real API and its database.
+              - 'supabase/**'
               - 'scripts/**'
               - '*.json'
               - '*.yaml'
@@ -137,6 +139,8 @@ jobs:
     env:
       API_ORIGIN: http://127.0.0.1:8000
     steps:
+      - name: Keep the database's port free # As in the job api.
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54322
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -159,8 +163,22 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: The API and a new database, to sign in for real
+        run: |
+          (cd apps/api && uv sync --locked)
+          supabase db start
       - name: Open every app in Chrome, on a phone and a desktop
         run: pnpm e2e
+        env:
+          # The throwaway database started above, with the Supabase CLI's public local password.
+          TEST_ADMIN_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
   security:
     runs-on: ubuntu-latest
