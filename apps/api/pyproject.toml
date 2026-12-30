@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 # Exact versions; uv.lock pins every package they bring in. Change them only through Dependabot or a dependency PR.
 dependencies = [
+  "argon2-cffi==25.1.0",
   "django==6.1.4",
   "djangorestframework==3.18.3",
   "drf-spectacular==0.30.0",

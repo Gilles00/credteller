@@ -105,6 +105,11 @@ export const ErrorCodeValues = [
   'CONFLICT',
   'VALIDATION_FAILED',
   'TOO_MANY_REQUESTS',
+  'LOCKED',
+  'WRONG_PASSWORD',
+  'WRONG_CODE',
+  'CODE_ENDED',
+  'LEAKED_PASSWORD',
   'INTERNAL',
   'UNAVAILABLE',
 ] as const;

@@ -76,21 +76,24 @@ def _text(value: UUID | None) -> str:
 
 
 @contextmanager
+def _transaction(role: str, actor: str, company: str, session: str, timeout: str) -> Iterator[None]:
+    try:
+        with transaction.atomic():
+            execute(_SET_CONTEXT, (role, actor, company, session, timeout))
+            yield
+    finally:
+        # Back to the pool now, and not when the request ends. There are only a few, and what comes after can take
+        # seconds: comparing a password, or asking another company.
+        connection.close()
+
+
+@contextmanager
 def request_transaction(caller: Caller) -> Iterator[None]:
     """The request's one transaction, as the person who sent it. An error undoes all of it."""
     if connection.in_atomic_block:
         raise RuntimeError("the request transaction must be the outermost transaction")
-    with transaction.atomic():
-        execute(
-            _SET_CONTEXT,
-            (
-                caller.role.value,
-                _text(caller.actor_id),
-                _text(caller.company_id),
-                _text(caller.session_id),
-                REQUEST_TIMEOUT,
-            ),
-        )
+    actor, company, session = _text(caller.actor_id), _text(caller.company_id), _text(caller.session_id)
+    with _transaction(caller.role.value, actor, company, session, REQUEST_TIMEOUT):
         yield
 
 
@@ -115,6 +118,5 @@ def system_transaction() -> Iterator[None]:
         raise ImproperlyConfigured("ct_worker is only available inside a @system_task function")
     if connection.in_atomic_block:
         raise RuntimeError("the system transaction must be the outermost transaction")
-    with transaction.atomic():
-        execute(_SET_CONTEXT, ("ct_worker", "", "", "", SYSTEM_TIMEOUT))
+    with _transaction("ct_worker", "", "", "", SYSTEM_TIMEOUT):
         yield

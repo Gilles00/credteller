@@ -128,7 +128,8 @@ def test_no_email_fetches_anything_or_leads_anywhere_else(kind: str) -> None:
     """A picture or a font from outside would tell someone that the email was opened."""
     names = dict.fromkeys(("person", "business", "role", "branch", "inviter"), "Nakato")
     email = write(kind, names, ID)
-    assert set(re.findall(r"https?://[^/\"\s]+", email.html + email.text)) == {"http://localhost:3001"}
+    app = "http://localhost:3002" if kind.startswith("staff_") else "http://localhost:3001"
+    assert set(re.findall(r"https?://[^/\"\s]+", email.html + email.text)) == {app}
     assert not re.search(r"<(img|link|script|style|iframe)|url\(|@import", email.html)
 
 
