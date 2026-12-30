@@ -46,6 +46,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "EMAIL_IN_USE": (409, "A user of this lender has this email"),
     "ROLE_NAME_IN_USE": (409, "A role of this lender has this name"),
     "ROLE_IN_USE": (409, "Someone has this role"),
+    "TOO_MANY_ROLES": (409, "This lender has as many roles as there can be"),
     "INTERNAL": (500, "Something went wrong"),
     "UNAVAILABLE": (503, "Not available right now"),
 }

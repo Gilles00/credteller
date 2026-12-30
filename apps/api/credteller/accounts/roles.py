@@ -7,6 +7,7 @@ database, with the lines of the record: private.save_role and private.take_role_
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
@@ -25,6 +26,7 @@ from credteller.core.fields import NOT_ONE, OnlyTheseFields
 from credteller.core.views import NOT_JSON, Access, ApiView
 
 _ROLES = "select id, name, levels::text, ready_made, made_from, users, users_off from private.my_roles()"
+_FEATURES = "select private.my_features()"
 _SAVE = "select state, id from private.save_role(%s, %s, %s::jsonb)"
 _TAKE_AWAY = "select private.take_role_away(%s)"
 
@@ -67,9 +69,18 @@ class LevelsSerializer(OnlyTheseFields):
         }
 
 
+def _looks_like_itself(name: str) -> None:
+    """Without signs that nobody sees. Otherwise there could be a second "Owner" that isn't the owner."""
+    if "\u200c" in name or "\u200d" in name:
+        raise serializers.ValidationError("Not a name on one line.")
+
+
 class SaveRoleSerializer(OnlyTheseFields):
-    name = serializers.CharField(max_length=100, validators=[can_be_read])
+    name = serializers.CharField(max_length=100, validators=[can_be_read, _looks_like_itself])
     access = LevelsSerializer()
+
+    def validate_name(self, name: str) -> str:
+        return re.sub(r"\s+", " ", name)
 
 
 class SavedRoleSerializer(serializers.Serializer[object]):
@@ -84,6 +95,8 @@ def _save(role: UUID | None, request: Request) -> UUID:
             return UUID(str(saved))
         case "name_taken":
             raise ApiError("ROLE_NAME_IN_USE")
+        case "too_many":
+            raise ApiError("TOO_MANY_ROLES")
         case "not_in_plan":
             raise ApiError("VALIDATION_FAILED", fields={"access": ["Not in the plan."]})
         case _:
@@ -99,7 +112,9 @@ class RolesView(ApiView):
 
     @extend_schema(operation_id="roles", responses={200: RolesSerializer, **COMMON})
     def get(self, _request: Request) -> Response:
-        plan = in_the_plan(self.person.caller.company_id)
+        # What a role can get, and what works. The same, unless the plan is changed at this moment.
+        [(features,)] = execute(_FEATURES)
+        plan = in_the_plan(self.person.caller.company_id) & {Feature(feature) for feature in features}
         return Response(
             {
                 "features": [feature for feature in Feature if feature in plan],
