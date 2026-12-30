@@ -496,7 +496,8 @@ def test_an_old_browser_signs_in_only_from_its_own_app(settings: Any) -> None:
         app = "console" if path.startswith("staff") else "lender"
         for other_app, origin in settings.APP_ORIGINS.items():
             answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers={"Origin": origin})
-            assert answer.status_code == (422 if other_app == app else 403)
+            empty = 410 if path.endswith("app/new") else 422  # that one takes nothing, and nothing waits here
+            assert answer.status_code == (empty if other_app == app else 403), path
 
 
 # What a stranger could use up.
