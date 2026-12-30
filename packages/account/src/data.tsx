@@ -6,6 +6,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
   type Query,
   type QueryKey,
 } from '@tanstack/react-query';
@@ -95,6 +96,14 @@ export function DataProvider({ children }: { children: ReactNode }): ReactNode {
     if (SIGNED_OUT.test(path)) client.clear();
   }, [client, path]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+/** Takes something out of memory after a change, so that the next page can't begin with what was true before it. */
+export function useForget(): (key: QueryKey) => void {
+  const client = useQueryClient();
+  return (queryKey) => {
+    client.removeQueries({ queryKey });
+  };
 }
 
 export interface Read<T> {

@@ -105,18 +105,19 @@ function more(has: Access, than: Access): string {
   return inARow([...does, ...(sees.length > 0 ? [`see ${inARow(sees.map((feature) => SEES[feature]))}`] : [])]);
 }
 
-/** "Moses can also approve and pay out and see reports. Moses works at Ishaka, and not at Mbarara any more." */
+/** "Moses can also approve and pay out and see reports. Moses works at Ishaka from now on. Until now it was Mbarara." */
 export function whatChanges(
   first: string,
   before: Access,
   after: Access,
-  { from, to }: { from: string; to: string },
+  /** Only when the branch is another one: two can have the same name. */
+  moves: { from: string; to: string } | undefined,
 ): string {
   const [gains, loses] = [more(after, before), more(before, after)];
   const said = [
     ...(gains ? [`${first} can also ${gains}.`] : []),
     ...(loses ? [`${first} can no longer ${loses}.`] : []),
-    ...(from === to ? [] : [`${first} works at ${to} from now on. Until now it was ${from}.`]),
+    ...(moves ? [`${first} works at ${moves.to} from now on. Until now it was ${moves.from}.`] : []),
   ];
   return said.length > 0 ? said.join(' ') : `The role has another name. ${first} can do the same as before.`;
 }
@@ -129,6 +130,13 @@ export function everyBranch({ branches }: Pick<Me, 'branches'>): string {
 
 export const branchesOf = (user: Pick<User, 'branches'>, me: Pick<Me, 'branches'>): string =>
   user.branches === null ? everyBranch(me) : user.branches.join(', ');
+
+/** The same inside a sentence: "Loan officer at both branches". */
+export const everyBranchInside = (me: Pick<Me, 'branches'>): string =>
+  me.branches.length > 1 ? everyBranch(me).toLowerCase() : everyBranch(me);
+
+export const branchesInside = (user: Pick<User, 'branches'>, me: Pick<Me, 'branches'>): string =>
+  user.branches === null ? everyBranchInside(me) : user.branches.join(', ');
 
 export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
 

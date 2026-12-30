@@ -24,7 +24,7 @@ import type { Me } from '../../me.ts';
 import { PAGES } from '../../pages.ts';
 import { AddUser } from './add-user.tsx';
 import { SendAgain } from './send-again.tsx';
-import { branchesOf, firstName, statusOf } from './user-words.ts';
+import { branchesInside, branchesOf, firstName, statusOf } from './user-words.ts';
 
 /** Figma, Users and roles 1, 3 and 11, with the pop-ups 2, 2a and 3a. For the owner only. The tab Roles comes with M1.5c. */
 export function UsersPage(): ReactNode {
@@ -240,8 +240,7 @@ function UserList({ me, users, onOpen }: UserListProps): ReactNode {
       rows={users}
       rowKey={({ id }) => id}
       phoneRow={(user) => {
-        const where = branchesOf(user, me);
-        const place = user.branches === null ? where.replace(/^(Both|All) /, (word) => word.toLowerCase()) : where;
+        const place = branchesInside(user, me);
         return {
           title: nameOf(user),
           detail: [user.role, place, statusOf(user).more].filter(Boolean).join(' · '),

@@ -123,8 +123,11 @@ test('another role says what changes, and is sent once also after a lost answer'
   await expect(box.getByLabel('New role')).toHaveValue(MOSES.role_id);
   await expect(box.getByText('Nothing yet. Choose another role or branch.')).toBeVisible();
   await box.getByLabel('New role').selectOption('Accountant');
-  await expect(box.getByRole('status')).toContainText('Moses can also');
-  await expect(box.getByRole('status')).toContainText('Moses can no longer');
+  await expect(box.getByRole('status')).toContainText(
+    'Moses can also pay CredTeller and see reports. Moses can no longer record repayments and give receipts, ' +
+      'add and change borrowers and check borrowers.',
+  );
+  await expect(box.getByRole('status')).not.toContainText('from now on');
   await box.getByLabel('Branch').selectOption('Ishaka');
   await expect(box.getByRole('status')).toContainText('Moses works at Ishaka from now on. Until now it was Mbarara.');
   await fits(page);
@@ -149,6 +152,7 @@ test('access is turned off after the owner shows that it is them', async ({ page
   await act(page, 'Turn off access').click();
   const box = dialog(page, "Turn off Moses's access?");
   await expect(box).toContainText('It frees one of your 6 users.');
+  await expect(box).toContainText("You can't undo this, or add Moses again with the same email.");
   await expect(box).toContainText('keep the name Moses Tugume');
   await fits(page);
   await box.getByRole('button', { name: 'Turn off access' }).click();
@@ -180,4 +184,100 @@ test('whose access is off has no buttons left', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'What Moses could do' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
   await fits(page);
+});
+
+const CASHIER_ROLE = USERS.roles[0] ?? { id: '', name: '', access: NOTHING };
+const AS_CASHIER: OneUser = { ...MOSES, role: 'Cashier', role_id: CASHIER_ROLE.id, access: CASHIER_ROLE.access };
+
+test('a page that is opened again never begins with the role of before', async ({ page }) => {
+  let now = MOSES;
+  let release = (): void => undefined;
+  let wait = Promise.resolve();
+  await page.route(`**/api/v1/${ONE}`, async (route) => {
+    await wait;
+    await route.fulfill({ json: now });
+  });
+  const sent = await answers(page, `${ONE}/role`, { status: 204 });
+  await page.goto(HERE);
+  await act(page, 'Change role or branch').click();
+  await page.getByLabel('New role').selectOption('Cashier');
+  await button(page, 'Change role').click();
+  await expect(page).toHaveURL('/settings/users');
+  now = AS_CASHIER;
+  wait = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page
+    .getByRole('link', { name: isPhone(page) ? /Moses Tugume/ : 'Open Moses Tugume' })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(HERE);
+  await expect(page.getByRole('heading', { name: '4 of 6 users' })).toHaveCount(0);
+  await expect(act(page, 'Change role or branch')).toHaveCount(0);
+  await expect(shown(page, 'moses@example.com')).toHaveCount(0);
+  release();
+  await act(page, 'Change role or branch').click();
+  await page.getByLabel('Branch').selectOption('Ishaka');
+  await button(page, 'Change role').click();
+  await expect(page).toHaveURL('/settings/users');
+  expect(sent[1]).toEqual({ role: CASHIER_ROLE.id, branches: ['6f1e1c1e-0000-4000-8000-000000000012'] });
+});
+
+test('after a lost answer the old role is sent again, and not taken for no change', async ({ page }) => {
+  // The page can't be read anew either, so it goes on saying Cashier.
+  await answers(page, ONE, { json: AS_CASHIER }, problem(503, 'UNAVAILABLE'));
+  const bodies: unknown[] = [];
+  await page.route(`**/api/v1/${ONE}/role`, async (route) => {
+    bodies.push(route.request().postDataJSON());
+    await (bodies.length === 1 ? route.abort() : route.fulfill({ status: 204 }));
+  });
+  await page.goto(HERE);
+  await act(page, 'Change role or branch').click();
+  const box = dialog(page, "Change Moses's role");
+  await box.getByLabel('New role').selectOption('Accountant');
+  await box.getByRole('button', { name: 'Change role' }).click();
+  await expect(box.getByRole('alert')).toBeVisible();
+  await box.getByLabel('New role').selectOption('Cashier');
+  await box.getByRole('button', { name: 'Change role' }).click();
+  await expect(page).toHaveURL('/settings/users');
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toMatchObject({ role: CASHIER_ROLE.id });
+});
+
+for (const [what, reply] of [
+  ['a lost answer', undefined],
+  ['someone else who was first', problem(409, 'CONFLICT')],
+] as const) {
+  test(`after ${what} the page says how it is now`, async ({ page }) => {
+    await answers(page, ONE, { json: MOSES }, { json: { ...MOSES, status: 'off', phones: [] } });
+    await page.route(`**/api/v1/${ONE}/turn-off`, (route) => (reply ? route.fulfill(reply) : route.abort()));
+    await page.goto(HERE);
+    await act(page, 'Turn off access').click();
+    const box = page.getByRole('dialog');
+    await box.getByRole('button', { name: 'Turn off access' }).click();
+    await expect(box.getByRole('alert')).toBeVisible();
+    await box.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('heading', { name: 'What Moses could do' })).toBeVisible();
+    await expect(act(page, 'Turn off access')).toHaveCount(0);
+  });
+}
+
+test('who has every branch by name moves nowhere with another role', async ({ page }) => {
+  const branches = ['Ishaka', 'Mbarara'];
+  await answers(page, ONE, { json: { ...MOSES, branches, branch_ids: OWNER.branches.map(({ id }) => id) } });
+  await page.goto(HERE);
+  await act(page, 'Change role or branch').click();
+  await page.getByLabel('New role').selectOption('Cashier');
+  const says = page.getByRole('dialog').getByRole('status');
+  await expect(says).toContainText('Moses can no longer');
+  await expect(says).not.toContainText('from now on');
+});
+
+test('who is signed out sees nothing of a user, and comes back here', async ({ page, request }) => {
+  const back = `/sign-in?back=${encodeURIComponent(HERE)}`;
+  const answer = await request.get(HERE, { maxRedirects: 0 });
+  expect([answer.status(), answer.headers().location]).toEqual([307, back]);
+  await answers(page, ONE, problem(401, 'NOT_SIGNED_IN'));
+  await page.goto(HERE);
+  await expect(page).toHaveURL(back);
 });

@@ -17,7 +17,7 @@ import { wordsFor } from '@credteller/core/words';
 import { Banner, Button, Dialog, DidNotLoad, Loading, Select } from '@credteller/ui';
 
 import type { Me } from '../../../me.ts';
-import { branchesOf, everyBranch, firstName, whatChanges } from '../user-words.ts';
+import { branchesInside, everyBranch, everyBranchInside, firstName, whatChanges } from '../user-words.ts';
 
 const EVERY = 'every';
 // Some of the branches, more than one: only what they have already.
@@ -28,7 +28,7 @@ export interface ChangeRoleProps {
   user: OneUser;
   confirm: Confirm;
   onDone: () => void;
-  /** Something is different from what the page says. */
+  /** Something is different from what the page says, or can be. */
   onChanged: () => void;
   onClose: () => void;
 }
@@ -41,14 +41,19 @@ function branchNow({ branches, branch_ids: ids }: OneUser, me: Me): string {
 /** Figma, Users and roles 7. */
 export function ChangeRole({ me, user, confirm, onDone, onChanged, onClose }: ChangeRoleProps): ReactNode {
   const { data, error, refetch } = useRead(['users'], (signal) => api('users', { signal }));
-  const [role, setRole] = useState(user.role_id);
-  const [branch, setBranch] = useState(() => branchNow(user, me));
+  // Only what the owner chose. The rest follows the user, who can be read anew meanwhile.
+  const [chosenRole, setRole] = useState<string>();
+  const [chosenBranch, setBranch] = useState<string>();
+  const role = chosenRole ?? user.role_id;
+  const branch = chosenBranch ?? branchNow(user, me);
+  // No clear answer came to an earlier try, so what the page says of them may not be true any more.
+  const [unsure, setUnsure] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
   const [busy, run] = useOneAtATime();
   const { keyFor } = useOnceKey();
   const formId = useId();
   const first = firstName(user.name);
-  const now = branchesOf(user, me);
+  const now = branchesInside(user, me);
 
   // The one they have can be one that isn't given any more.
   const roles = [
@@ -60,11 +65,16 @@ export function ChangeRole({ me, user, confirm, onDone, onChanged, onClose }: Ch
   const chosen = roles.find(({ id }) => id === role);
   const [, second] = me.branches;
   const where =
-    branch === AS_NOW ? now : branch === EVERY ? everyBranch(me) : me.branches.find(({ id }) => id === branch)?.name;
-  const same = role === user.role_id && branch === branchNow(user, me);
+    branch === AS_NOW
+      ? now
+      : branch === EVERY
+        ? everyBranchInside(me)
+        : me.branches.find(({ id }) => id === branch)?.name;
+  const moved = branch !== branchNow(user, me);
+  const same = role === user.role_id && !moved;
 
   const save = (): void => {
-    if (same) {
+    if (same && !unsure) {
       onClose();
       return;
     }
@@ -78,11 +88,9 @@ export function ChangeRole({ me, user, confirm, onDone, onChanged, onClose }: Ch
       if (answer.ok) onDone();
       else {
         setTrouble(troubleOf(answer));
-        // A role, a branch or a user that isn't there any more.
-        if (answer.code === 'CONFLICT' || answer.code === 'VALIDATION_FAILED') {
-          onChanged();
-          refetch();
-        }
+        setUnsure(true);
+        onChanged();
+        refetch();
       }
       return undefined;
     });
@@ -134,14 +142,14 @@ export function ChangeRole({ me, user, confirm, onDone, onChanged, onClose }: Ch
               <Select
                 label="Branch"
                 options={[
-                  ...(branchNow(user, me) === AS_NOW ? [{ value: AS_NOW, label: now }] : []),
+                  ...(branchNow(user, me) === AS_NOW ? [{ value: AS_NOW, label: branchesInside(user, me) }] : []),
                   ...(second ? me.branches.map(({ id, name }) => ({ value: id, label: name })) : []),
                   { value: EVERY, label: everyBranch(me) },
                 ]}
                 disabled={busy}
                 value={branch}
                 onChange={(event) => {
-                  setBranch(event.target.value);
+                  setBranch(event.target.value === AS_NOW ? undefined : event.target.value);
                 }}
               />
             </div>
@@ -151,7 +159,7 @@ export function ChangeRole({ me, user, confirm, onDone, onChanged, onClose }: Ch
             <Banner title={`What changes for ${first}`}>
               {same || !chosen || !where
                 ? 'Nothing yet. Choose another role or branch.'
-                : whatChanges(first, user.access, chosen.access, { from: now, to: where })}
+                : whatChanges(first, user.access, chosen.access, moved ? { from: now, to: where } : undefined)}
             </Banner>
           </div>
         </>

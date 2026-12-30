@@ -4,7 +4,7 @@ import { MonitorSmartphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
-import { api, useConfirm, useRead } from '@credteller/account';
+import { api, useConfirm, useForget, useRead } from '@credteller/account';
 import type { OneUser } from '@credteller/api-client';
 import { day, dayAndTime } from '@credteller/core/when';
 import { wordsFor } from '@credteller/core/words';
@@ -13,7 +13,7 @@ import { Button, Card, DidNotLoad, Facts, Icon, Loading, Tag, useMessage } from 
 import { LenderFrame } from '../../../lender-frame.tsx';
 import { useMe, type Me } from '../../../me.ts';
 import { PAGES } from '../../../pages.ts';
-import { FEATURES, branchesOf, firstName, levelOf, statusOf } from '../user-words.ts';
+import { FEATURES, branchesInside, branchesOf, firstName, levelOf, statusOf } from '../user-words.ts';
 import { ChangeRole } from './change-role.tsx';
 import { SignOutPhone, TurnOff } from './turn-off.tsx';
 
@@ -27,7 +27,15 @@ export function UserPage({ id }: { id: string }): ReactNode {
 }
 
 function ForTheOwner({ id }: { id: string }): ReactNode {
-  const { data: user, error, refetch } = useRead(['user', id], (signal) => api('user', { path: { id }, signal }));
+  // Not kept: a change begins with what is true now, and never with what was true at an earlier visit.
+  const {
+    data: user,
+    error,
+    refetch,
+  } = useRead(['user', id], (signal) => api('user', { path: { id }, signal }), {
+    keep: false,
+  });
+  const forget = useForget();
   const [opened, setOpened] = useState<Opened>();
   const router = useRouter();
   const say = useMessage();
@@ -49,7 +57,7 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
           ? {
               title: user.name,
               heading: user.name,
-              detail: `${user.role} at ${branchesOf(user, me)} · added ${day(user.added_at)} by ${me.owner}`,
+              detail: `${user.role} at ${branchesInside(user, me)} · added ${day(user.added_at)} by ${me.owner}`,
             }
           : {}),
         ...(canChange
@@ -83,6 +91,7 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
         }
         const common = { user, confirm, onChanged: refetch, onClose: close };
         const backToTheList = (text: string): void => {
+          forget(['users']);
           say(text);
           router.push(PAGES.users.href);
         };

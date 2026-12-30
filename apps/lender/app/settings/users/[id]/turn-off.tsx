@@ -21,7 +21,7 @@ interface CommonProps {
   user: OneUser;
   confirm: Confirm;
   onDone: () => void;
-  /** Something is different from what the page says. */
+  /** Something is different from what the page says, or can be. */
   onChanged: () => void;
   onClose: () => void;
 }
@@ -47,7 +47,7 @@ function Sure({ title, does, send, confirm, onDone, onChanged, onClose, children
       if (answer.ok) onDone();
       else {
         setTrouble(troubleOf(answer));
-        if (answer.code === 'CONFLICT') onChanged();
+        onChanged();
       }
       return undefined;
     });
@@ -88,7 +88,8 @@ export function TurnOff({ user, ...common }: CommonProps): ReactNode {
     >
       <p className="ct-body-default text-text-secondary">
         {first} is signed out at once and can&apos;t sign in again. It frees one of your{' '}
-        {data ? `${String(data.places.most)} ` : ''}users.
+        {data ? `${String(data.places.most)} ` : ''}users. You can&apos;t undo this, or add {first} again with the same
+        email.
       </p>
       <Banner tone="warning" title={`${first}'s work stays`}>
         Loans, receipts and notes keep the name {user.name}.
@@ -114,7 +115,7 @@ export function SignOutPhone({
     >
       <p className="ct-body-default text-text-secondary">
         {name}. {first} can sign in again with a code. Is the phone lost or stolen, and does it open the email too? Then
-        turn off access.
+        turn off access instead. That can&apos;t be undone.
       </p>
     </Sure>
   );
