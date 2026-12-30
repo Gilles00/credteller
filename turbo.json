@@ -13,6 +13,12 @@
       "dependsOn": ["build"],
       "cache": false,
       "env": ["CI", "API_ORIGIN"],
+      "passThroughEnv": ["HOME", "PLAYWRIGHT_BROWSERS_PATH"]
+    },
+    "e2e:api": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "env": ["CI", "API_ORIGIN"],
       "passThroughEnv": ["HOME", "PLAYWRIGHT_BROWSERS_PATH", "TEST_ADMIN_DATABASE_URL"]
     }
   }

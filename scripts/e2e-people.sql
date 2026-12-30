@@ -21,5 +21,17 @@ from (values
   ('6f1e1c1e-0000-4000-8000-000000000001', 'Accountant', 'Joan Atim', 'joan@example.com'),
   ('6f1e1c1e-0000-4000-8000-000000000002', 'Loan officer', 'Joan Atim', 'joan@example.com')
 ) p (company, role, name, email) join app.role r on r.name = p.role and r.company_id is null;
+-- CredTeller's staff. Moses and Isaac are invited: one for the phone, one for the desktop.
+insert into app.staff_user (role_id, status, name, email)
+select r.id, p.status, p.name, p.email
+from (values
+  ('Main admin', 'active', 'Sarah Nambi', 'sarah@example.com'),
+  ('Finance officer', 'active', 'Peace Akello', 'peace@example.com'),
+  ('Sales rep', 'invited', 'Moses Okello', 'moses@example.com'),
+  ('Support', 'invited', 'Isaac Mugisha', 'isaac@example.com')
+) p (role, status, name, email) join app.staff_role r on r.name = p.role;
+insert into private.password (staff_user_id, hash) select id, :'hash' from app.staff_user where status = 'active';
+select private.send_invitation('staff', u.id, jsonb_build_object('person', u.name, 'role', r.name))
+from app.staff_user u join app.staff_role r on r.id = u.role_id where u.status = 'invited';
 commit;
 \endif

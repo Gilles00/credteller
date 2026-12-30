@@ -177,3 +177,14 @@ test('the address never leads to another site', async ({ page }) => {
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/');
 });
+
+test('a page that the browser kept whole opens anew, without what was typed', async ({ page }) => {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(EMAIL);
+  await password(page).fill(PASSWORD);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await expect(page.locator('body')).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(title(page, 'CredTeller staff')).toBeVisible();
+  await expect(password(page)).toHaveValue('');
+});

@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 import app from './playwright.config.ts';
 
 // The few tests that need the real API and its database, on port 8000. Apart from the others, because e2e/visitor.spec.ts
-// puts a stand-in on that port.
+// puts a stand-in on that port. One app at a time (`pnpm e2e`).
 export default defineConfig({
   ...app,
   testIgnore: [],
