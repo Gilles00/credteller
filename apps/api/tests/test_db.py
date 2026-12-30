@@ -32,7 +32,6 @@ def _loans(admin_db: psycopg.Connection[tuple[object, ...]]) -> Iterator[None]:
         create policy lender on app.probe for all to ct_lender
           using (company_id = (select private.company_id()))
           with check (company_id = (select private.company_id()));
-        grant usage on schema app to ct_lender;
         grant select, insert on app.probe to ct_lender;
         grant usage on sequence app.probe_id_seq to ct_lender;
         """
@@ -41,7 +40,7 @@ def _loans(admin_db: psycopg.Connection[tuple[object, ...]]) -> Iterator[None]:
         "insert into app.probe (company_id, borrower) values (%s, 'Okello'), (%s, 'Namuli')", (KATO, MBABAZI)
     )
     yield
-    admin_db.execute("drop table app.probe; revoke usage on schema app from ct_lender")
+    admin_db.execute("drop table app.probe")
 
 
 @pytest.mark.usefixtures("_loans")
