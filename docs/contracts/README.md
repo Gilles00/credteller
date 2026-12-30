@@ -21,11 +21,20 @@ What the parts say to each other. **Change the contract first, then the code, in
 - A list comes in pages, with a mark for the next page.
 - A NIN is never in an address, only in the body, and never in full in an answer unless that is the purpose of the call.
 - An answer has only what the screen needs. Never "everything we have".
-- Errors are `application/problem+json` with a code from `ErrorCode`. The app chooses the words, from Figma.
+- Errors are `application/problem+json` with a code from `ErrorCode`. The app chooses the words, from Figma, in one place: `packages/core/src/words.ts`.
 
 ## How the apps use it
 
 `pnpm codegen` makes `packages/api-client/src/made.ts` from `openapi.yaml`: a type for everything that is said, and every call by its `operationId`. Run it
 after each change of the contract and commit the two together. CI makes it again and stops when it differs, so changing it by hand is no use.
 
+```ts
+const api = createApi('/api/v1'); // In a browser. It only talks to its own app.
+// On an app's own server: createApi('https://…/v1', headers), with new headers for the visitor as problems-server.ts makes them.
+const answer = await api('tellProblem', { body });
+if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no internet, or nobody answered in time.
+```
+
+- A call or a field that the contract doesn't have doesn't compile, and an app can't use `fetch` by itself (ESLint).
+- A call that changes something asks for `key`: one `crypto.randomUUID()` for each thing that the person does, and the same one for each new try.
 - `scripts/codegen.mjs` knows only the parts of OpenAPI that the contract uses, and stops at any other. Teach it the new part, with a test.

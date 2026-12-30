@@ -11,7 +11,8 @@
     "./next": "./src/next.ts",
     "./problems": "./src/problems.ts",
     "./request-errors": "./src/request-errors.ts",
-    "./visitor": "./src/visitor.ts"
+    "./visitor": "./src/visitor.ts",
+    "./words": "./src/words.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
