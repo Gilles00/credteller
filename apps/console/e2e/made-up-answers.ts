@@ -11,7 +11,11 @@ export const TICKET = 'a'.repeat(64);
 export type Reply = Parameters<Route['fulfill']>[0];
 
 export const next = (step: NextStep['next']): Reply => ({
-  json: { next: step, businesses: [], ...(step === 'new_password' ? { ticket: TICKET } : {}) } satisfies NextStep,
+  json: {
+    next: step,
+    businesses: [],
+    ...(step === 'new_password' || step === 'set_up_app' ? { ticket: TICKET } : {}),
+  } satisfies NextStep,
 });
 export const problem = (status: number, code: ErrorCode, fields?: Record<string, string[]>): Reply => ({
   status,

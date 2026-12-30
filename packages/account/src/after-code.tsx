@@ -19,6 +19,8 @@ export type GoOn = (step: NextStep) => 'leaving' | undefined;
 /** What every step after the code needs. */
 export interface StepProps {
   goOn: GoOn;
+  /** They are in, but have something to read first. It doesn't run out any more. */
+  onIn: () => void;
   /** It took too long, so back to the start. */
   onRestart: (trouble: Trouble) => void;
   /** Someone wants to go back. */
@@ -44,7 +46,7 @@ export interface AfterCodeProps {
 
 /** What comes after a right code: in, or first a new password, or a step of the app's own. */
 export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, children }: AfterCodeProps): ReactNode {
-  const [step, setStep] = useState<(NextStep & { until: number }) | undefined>(
+  const [step, setStep] = useState<(NextStep & { until: number | undefined }) | undefined>(
     () => first && { ...first, until: Date.now() + STEP_WORKS },
   );
   const [busy] = oneAtATime;
@@ -70,6 +72,9 @@ export function AfterCode({ kind, to, first, onRestart, oneAtATime, ownStep, chi
   });
   const same: StepProps = {
     goOn,
+    onIn: () => {
+      setStep((now) => now && { ...now, until: undefined });
+    },
     onRestart: restart,
     onBack: () => {
       if (!busy) restart();
