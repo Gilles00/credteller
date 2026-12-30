@@ -143,6 +143,10 @@ def read(serializer: type[OnlyTheseFields], request: Request) -> dict[str, Any]:
     return dict(given.validated_data)
 
 
+def set_browser(response: Response, token: str) -> None:
+    _set_cookie(response, BROWSER, token, _BROWSER_SECONDS)
+
+
 def _set_cookie(response: Response, name: str, token: str, seconds: int) -> None:
     response.set_cookie(name, token, max_age=seconds, secure=True, httponly=True, samesite="Lax")
 
@@ -201,7 +205,7 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
     if state == "app":
         body["ticket"] = ticket_of(token_hash(browser))
     response = Response(body)
-    _set_cookie(response, BROWSER, browser, _BROWSER_SECONDS)
+    set_browser(response, browser)
     return response
 
 

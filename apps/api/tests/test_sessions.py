@@ -21,7 +21,7 @@ from credteller.core.access import Feature, Need, Only, Right, StaffFeature, by_
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE, token_hash
 from credteller.core.views import Access, ApiView
-from tests.conftest import ADMIN_URL, SIGNED_IN, token_of
+from tests.conftest import ADMIN_URL, KATO, SIGNED_IN, token_of
 from tests.test_static_rules import endpoints, get_resolver
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people")]
@@ -137,7 +137,8 @@ def test_signed_out_every_address_is_closed() -> None:
     for route, view in endpoints(get_resolver()):
         for method in getattr(view, "needs", {}):
             for client in (as_(None), as_("someone who never was")):
-                response = client.generic(method.upper(), "/" + route, headers=OWN)
+                path = "/" + route.replace("<uuid:id>", str(KATO))
+                response = client.generic(method.upper(), path, headers=OWN)
                 assert (response.status_code, response.json()["code"]) == (401, "NOT_SIGNED_IN"), route
                 tried += 1
     assert tried >= 8
