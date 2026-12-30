@@ -11,6 +11,12 @@ function dayOf(moment: Date): { day: string; year: string } {
   return { day: `${found.weekday ?? ''} ${found.day ?? ''} ${month}`, year: found.year ?? '' };
 }
 
+/** "Mon 16 Nov 2026" */
+export function day(moment: string): string {
+  const then = dayOf(new Date(moment));
+  return `${then.day} ${then.year}`;
+}
+
 /** "Today, 07:58", "Sat 19 Dec, 16:40", and with the year when it is another one: "Fri 19 Dec 2025, 16:40". */
 export function dayAndTime(moment: string, now = new Date()): string {
   const when = new Date(moment);

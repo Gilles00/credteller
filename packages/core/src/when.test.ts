@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { dayAndTime } from './when.ts';
+import { day, dayAndTime } from './when.ts';
 
 const NOW = new Date('2026-12-21T07:00:00Z');
+
+describe('day', () => {
+  it('always has the year, and goes by the day in Kampala', () => {
+    expect(day('2026-11-16T08:00:00Z')).toBe('Mon 16 Nov 2026');
+    expect(day('2026-11-16T21:00:00Z')).toBe('Tue 17 Nov 2026');
+  });
+});
 
 describe('dayAndTime', () => {
   it.each([
