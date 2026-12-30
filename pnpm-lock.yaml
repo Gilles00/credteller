@@ -277,6 +277,9 @@ importers:
 
   apps/console:
     dependencies:
+      '@credteller/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@credteller/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -323,6 +326,9 @@ importers:
 
   apps/lender:
     dependencies:
+      '@credteller/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@credteller/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -369,6 +375,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@credteller/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@credteller/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -429,6 +438,10 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
 
   packages/core:
+    dependencies:
+      '@credteller/api-client':
+        specifier: workspace:*
+        version: link:../api-client
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

@@ -1,0 +1,32 @@
+// The words for what goes wrong, by the API's code: the one place where the apps get them. They are Figma's, from the flow
+// "Empty, loading and error screens", steps 5 to 8. The work item M0.11 names the ones that aren't drawn.
+import type { FailureCode } from '@credteller/api-client';
+
+export interface Words {
+  readonly title: string;
+  /** One line of plain words. */
+  readonly text: string;
+}
+
+const OUR_SIDE: Words = { title: 'Something went wrong on our side', text: 'Try again in a few minutes.' };
+
+const WORDS: Readonly<Record<FailureCode, Words>> = {
+  NO_ANSWER: { title: 'CredTeller didn't answer', text: 'Check your internet.' },
+  NOT_SIGNED_IN: { title: 'You were signed out', text: 'Sign in again to go on.' },
+  NOT_ALLOWED: { title: 'You can't open this', text: 'Ask the person who gave you access if you need it.' },
+  NOT_FOUND: { title: 'We couldn't find this', text: 'Check the address, or go back and open it again.' },
+  VALIDATION_FAILED: { title: 'Something needs a change', text: 'Check what you typed and try again.' },
+  CONFLICT: { title: 'This was changed a moment ago', text: 'Open it again to see how it is now.' },
+  TOO_LARGE: { title: 'This is too large to send', text: 'Make it smaller and try again.' },
+  TOO_MANY_REQUESTS: { title: 'Too many tries', text: 'Wait a few minutes and try again.' },
+  UNAVAILABLE: OUR_SIDE,
+  INTERNAL: OUR_SIDE,
+  // The app asked in a wrong way. The person can't repair that, and did nothing wrong.
+  BAD_REQUEST: OUR_SIDE,
+  METHOD_NOT_ALLOWED: OUR_SIDE,
+};
+
+/** Always words, also for a code that this app doesn't know. */
+export function wordsFor(code: string | undefined): Words {
+  return code !== undefined && Object.hasOwn(WORDS, code) ? WORDS[code as FailureCode] : OUR_SIDE;
+}
