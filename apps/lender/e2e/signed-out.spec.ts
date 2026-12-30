@@ -24,6 +24,8 @@ test('without a session every page leads to the sign-in page, and holds nothing'
     expect([answer.status(), answer.headers().location], address).toEqual([307, from(address)]);
     holdsNothing(await answer.text());
   }
+  const answer = await request.get('/loans?late=yes&branch=a%26b&branch=c', { maxRedirects: 0 });
+  expect(answer.headers().location).toBe(from('/loans?late=yes&branch=a%26b&branch=c'));
 });
 
 test('with a session that ended every page holds nothing, and leads there too', async ({ page }) => {

@@ -172,7 +172,9 @@ test('the menu and the name come from the API, and who is signed out goes to the
     await expect(page.getByRole('navigation').getByText('Patience Atuhaire')).toBeVisible();
     await expect(page.getByRole('navigation').getByText(/^Cashier · /)).toBeVisible();
   }
-  expect(await page.evaluate(async () => (await fetch('/api/v1/sign-out', { method: 'POST' })).status)).toBe(204);
+  // As the button to sign out will do. No page has it yet.
+  const out = await page.request.post('/api/v1/sign-out', { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+  expect(out.status()).toBe(204);
   await page.getByRole('navigation').getByRole('link', { name: 'Borrowers' }).filter({ visible: true }).click();
   await expect(page).toHaveURL('/sign-in?back=%2Fborrowers');
   await expect(page.getByText('Patience Atuhaire')).toHaveCount(0);
