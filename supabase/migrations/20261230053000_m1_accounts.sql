@@ -87,7 +87,7 @@ create trigger role_of_the_same_lender before insert or update of role_id, compa
   for each row execute function private.check_users_role();
 -- And a role stays with its lender, or its users would have another lender's.
 create trigger stays_with_its_lender before update of company_id on app.role
-  for each row execute function private.forbid_change();
+  for each row when (old.company_id is distinct from new.company_id) execute function private.forbid_change();
 
 -- CredTeller's own people. A main admin has everything without a line for it. The four rights are given one by one.
 create table app.staff_role (

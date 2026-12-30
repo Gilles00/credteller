@@ -54,8 +54,6 @@ create function pg_temp.cashier(p_sql text) returns text language sql as $$
   select pg_temp.as_person('ct_lender', '6f1e1c1e-0000-4000-8000-000000000001', '6f1e1c1e-0000-4000-8000-00000000000b', p_sql) $$;
 create function pg_temp.other(p_sql text) returns text language sql as $$
   select pg_temp.as_person('ct_lender', '6f1e1c1e-0000-4000-8000-000000000002', '6f1e1c1e-0000-4000-8000-00000000000d', p_sql) $$;
-create function pg_temp.staff(p_sql text) returns text language sql as $$
-  select pg_temp.as_person('ct_staff', null, '6f1e1c1e-0000-4000-8000-0000000000e2', p_sql) $$;
 
 -- A lender sees their own branches, a cashier the one they work in, and another lender none of them.
 select is(pg_temp.owner('select string_agg(name, '','' order by name) from app.branch'), 'Ishaka,Mbarara', 'an owner sees every branch of theirs');
