@@ -237,7 +237,21 @@ def test_one_person_gets_five_in_a_day(new: dict[str, object], grace: str) -> No
 def test_nor_does_another_address_each_time_give_more(grace: str) -> None:
     brian = SignedIn()
     answers = [brian.send(f"users/{grace}/invitation", {"email": f"{n}@example.com"}).status_code for n in range(6)]
-    assert answers == [204] * 5 + [429]
+    assert answers == [204] * 4 + [429] * 2, "the first one went out when they were added"
+
+
+def test_what_one_lender_sent_is_not_counted_for_another(new: dict[str, object], grace: str, admin_db: Admin) -> None:
+    brian = SignedIn()
+    assert [brian.send(f"users/{grace}/invitation", {"email": GRACE}).status_code for _ in range(5)][-1] == 429
+    here = {**new, "branches": [ids(admin_db, "branch", "Kampala")]}
+    assert SignedIn("Ritah Nankya").send("users", here).status_code == 201
+
+
+def test_sending_again_twice_with_one_key_sends_one(grace: str, admin_db: Admin) -> None:
+    brian, key = SignedIn(), uuid4()
+    sent = [brian.send(f"users/{grace}/invitation", {"email": GRACE}, key=key).status_code for _ in range(6)]
+    assert sent == [204] * 6, "it counts once"
+    assert admin_db.execute("select count(*) from private.message").fetchone() == (2,)
 
 
 def test_one_lender_sends_only_so_many(new: dict[str, object], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -374,7 +388,7 @@ def test_an_invited_address_gets_no_code_to_sign_in(grace: str, post: Company) -
     ("typed", "kept"),
     [
         ("0772 640 318", "+256772640318"),
-        ("+256 (0)772".replace("(0)", "") + "-640-318", "+256772640318"),
+        ("+256 (0)772-640-318", "+256772640318"),
         ("256772640318", "+256772640318"),
         ("+254 712 345 678", "+254712345678"),
     ],
@@ -384,7 +398,7 @@ def test_a_phone_number_is_kept_in_one_form(typed: str, kept: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "typed", ["", "0772", "+2567726403181", "772640318", "call me", "+0772640318", "+٢٥٤٧١٢٣٤٥٦٧٨"]
+    "typed", ["", "0772", "+2567726403181", "772640318", "call me", "+0772640318", "+٢٥٤٧١٢٣٤٥٦٧٨", "0" + "\u0667" * 9]
 )
 def test_anything_else_is_no_phone_number(typed: str) -> None:
     with pytest.raises(ValidationError):

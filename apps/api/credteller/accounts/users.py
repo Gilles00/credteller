@@ -44,8 +44,8 @@ _INVITE = "select state, id from private.invite_user(%s, %s, %s, %s, %s::uuid[])
 _AGAIN = "select private.invite_again(%s, %s)"
 _CANCEL = "select private.cancel_invitation(%s)"
 
-_OF_UGANDA = re.compile(r"(?:\+?256|0)(\d{9})")
-_OF_ELSEWHERE = re.compile(r"\+[1-9]\d{7,14}")
+_OF_UGANDA = re.compile(r"(?:\+?256|0)([0-9]{9})")
+_OF_ELSEWHERE = re.compile(r"\+[1-9][0-9]{7,14}")
 TAKEN = OpenApiResponse(description="No users left, the email is in use, or it was changed a moment ago")
 
 
@@ -94,10 +94,10 @@ def _one_line(name: str) -> None:
 
 def phone_number(typed: str) -> str:
     """As people write it, and as the database keeps it: 0772 640 318 is +256772640318."""
-    bare = re.sub(r"[ ().-]", "", typed)
+    bare = re.sub(r"[ ().-]", "", typed.replace("(0)", ""))
     if found := _OF_UGANDA.fullmatch(bare):
         return f"+256{found.group(1)}"
-    if not _OF_ELSEWHERE.fullmatch(bare) or bare.startswith("+256") or not bare.isascii():
+    if not _OF_ELSEWHERE.fullmatch(bare) or bare.startswith("+256"):
         raise serializers.ValidationError("Not a phone number.")
     return bare
 
@@ -191,7 +191,7 @@ class UsersView(ApiView):
                 raise ApiError("VALIDATION_FAILED", fields={"role": ["Not one of the choices."]})
             case "no_such_branch":
                 raise ApiError("VALIDATION_FAILED", fields={"branches": ["Not one of the choices."]})
-        _count_email(self, given["email"])
+        _count_email(self, user, given["email"])
         return Response({"id": user}, status=201)
 
 

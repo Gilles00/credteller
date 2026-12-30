@@ -211,7 +211,7 @@ paths:
       tags: [users]
       summary: Send the invitation again, perhaps to another address
       description: >-
-        For the owner only, who is asked again first: NOT_CONFIRMED. The old link stops. One person gets at most 5 of these emails in a day.
+        For the owner only, who is asked again first: NOT_CONFIRMED. The old link stops. One person gets at most 5 of these emails in a day, and one lender sends 45.
       security: [{ session: [] }]
       parameters:
         - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
