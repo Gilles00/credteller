@@ -2,7 +2,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { picture, scan } from './authenticator-app.ts';
-import { TICKET, answers, axe, button, code, next, problem, signIn, title } from './made-up-answers.ts';
+import {
+  ADMIN,
+  TICKET,
+  answers,
+  axe,
+  button,
+  code,
+  next,
+  problem,
+  signIn,
+  signInAs,
+  title,
+} from './made-up-answers.ts';
 
 const KEY = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const NEW_APP = {
@@ -13,6 +25,9 @@ const SIGNED_IN = { json: { next: 'signed_in', write_down: CODES } };
 
 const appCode = (page: Page) => page.getByLabel('Code from your authenticator app');
 const written = (page: Page) => page.getByRole('checkbox', { name: 'I have written them down' });
+
+// For the page behind it, once they are in.
+test.beforeEach(({ page }) => signInAs(page, ADMIN));
 
 async function toThePicture(page: Page, address?: string): Promise<void> {
   await answers(page, 'sign-in', next('code'));

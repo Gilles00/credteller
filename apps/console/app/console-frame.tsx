@@ -1,12 +1,16 @@
 'use client';
 
+import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
+import { TroubleBanner, api, useSignOut } from '@credteller/account';
 import { wordsFor } from '@credteller/core/words';
 import {
+  Button,
   DidNotLoad,
   Frame,
+  IconButton,
   Link,
   Loading,
   NotYourRole,
@@ -65,24 +69,33 @@ interface MenusProps extends Heading {
 function Menus({ me, page, title, children, ...props }: MenusProps): ReactNode {
   const { tag, side, bar, more } = menusFor(me);
   const { href, label } = PAGES[page];
+  const { busy, trouble, signOut } = useSignOut(() => api('staffSignOut'));
+  const back = more.includes(page) ? { href: PAGES.more.href, label: 'Back' } : undefined;
   return (
     <Frame
       tag={<Tag>{tag}</Tag>}
       menu={side.map(({ items, ...group }) => ({ ...group, items: items.map((id) => PAGES[id]) }))}
       bar={bar.map((id) => ({ ...PAGES[id], label: PAGES[id].short ?? PAGES[id].label }))}
       current={href}
-      back={more.includes(page) ? { href: PAGES.more.href, label: 'Back' } : undefined}
+      back={back}
       card={
-        tag === 'Sales' ? (
-          <SideCard title={me.name}>{me.role}</SideCard>
-        ) : (
-          <SideCard title={`${me.name} · ${me.role}`}>NINs masked · views logged</SideCard>
-        )
+        <div className="flex flex-col gap-1">
+          {tag === 'Sales' ? (
+            <SideCard title={me.name}>{me.role}</SideCard>
+          ) : (
+            <SideCard title={`${me.name} · ${me.role}`}>NINs masked · views logged</SideCard>
+          )}
+          <Button variant="ghost" size="small" loading={busy} onClick={signOut}>
+            Sign out
+          </Button>
+        </div>
       }
       section={label}
       title={title ?? label}
+      phoneTools={back ? null : <IconButton icon={LogOut} label="Sign out" disabled={busy} onClick={signOut} />}
       {...props}
     >
+      {trouble ? <TroubleBanner trouble={trouble} /> : null}
       {children}
     </Frame>
   );

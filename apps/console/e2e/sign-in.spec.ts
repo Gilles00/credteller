@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  ADMIN,
   EMAIL,
   PASSWORD,
   TICKET,
@@ -13,11 +14,15 @@ import {
   password,
   problem,
   signIn,
+  signInAs,
   title,
 } from './made-up-answers.ts';
 
 const appCode = (page: Page) => page.getByLabel('Code from your authenticator app');
 const NEVER = 'Never give it to anyone, not even to someone from CredTeller.';
+
+// For the page behind it, once they are in.
+test.beforeEach(({ page }) => signInAs(page, ADMIN));
 
 test('staff get in with the password and the code from the email, and go on where they were', async ({ page }) => {
   const asked = await answers(page, 'sign-in', next('code'));

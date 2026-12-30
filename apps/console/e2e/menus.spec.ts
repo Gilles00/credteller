@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { ADMIN, FINANCE, SALES_REP, axe, isPhone, signInAs } from './made-up-answers.ts';
+import { ADMIN, FINANCE, SALES_REP, answers, axe, isPhone, problem, signInAs } from './made-up-answers.ts';
 
 // The menu comes with the answer of the API.
 async function menu(page: Page): Promise<string[]> {
@@ -94,3 +94,21 @@ test('a sales rep starts at Today and can’t open a staff page with its address
   await page.getByRole('link', { name: 'Go to Today' }).click();
   await expect(page).toHaveURL('/today');
 });
+
+for (const me of [ADMIN, SALES_REP]) {
+  test(`signing out as ${me.role} leaves nothing behind, and says so when it didn’t work`, async ({ page }) => {
+    await signInAs(page, me);
+    const asked = await answers(page, 'sign-out', problem(503, 'UNAVAILABLE'), { status: 204 });
+    await page.goto('/');
+    const out = page.getByRole('button', { name: 'Sign out' }).filter({ visible: true });
+    await out.click();
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link').first()).toBeVisible(); // Still in.
+    expect(await axe(page)).toEqual([]);
+    await out.click();
+    await expect(page).toHaveURL('/sign-in');
+    await expect(page.getByRole('heading', { level: 1, name: 'CredTeller staff' })).toBeVisible();
+    await expect(page.getByText(me.name)).toHaveCount(0);
+    expect(asked).toHaveLength(2);
+  });
+}

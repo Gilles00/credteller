@@ -66,11 +66,11 @@ test('who was invited joins with the link in the email, once, and then signs in'
   expect(await me(page)).toMatchObject({ name, role, is_main_admin: false });
   await page.goto('/more');
   await expect(links.first()).toBeVisible();
-  // As the button to sign out will do. No page has it yet.
-  const out = await page.request.post('/api/v1/staff/sign-out', { headers: { 'Sec-Fetch-Site': 'same-origin' } });
-  expect(out.status()).toBe(204);
-  await links.first().click();
-  await expect(page).toHaveURL(/\/sign-in(\?back=%2Ftoday)?$/);
+  await page.getByRole('button', { name: 'Sign out' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL('/sign-in');
+  expect(await me(page)).toMatchObject({ code: 'NOT_SIGNED_IN' });
+  await page.goto('/more');
+  await expect(page).toHaveURL('/sign-in?back=%2Fmore');
   await expect(page.getByText(name)).toHaveCount(0);
 });
 
