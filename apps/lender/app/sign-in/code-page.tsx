@@ -20,8 +20,8 @@ export interface CodePageProps {
   email: string;
   /** From when another email may be asked for. */
   againFrom: number;
-  /** Asks for another email. Nothing: it was sent, or it was too soon, and `againFrom` says until when. */
-  resend: () => Promise<Failure | undefined>;
+  /** Asks for another email. When it is too soon, `againFrom` says until when, and the code that was sent still works. */
+  resend: () => Promise<Failure | 'sent' | 'too soon'>;
   goOn: GoOn;
   onBack: () => void;
 }
@@ -60,13 +60,11 @@ export function CodePage({ title, button, email, againFrom, resend, goOn, onBack
   const sendAgain = (): void => {
     run(async () => {
       setTrouble(undefined);
-      const failure = await resend();
-      if (failure) {
-        fail(failure);
-        return undefined;
-      }
-      setCode('');
-      setWrong(undefined);
+      const answer = await resend();
+      if (answer === 'sent') {
+        setCode('');
+        setWrong(undefined);
+      } else if (answer !== 'too soon') fail(answer);
       return undefined;
     });
   };
@@ -109,7 +107,7 @@ export function CodePage({ title, button, email, againFrom, resend, goOn, onBack
           </button>
         )}
       </p>
-      <div>
+      <div className="flex flex-col items-start">
         <button
           type="button"
           aria-expanded={lost}

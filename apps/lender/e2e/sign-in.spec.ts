@@ -1,0 +1,236 @@
+// The pages to sign in, with answers of the API that are made up here, in the shapes of the contract.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+import type { ErrorCode, NextStep } from '@credteller/api-client';
+
+const EMAIL = 'brian@example.com';
+const KATO = '6f1e1c1e-0000-4000-8000-000000000001';
+const NTINDA = '6f1e1c1e-0000-4000-8000-000000000002';
+
+const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 1024;
+const axe = async (page: Page): Promise<unknown> => (await new AxeBuilder({ page }).analyze()).violations;
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+const code = (page: Page) => page.getByLabel('The 6-digit code from the email');
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+const next = (step: NextStep['next'], businesses: NextStep['businesses'] = []) => ({
+  json: { next: step, businesses } satisfies NextStep,
+});
+const problem = (status: number, name: ErrorCode, wait?: number) => ({
+  status,
+  contentType: 'application/problem+json',
+  headers: wait === undefined ? {} : { 'Retry-After': String(wait) },
+  body: JSON.stringify({ title: 'x', status, code: name }),
+});
+
+type Reply = Parameters<Route['fulfill']>[0];
+
+/** Gives these answers one after another, the last one for ever, and tells what was sent. */
+async function answers(page: Page, address: string, ...replies: Reply[]): Promise<unknown[]> {
+  const sent: unknown[] = [];
+  await page.route(`**/api/v1/${address}`, async (route) => {
+    const reply = replies[Math.min(sent.length, replies.length - 1)];
+    sent.push(route.request().postDataJSON());
+    await route.fulfill(reply);
+  });
+  return sent;
+}
+
+async function toTheCode(page: Page, password = ''): Promise<void> {
+  await page.goto('/sign-in');
+  await page.getByLabel('Your email').fill(` ${EMAIL} `);
+  await page.getByLabel('Password').fill(password);
+  await button(page, 'Continue').click();
+  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+}
+
+test('an owner signs in with a password and a code, and goes on where they were', async ({ page }) => {
+  const asked = await answers(page, 'sign-in', next('code'));
+  const typed = await answers(page, 'sign-in/code', next('signed_in'));
+  await page.goto('/sign-in?back=/loans');
+  await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await page.getByLabel('Your email').fill(EMAIL);
+  await page.getByLabel('Password').fill('horse battery 9');
+  await page.getByLabel('Password').press('Enter');
+
+  await expect(page.getByText(`Enter the 6-digit code we sent to ${EMAIL}, or tap the link`)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(code(page)).toBeFocused();
+  expect(await axe(page)).toEqual([]);
+  await code(page).pressSequentially('482193');
+  await button(page, 'Sign in').click();
+  await expect(page).toHaveURL('/loans');
+  expect(asked).toEqual([{ email: EMAIL, password: 'horse battery 9' }]);
+  expect(typed).toEqual([{ code: '482193' }]);
+});
+
+test('without a password none is sent, and a code can be pasted as the email writes it', async ({ page, context }) => {
+  const asked = await answers(page, 'sign-in', next('code'));
+  const typed = await answers(page, 'sign-in/code', next('signed_in'));
+  await toTheCode(page);
+  expect(asked).toEqual([{ email: EMAIL }]);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => navigator.clipboard.writeText('482 193'));
+  await code(page).press('ControlOrMeta+v');
+  await expect(code(page)).toHaveValue('482193');
+  await code(page).press('Enter');
+  await expect(page).toHaveURL('/');
+  expect(typed).toEqual([{ code: '482193' }]);
+});
+
+test('two taps at once send one request', async ({ page }) => {
+  const asked = await answers(page, 'sign-in', next('code'));
+  const typed = await answers(page, 'sign-in/code', problem(422, 'WRONG_CODE'));
+  await page.goto('/sign-in');
+  await page.getByLabel('Your email').fill(EMAIL);
+  const twice = (name: string) =>
+    button(page, name).evaluate((element: HTMLButtonElement) => {
+      element.click();
+      element.click();
+    });
+  await twice('Continue');
+  await code(page).fill('482193');
+  await twice('Sign in');
+  await expect(page.getByText('That code is wrong.')).toBeVisible();
+  expect([asked.length, typed.length]).toEqual([1, 1]);
+});
+
+test('a wrong code says so at the code, and the next digit begins a new one', async ({ page }) => {
+  await answers(page, 'sign-in', next('code'));
+  const typed = await answers(page, 'sign-in/code', problem(422, 'WRONG_CODE'), problem(410, 'CODE_ENDED'));
+  await toTheCode(page);
+  await code(page).fill('48');
+  await button(page, 'Sign in').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Type all 6 digits.' })).toBeVisible();
+  expect(typed).toEqual([]);
+  await code(page).fill('482197');
+  await button(page, 'Sign in').click();
+  await expect(page.getByText('That code is wrong. Check the email and try again.')).toBeVisible();
+  await expect(code(page)).toHaveAttribute('aria-invalid', 'true');
+  expect(await axe(page)).toEqual([]);
+  await code(page).press('5');
+  await expect(code(page)).toHaveValue('5');
+  await expect(page.getByText('That code is wrong.')).toHaveCount(0);
+  await code(page).fill('582193');
+  await button(page, 'Sign in').click();
+  await expect(page.getByText('That code has ended. Ask for a new one, and use it in this browser.')).toBeVisible();
+});
+
+test('another email comes after 45 seconds, with the password again, and too soon leaves the page open', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const asked = await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 70), next('code'));
+  await toTheCode(page, 'horse battery 9');
+  await expect(page.getByText(/Resend email in 0:4\d/)).toBeVisible();
+  await expect(button(page, 'Resend email')).toHaveCount(0);
+  await page.clock.runFor(46_000);
+  await code(page).fill('48');
+  await button(page, 'Resend email').click();
+  await expect(page.getByText(/Resend email in 1:\d\d/)).toBeVisible();
+  await expect(code(page)).toHaveValue('48');
+  await page.clock.runFor(71_000);
+  await button(page, 'Resend email').click();
+  await expect(page.getByText(/Resend email in 0:4\d/)).toBeVisible();
+  await expect(code(page)).toHaveValue('');
+  expect(asked).toEqual(Array(3).fill({ email: EMAIL, password: 'horse battery 9' }));
+});
+
+test('back for another email, and the same one again opens the code that was sent', async ({ page }) => {
+  await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 30));
+  await toTheCode(page);
+  await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
+  await expect(page.getByLabel('Your email')).toHaveValue(EMAIL);
+  await page.getByLabel('Your email').fill('someone@example.com');
+  await button(page, 'Continue').click();
+  await expect(page.getByText('That was too soon')).toBeVisible();
+  await expect(page.getByText(/Try again in 0:(30|2\d)\./)).toBeVisible();
+  await page.getByLabel('Your email').fill(EMAIL);
+  await button(page, 'Continue').click();
+  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+  await expect(page.getByText(/Resend email in 0:(30|2\d)/)).toBeVisible();
+});
+
+test('what goes wrong has words, and nothing that was typed is lost', async ({ page }) => {
+  await page.clock.install();
+  const asked = await answers(page, 'sign-in', problem(422, 'WRONG_PASSWORD'), problem(429, 'LOCKED', 845));
+  await page.goto('/sign-in');
+  await button(page, 'Continue').click();
+  await expect(page.getByText('Type your email address, such as name@example.com.')).toBeVisible();
+  expect(asked).toEqual([]);
+  await page.getByLabel('Your email').fill(EMAIL);
+  await page.getByLabel('Password').fill('wrong');
+  await button(page, 'Continue').click();
+  const alert = page.getByRole('main').getByRole('alert');
+  await expect(alert).toContainText('That email or password is wrong');
+  await expect(page.getByLabel('Password')).toHaveValue('wrong');
+  await button(page, 'Continue').click();
+  await expect(alert).toContainText('Too many wrong tries');
+  await expect(alert).toContainText(/Try again in 14:0\d\./);
+  expect(await axe(page)).toEqual([]);
+  await page.clock.runFor(846_000);
+  await expect(alert).toHaveCount(0);
+  await page.unroute('**/api/v1/sign-in');
+  await page.route('**/api/v1/sign-in', (route) => route.abort());
+  await button(page, 'Continue').click();
+  await expect(alert).toContainText("CredTeller didn't answer");
+});
+
+test('who works at two businesses chooses one', async ({ page }) => {
+  await answers(page, 'sign-in', next('code'));
+  const both = [
+    { id: KATO, name: 'Kato Quick Loans' },
+    { id: NTINDA, name: 'Ntinda Small Loans' },
+  ];
+  await answers(page, 'sign-in/code', next('choose', both));
+  const chosen = await answers(page, 'sign-in/business', next('signed_in'));
+  await toTheCode(page);
+  await code(page).fill('482193');
+  await button(page, 'Sign in').click();
+  await expect(title(page, 'Choose a business')).toBeVisible();
+  await button(page, 'Continue').click();
+  await expect(page.getByText('Choose one.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Ntinda Small Loans' }).check();
+  expect(await axe(page)).toEqual([]);
+  await button(page, 'Continue').click();
+  await expect(page).toHaveURL('/');
+  expect(chosen).toEqual([{ id: NTINDA }]);
+});
+
+test('the address never leads to another site', async ({ page }) => {
+  await answers(page, 'sign-in', next('code'));
+  await answers(page, 'sign-in/code', next('signed_in'));
+  await page.goto('/sign-in?back=/x/..//evil.example');
+  await page.getByLabel('Your email').fill(EMAIL);
+  await button(page, 'Continue').click();
+  await code(page).fill('482193');
+  await button(page, 'Sign in').click();
+  await expect(page).toHaveURL('/');
+});
+
+test('nothing is wider than a small phone, and every target is at least 44 px', async ({ page }) => {
+  await answers(page, 'sign-in', next('code'));
+  if (isPhone(page)) await page.setViewportSize({ width: 320, height: 640 });
+  const small = (): Promise<unknown> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('a, button, input')]
+        .map((element) => ({ box: element.getBoundingClientRect(), name: element.ariaLabel ?? element.textContent }))
+        .filter(({ box }) => box.width > 0 && (box.width < 44 || box.height < 44))
+        .map(({ box, name }) => `${String(box.width)}x${String(box.height)} ${name}`),
+    );
+  const wider = (): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await page.goto('/sign-in');
+  expect(await small()).toEqual([]);
+  expect(await wider()).toBeLessThanOrEqual(0);
+  await page.getByLabel('Your email').fill(`${'a'.repeat(60)}@example.com`);
+  await button(page, 'Continue').click();
+  await expect(title(page, 'Enter your sign-in code')).toBeVisible();
+  expect(await small()).toEqual([]);
+  expect(await wider()).toBeLessThanOrEqual(0);
+  await button(page, "I can't get my codes").click();
+  await expect(page.getByText('Call CredTeller.')).toBeVisible();
+});

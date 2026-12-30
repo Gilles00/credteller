@@ -26,14 +26,14 @@ export function SignIn({ to }: { to: string }): ReactNode {
   const [busy, run] = useOneAtATime();
   const address = email.trim();
 
-  /** Nothing: a code is there, also when it was too soon for another one. The one that was sent still works. */
-  const ask = async (): Promise<Failure | undefined> => {
+  /** Too soon for another one is no failure: the one that was sent still works. */
+  const ask = async (): Promise<Failure | 'sent' | 'too soon'> => {
     const answer = await api('signIn', { body: { email: address, ...(password === '' ? {} : { password }) } });
     const tooSoon = !answer.ok && answer.code === 'TOO_MANY_REQUESTS' && sent.to === address;
     if (!answer.ok && !tooSoon) return answer;
     const wait = answer.ok ? BETWEEN_TWO : (answer.wait ?? BETWEEN_TWO);
     setSent({ to: address, againFrom: Date.now() + wait * 1000 });
-    return undefined;
+    return tooSoon ? 'too soon' : 'sent';
   };
 
   const restart = (): void => {
@@ -73,10 +73,10 @@ export function SignIn({ to }: { to: string }): ReactNode {
         if (address === '') return;
         run(async () => {
           setTrouble(undefined);
-          const failure = await ask();
-          if (failure?.fields.email) setNoEmail(true);
-          else if (failure) setTrouble(troubleOf(failure));
-          else setStep('code');
+          const asked = await ask();
+          if (typeof asked === 'string') setStep('code');
+          else if (asked.fields.email) setNoEmail(true);
+          else setTrouble(troubleOf(asked));
           return undefined;
         });
       }}
