@@ -67,6 +67,7 @@ def me(name: str, path: str = "/v1/me") -> Any:
 
 def test_an_owner_sees_their_business_and_has_everything() -> None:
     answer = me("Brian Kato")
+    assert answer.pop("id") == me("Brian Kato")["id"] != me("Patience Atuhaire")["id"]
     branches = answer.pop("branches")
     assert [branch["name"] for branch in branches] == ["Ishaka", "Mbarara"]
     assert answer.pop("access") == {feature: "see" if feature == "reports" else "change" for feature in Feature}

@@ -29,6 +29,7 @@ class BranchSerializer(serializers.Serializer[object]):
 
 
 class MeSerializer(serializers.Serializer[object]):
+    id = serializers.UUIDField()
     name = serializers.CharField()
     role = serializers.CharField()
     is_owner = serializers.BooleanField()
@@ -57,6 +58,7 @@ class MeView(ApiView):
         [(name, role, owner, business)] = execute(_LENDER_ME)
         return Response(
             {
+                "id": self.person.caller.actor_id,
                 "name": name,
                 "role": role,
                 "is_owner": self.person.in_charge,

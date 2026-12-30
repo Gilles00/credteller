@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { signInFrom } from './sign-in-from.ts';
 
-const SESSION = '__Host-ct'; // apps/api/credteller/accounts/sessions.py
+const SESSION = '__Host-ct'; // apps/api/credteller/core/sessions.py
 
 /** What stands after the ? in the address, as Next.js gives it to a page. */
 export type Search = Record<string, string | string[] | undefined>;

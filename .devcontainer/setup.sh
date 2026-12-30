@@ -12,6 +12,9 @@ curl -fsSLo "/tmp/$name" "https://nodejs.org/dist/latest-v$major.x/$name"
 sudo tar -xJf "/tmp/$name" -C /usr/local --strip-components=1
 rm "/tmp/$name"
 sudo npm install -g --ignore-scripts "$(node -p "require('./package.json').packageManager.split('+')[0]")" supabase@3.6.0
+# No install script runs by itself. This one, pnpm's own, only puts the program that came along in the place of a stand-in that
+# Turborepo can't start.
+sudo node "$(npm root -g)/pnpm/install.js"
 
 # uv brings Python itself.
 curl -LsSf https://astral.sh/uv/install.sh | sh

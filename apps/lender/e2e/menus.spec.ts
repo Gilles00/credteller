@@ -67,6 +67,7 @@ for (const { me, side, bar, more, tools, card } of PEOPLE) {
       expect((await page.getByRole('banner').getByRole('link').allInnerTexts()).join(', ')).toBe(tools);
       await expect(page.getByRole('navigation').getByText(me.name)).toBeVisible();
       await expect(page.getByRole('navigation').getByText(card)).toBeVisible();
+      await expect(page.getByRole('navigation').getByText(me.business)).toBeVisible();
     }
   });
 }

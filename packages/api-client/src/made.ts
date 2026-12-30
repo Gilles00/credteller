@@ -50,6 +50,8 @@ export type ChosenBusiness = {
 
 export type NewPassword = {
   readonly password: string;
+  /** The one that came with `new_password`. Without it the answer is CODE_ENDED */
+  readonly ticket?: string;
 };
 
 export type NextStep = {
@@ -60,6 +62,8 @@ export type NextStep = {
     readonly id: string;
     readonly name: string;
   }[];
+  /** Only with `new_password`, which needs it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the page is gone */
+  readonly ticket?: string;
 };
 
 export type AppCode = {
@@ -94,6 +98,8 @@ export const LevelValues = ['no', 'see', 'change'] as const;
 export type Level = (typeof LevelValues)[number];
 
 export type Me = {
+  /** Of this person at this business. When it is another one than before, an app loads anew and keeps nothing */
+  readonly id: string;
   readonly name: string;
   /** The name of the role */
   readonly role: string;

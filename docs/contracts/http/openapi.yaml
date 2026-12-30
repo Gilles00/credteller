@@ -875,6 +875,10 @@ components:
       required: [password]
       properties:
         password: { type: string, minLength: 8, maxLength: 200 }
+        ticket:
+          type: string
+          maxLength: 64
+          description: The one that came with `new_password`. Without it the answer is CODE_ENDED
     NextStep:
       type: object
       required: [next, businesses]
@@ -894,6 +898,11 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
+        ticket:
+          type: string
+          description: >-
+            Only with `new_password`, which needs it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the
+            page is gone
     AppCode:
       type: object
       additionalProperties: false
@@ -935,8 +944,12 @@ components:
       enum: [no, see, change]
     Me:
       type: object
-      required: [name, role, is_owner, owner, business, branches, access]
+      required: [id, name, role, is_owner, owner, business, branches, access]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Of this person at this business. When it is another one than before, an app loads anew and keeps nothing
         name: { type: string }
         role: { type: string, description: The name of the role }
         is_owner: { type: boolean, description: Only the owner manages users and roles }

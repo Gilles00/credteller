@@ -54,11 +54,7 @@ export function LenderFrame({ page, children, ...props }: LenderFrameProps): Rea
   const failed = error && error.failure.code !== 'NOT_SIGNED_IN'; // That one is on its way to the sign-in page.
   return (
     <Frame menu={[]} bar={[]} title={short ?? label} section={label} heading={label}>
-      {failed ? (
-        <DidNotLoad onRetry={() => void refetch()}>{wordsFor(error.failure.code).text}</DidNotLoad>
-      ) : (
-        <Loading />
-      )}
+      {failed ? <DidNotLoad onRetry={refetch}>{wordsFor(error.failure.code).text}</DidNotLoad> : <Loading />}
     </Frame>
   );
 }
@@ -83,7 +79,10 @@ function Menus({ me, page, title, children, ...props }: MenusProps): ReactNode {
       back={back ? { href: back, label: 'Back' } : undefined}
       card={
         <SideCard title={me.name}>
-          {[me.role, me.branches.map(({ name }) => name).join(', ')].filter(Boolean).join(' · ')}
+          <span className="block">
+            {[me.role, me.branches.map(({ name }) => name).join(', ')].filter(Boolean).join(' · ')}
+          </span>
+          <span className="block">{me.business}</span>
         </SideCard>
       }
       section={section.label}
