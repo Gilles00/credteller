@@ -4,6 +4,8 @@
 #   pnpm db:reset              empty it, and apply every migration again
 #   pnpm db:stop
 #   pnpm db:query 'select 1'   read only
+#   pnpm db:first-admin 'Sarah Nambi' sarah@example.com
+#                              invite the first main admin. The email is on http://127.0.0.1:8000/dev/email (pnpm api:dev)
 # Staging and production are on Supabase and change only through GitHub (.github/workflows/deploy.yml). Their addresses
 # are on no developer's computer, so nothing here can reach them.
 set -euo pipefail
@@ -50,5 +52,9 @@ case ${1:-} in
     [[ $# -eq 2 ]] || { echo "query takes one SQL text" >&2; exit 1; }
     PGOPTIONS='-c default_transaction_read_only=on' sql -U postgres -c "$2"
     ;;
-  *) echo "use: start | stop | reset | query '<sql>'" >&2 && exit 1 ;;
+  first-admin)
+    [[ $# -eq 3 ]] || { echo "first-admin takes a name and an email address" >&2; exit 1; }
+    sql -U postgres -v name="$2" -v email="$3" -o /dev/null <<<"select private.invite_first_main_admin(:'name', :'email')"
+    ;;
+  *) echo "use: start | stop | reset | query '<sql>' | first-admin '<name>' <email>" >&2 && exit 1 ;;
 esac

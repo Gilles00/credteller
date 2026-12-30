@@ -121,6 +121,25 @@ def _confirm_code(app: str, names: Mapping[str, str]) -> Words:
     )
 
 
+def _staff_invitation(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your invitation to CredTeller",
+        title="Join CredTeller's staff",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, you were added to CredTeller's staff. Your role is"
+            f" {_name(names, 'role')}. Tap the button to choose a password:"
+        ),
+        button="Join",
+        small=(
+            "The button works once, for 3 days. If you don't expect this, ignore this email. CredTeller will never"
+            " ask you for your password."
+        ),
+        why="You get this email because CredTeller added this address to its staff.",
+        app="console",
+        page="/join",
+    )
+
+
 # One for each kind of message that a database function puts in. A code is good for its own kind and for no other, so
 # staff and lenders each have theirs (private.words_for_code).
 KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
@@ -130,6 +149,7 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_new_password_code": partial(_new_password_code, "console"),
     "confirm_code": partial(_confirm_code, "lender"),
     "staff_confirm_code": partial(_confirm_code, "console"),
+    "staff_invitation": _staff_invitation,  # private.send_invitation
 }
 
 _TEXT = """{title}

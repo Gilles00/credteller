@@ -136,7 +136,7 @@ GOES_ON = {**STARTS, 410: ENDED}
 FORGOTTEN = {204: None, 400: NOT_JSON, 403: NOT_ALLOWED, 429: TOO_MANY}
 
 
-def _read(serializer: type[OnlyTheseFields], request: Request) -> dict[str, Any]:
+def read(serializer: type[OnlyTheseFields], request: Request) -> dict[str, Any]:
     given = serializer(data=request.data)
     given.is_valid(raise_exception=True)
     return dict(given.validated_data)
@@ -274,7 +274,7 @@ class SignInView(ApiView):
 
     @extend_schema(operation_id="signIn", request=SignInSerializer, responses=STARTS, auth=[])
     def post(self, request: Request) -> Response:
-        given = _read(SignInSerializer, request)
+        given = read(SignInSerializer, request)
         return _start(request._request, self.kind, "sign_in", given["email"], given.get("password"))
 
 
@@ -289,7 +289,7 @@ class SignInCodeView(ApiView):
 
     @extend_schema(operation_id="signInCode", request=TypedCodeSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        return _try(request._request, self.kind, code=_read(TypedCodeSerializer, request)["code"])
+        return _try(request._request, self.kind, code=read(TypedCodeSerializer, request)["code"])
 
 
 class SignInLinkView(ApiView):
@@ -303,7 +303,7 @@ class SignInLinkView(ApiView):
 
     @extend_schema(operation_id="signInLink", request=OpenedLinkSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        return _try(request._request, self.kind, proof=_read(OpenedLinkSerializer, request)["proof"])
+        return _try(request._request, self.kind, proof=read(OpenedLinkSerializer, request)["proof"])
 
 
 class SignInBusinessView(ApiView):
@@ -316,7 +316,7 @@ class SignInBusinessView(ApiView):
 
     @extend_schema(operation_id="signInBusiness", request=ChosenBusinessSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        given, token = _read(ChosenBusinessSerializer, request), secrets.token_urlsafe(32)
+        given, token = read(ChosenBusinessSerializer, request), secrets.token_urlsafe(32)
         chosen = (_page(request._request, given), given["id"], token_hash(token))
         return _next(request._request, token, lambda: execute(_CHOOSE, chosen))
 
@@ -352,7 +352,7 @@ class ForgotPasswordView(ApiView):
 
     @extend_schema(operation_id="forgotPassword", request=ForgotPasswordSerializer, responses=STARTS, auth=[])
     def post(self, request: Request) -> Response:
-        given = _read(ForgotPasswordSerializer, request)
+        given = read(ForgotPasswordSerializer, request)
         return _start(request._request, self.kind, "new_password", given["email"])
 
 
@@ -367,7 +367,7 @@ class NewPasswordView(ApiView):
 
     @extend_schema(operation_id="newPassword", request=NewPasswordSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        given = _read(NewPasswordSerializer, request)
+        given = read(NewPasswordSerializer, request)
         password, browser = given["password"], _page(request._request, given)
         with request_transaction(Caller()):
             [(may,)] = execute(_MAY_SET_PASSWORD, (self.kind, browser))
@@ -441,7 +441,7 @@ class StaffSignInAppView(ApiView):
         auth=[],
     )
     def post(self, request: Request) -> Response:
-        code, browser = _read(AppCodeSerializer, request)["code"], _browser(request._request)
+        code, browser = read(AppCodeSerializer, request)["code"], _browser(request._request)
         token = secrets.token_urlsafe(32)
         with request_transaction(Caller()):
             [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, app_code(code), token_hash(token)))
@@ -467,7 +467,7 @@ class StaffNewAppView(ApiView):
         auth=[],
     )
     def post(self, request: Request) -> Response:
-        found = execute(_NEW_APP, (_page(request._request, _read(TicketSerializer, request)),))
+        found = execute(_NEW_APP, (_page(request._request, read(TicketSerializer, request)),))
         if not found:
             raise ApiError("CODE_ENDED")
         [(raw, email)] = found
