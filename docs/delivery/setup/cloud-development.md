@@ -93,7 +93,7 @@ pull request. If you ever want to run the apps there, you need Node 26, pnpm and
 | "The specification isn't here yet" | The Codespace may not open the private repository. Make a new Codespace and say yes to it, or run `gh auth login` and then `git clone https://github.com/Gilles00/credteller-spec docs/mvp-spec` |
 | "…changed after it was applied here" | `pnpm db:reset` |
 | `ERR_PNPM_NO_MATURE_MATCHING_VERSION` | The version is younger than 7 days. Take the one before, or wait |
-| `pnpm typecheck`, `build` or `e2e`: "Exec format error" | A Codespace from before 31 December 2026. Once: `sudo node "$(npm root -g)/pnpm/install.js"` |
+| `pnpm dev`, `test`, `typecheck`, `build` or `e2e`: "Exec format error" | A Codespace from before 31 December 2026. Once: `sudo node "$(npm root -g)/pnpm/install.js"` |
 | An agent says that it has no access to GitHub, Supabase or Vercel | `pnpm status` shows which key is missing. A secret that you added later needs a stop and start of the Codespace. An old key: make a new one (accounts.md, step 2) |
 | `codex`, `gh` or another command isn't found | `pnpm agents:setup`, then a new terminal |
 | An agent stopped in the middle, and the Codespace is gone | What it pushed is safe. `pnpm status` in a new Codespace names its branch |
