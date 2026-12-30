@@ -11,12 +11,13 @@ from typing import Any
 
 import psycopg
 import pytest
-from django.db import connection
+from django.db import OperationalError, connection
 from django.test import Client
 
 from credteller.accounts import passwords, sign_in
 from credteller.accounts.passwords import hash_of
 from credteller.accounts.sign_in import BROWSER
+from credteller.core import views
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
 from credteller.messages import send
@@ -423,6 +424,20 @@ def test_who_goes_back_after_the_code_leaves_nothing_for_the_next_one_at_that_br
     assert browser.next("new-password", password=NEW) == "signed_in"
     assert browser.ask("sign-in/forget").status_code == 204
     assert browser.get("/v1/me").status_code == 200
+
+
+def test_a_browser_forgets_the_code_also_when_the_database_is_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    def away(*_: object) -> None:
+        raise OperationalError
+
+    monkeypatch.setattr(views, "count_visitor", away)
+    browser = Browser()
+    browser.cookies[BROWSER] = "x" * 43
+    assert browser.next("sign-in/code", code="123456") == (503, "UNAVAILABLE")
+    answer = browser.ask("sign-in/forget")
+    assert answer.status_code == 204
+    gone = answer.cookies[BROWSER]
+    assert (gone.value, gone["max-age"], gone["path"], gone["secure"], gone["samesite"]) == ("", 0, "/", True, "Lax")
 
 
 def test_a_new_password_signs_out_everywhere_and_the_old_one_stops(

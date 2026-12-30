@@ -46,6 +46,7 @@ _SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
 START = Limit("sign_in", per_address=30)
 TRY = Limit("sign_in_try", per_address=60)
 NEW_PASSWORD = Limit("new_password", per_address=20)
+FORGET = Limit("sign_in_forget", per_address=60)
 # The codes that one internet address asks for in a day, a quarter of what all of CredTeller can send. What is asked
 # counts, and not what is sent: that would tell which addresses somebody has. Whoever typed a right password has a count
 # apart, so that a stranger behind the same phone company can't keep owners and staff out.
@@ -309,8 +310,9 @@ class SignInForgetView(ApiView):
 
     access = Access.PUBLIC
     only_app = "lender"
-    limit = TRY
+    limit = FORGET
     most_bytes = 2048
+    uses_database = False  # So that it works whatever else doesn't.
     safe_twice = "nothing is left to forget after the first"
 
     @extend_schema(operation_id="signInForget", request=None, responses=FORGOTTEN, auth=[])
