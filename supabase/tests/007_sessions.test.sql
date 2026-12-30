@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(53);
+select plan(56);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 
@@ -149,6 +149,16 @@ select is((select string_agg(right(id::text, 2), ' ' order by id) from private.s
 alter table app.staff_user disable trigger signed_out_everywhere;
 update app.staff_user set status = 'off' where name = 'Sarah Nambi';
 select is(pg_temp.who('staff', 'sarah'), null, 'the person is looked at too, and not only the session');
+alter table app.user disable trigger signed_out_everywhere;
+update app.user set status = 'off' where name = 'Patience Atuhaire';
+insert into private.session (id, token_hash, user_id) values
+  ('6f1e1c1e-0000-4000-8000-0000000000f7', pg_temp.hash('patience again'), '6f1e1c1e-0000-4000-8000-00000000000b');
+select is(pg_temp.who('lender', 'patience again'), null, 'the same for a lender''s user');
+update app.user set status = 'invited' where name = 'Patience Atuhaire';
+select is(pg_temp.who('lender', 'patience again'), null, 'also for one who hasn''t joined yet');
+update app.user set status = 'active' where name = 'Patience Atuhaire';
+select is(left(pg_temp.who('lender', 'patience again'), 2), 'f7', '(and it was a good session)');
+delete from private.session where token_hash = pg_temp.hash('patience again');
 
 -- The nightly work.
 update private.session set last_used_at = now() - interval '31 minutes';
