@@ -22,7 +22,10 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   LOCKED: { title: 'Too many wrong tries', text: 'Wait a quarter of an hour and try again.' },
   WRONG_PASSWORD: { title: 'That email or password is wrong', text: 'Check them and try again.' },
   WRONG_CODE: { title: 'That code is wrong', text: 'Check the email and try again.' },
-  WRONG_APP_CODE: { title: 'That code is wrong', text: 'Type the one that the app shows now, or one that you wrote down.' },
+  WRONG_APP_CODE: {
+    title: 'That code is wrong',
+    text: 'Type the one that the app shows now, or one that you wrote down.',
+  },
   WRONG_OWN_PASSWORD: { title: 'That password is wrong', text: 'Check it and try again.' },
   CODE_ENDED: { title: 'That code has ended', text: 'Ask for a new one, and use it in this browser.' },
   LEAKED_PASSWORD: { title: 'This password is known from a leak', text: 'Choose another one.' },
