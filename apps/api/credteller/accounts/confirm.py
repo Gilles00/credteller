@@ -76,7 +76,7 @@ class ConfirmView(ApiView):
         if state == "try":
             if kept is not None and not which(typed, [(number, kept)]):
                 raise ApiError("WRONG_PASSWORD")
-            if kept is None and not (is_code_of(words, number, typed.strip()) and can_be_right):
+            if kept is None and not (is_code_of(words, number, typed.replace(" ", "")) and can_be_right):
                 raise ApiError("WRONG_CODE")
             with self.transaction():
                 [(was_right,)] = execute(_WAS_RIGHT, (number,))

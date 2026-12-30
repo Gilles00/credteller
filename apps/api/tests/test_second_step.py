@@ -24,6 +24,7 @@ from credteller.core.access import Only, by_method
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
 from credteller.core.views import Access, ApiView
+from credteller.messages.codes import code_of
 from tests.conftest import token_of
 from tests.test_messages import Company, work
 from tests.test_sign_in import (
@@ -80,6 +81,7 @@ def test_a_main_admin_sets_up_the_app_the_first_time(post: Company, capfd: pytes
     assert browser.next("staff/sign-in/app/new") == OUT
     browser.ask("staff/sign-in", email=SARAH, password=PASSWORD)
     assert browser.next("staff/sign-in/app/new") == OUT, "before the code"
+    assert browser.next("staff/sign-in/app", code="123456") == OUT
     assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "set_up_app"
     assert browser.get("/v1/staff/me").status_code == 401
     shown = browser.ask("staff/sign-in/app/new")
@@ -206,13 +208,16 @@ def test_an_owner_types_the_password_again(a_while_ago: None, admin_db: Admin) -
     assert admin_db.execute("select wrong from private.sign_in_try").fetchall() == [(1,)], "the wrong one is counted"
 
 
-def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company) -> None:
+def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company, admin_db: Admin) -> None:
     browser = signed_in("Patience Atuhaire")
     assert confirm(browser, "123456") == OUT
     assert browser.ask("confirm/start").json() == {"how": "code"}
     again = browser.ask("confirm/start")
     assert (again.status_code, again.json()["code"]) == (429, "TOO_MANY_REQUESTS")
     assert 40 <= int(again.headers["Retry-After"]) <= 45
+    row = admin_db.execute("select id from private.login_challenge where purpose = 'confirm'").fetchone()
+    assert row
+    assert confirm(browser, code_of("confirm_code", row[0])) == WRONG, "nobody can know it before the email went out"
     work("codes")
     code = re.search(r"\b\d{3} ?\d{3}\b", post.got[-1][1].text)
     assert code
@@ -221,7 +226,7 @@ def test_someone_without_a_password_gets_a_code(a_while_ago: None, post: Company
     assert confirm(browser, other(right)) == WRONG
     assert confirm(signed_in("Brian Kato"), right) == (422, "WRONG_PASSWORD")
     assert Browser().next("sign-in/code", code=right) == OUT, "it signs nobody in"
-    assert confirm(browser, right) == 204
+    assert confirm(browser, f" {right[:3]} {right[3:]} ") == 204
     assert important("Patience Atuhaire") == 200
     assert confirm(browser, right) == OUT
 
@@ -249,6 +254,19 @@ def test_who_is_signed_out_while_the_password_is_compared_confirms_nothing(
     monkeypatch.setattr(confirm_views, "which", and_then_signed_out)
     assert confirm(signed_in("Brian Kato"), PASSWORD) == (401, "NOT_SIGNED_IN")
     assert held == [None], "and nobody waited for a connection meanwhile"
+
+
+def test_a_code_that_ends_while_it_is_compared_confirms_nothing(
+    a_while_ago: None, post: Company, admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    browser = signed_in("Patience Atuhaire")
+    browser.ask("confirm/start")
+    work("codes")
+    monkeypatch.setattr(
+        confirm_views, "is_code_of", lambda *_: bool(admin_db.execute("delete from private.login_challenge"))
+    )
+    assert confirm(browser, "123456") == OUT
+    assert important("Patience Atuhaire") == ASKED
 
 
 def test_five_wrong_ones_lock_asking_again_and_nothing_else(a_while_ago: None) -> None:
