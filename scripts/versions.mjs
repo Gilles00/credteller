@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+import { OASDIFF } from './contract-breaking.mjs';
+
 const DAY = 86_400_000;
 const WAIT_DAYS = 7;
 const STABLE = /^\d+(\.\d+)*$/;
@@ -44,9 +46,10 @@ export function chosen({ manifests, workspace, pyproject }) {
   return found;
 }
 
-/** The address that lists every release of a package, such as `npm @s/b` or `pypi django`. */
+/** The address that lists every release of a package, such as `npm @s/b`, `pypi django` or `github oasdiff/oasdiff`. */
 export function registryUrl(id) {
   const [registry, name] = id.split(' ');
+  if (registry === 'github') return `https://api.github.com/repos/${name}/releases?per_page=100`;
   return registry === 'npm'
     ? `https://registry.npmjs.org/${name.replaceAll('/', '%2F')}`
     : `https://pypi.org/pypi/${name}/json`;
@@ -54,9 +57,17 @@ export function registryUrl(id) {
 
 async function releasesOf(id) {
   const [registry] = id.split(' ');
-  const response = await fetch(registryUrl(id), { signal: AbortSignal.timeout(20_000) });
+  // Without a key GitHub answers a shared address only a few times an hour.
+  const key = registry === 'github' ? process.env.GITHUB_TOKEN : undefined;
+  const headers = key ? { Authorization: `Bearer ${key}` } : {};
+  const response = await fetch(registryUrl(id), { headers, signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`${id}: the registry answered ${response.status}`);
   const body = await response.json();
+  if (registry === 'github') {
+    return body
+      .filter(({ draft, prerelease }) => !draft && !prerelease)
+      .map(({ tag_name: tag, published_at: date }) => ({ version: tag.replace(/^v/, ''), date: Date.parse(date) }));
+  }
   if (registry === 'npm') {
     return Object.keys(body.versions)
       .filter((version) => !body.versions[version].deprecated)
@@ -74,6 +85,7 @@ async function main() {
     workspace: read('pnpm-workspace.yaml'),
     pyproject: read('apps/api/pyproject.toml'),
   });
+  packages.set('github oasdiff/oasdiff', OASDIFF.version);
   const limit = process.argv.includes('--max-days')
     ? Number(process.argv[process.argv.indexOf('--max-days') + 1])
     : Infinity;

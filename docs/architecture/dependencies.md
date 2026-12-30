@@ -12,6 +12,7 @@ a known hole doesn't wait.
 | At least 7 days old, also for packages inside packages | `exclude-newer = "7 days"` (uv), `minimumReleaseAge` (pnpm), `cooldown` (Dependabot) |
 | The same versions everywhere | `uv.lock` and `pnpm-lock.yaml`; CI and Vercel install exactly those |
 | Never old | Dependabot opens a pull request every Monday. Every morning a check fails when a package has been behind for more than 45 days |
+| One program that isn't a package: `oasdiff`, for the contract | `scripts/contract-breaking.mjs` has its version and its sum; the same morning check looks at it |
 | No known holes | OSV, `pip-audit` and `pnpm audit` on every pull request; OSV every morning. Security updates come at once |
 | No surprises while installing | No install scripts, no packages from Git or a web address, and none published in a less trusted way than before (pnpm) |
 | GitHub Actions | Pinned to a full commit |

@@ -14,7 +14,8 @@ What the parts say to each other. **Change the contract first, then the code, in
 
 - JSON, `snake_case`, UTF-8. Money as whole shillings (`"amount_ugx": 150000`). A day as `2026-12-23`, a moment in UTC as
   `2026-12-23T09:30:00Z`. Phone numbers as `+256772123456`.
-- **Within `/v1` a change only adds.** Taking away or renaming needs `/v2`.
+- **Within `/v1` a change only adds.** Taking away or renaming needs `/v2`. `pnpm contracts:breaking` compares with `develop`, and CI stops what takes
+  something away. A new value in an answer, such as a new error code, is adding: a client treats a value it doesn't know as unknown.
 - Each address says who may use it, its limit, its errors, and for one that changes something, the id that makes sending twice safe
   (`Idempotency-Key`), or why it is safe without one (`x-safe-twice`).
 - A list comes in pages, with a mark for the next page.
