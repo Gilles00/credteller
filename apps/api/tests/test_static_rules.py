@@ -110,7 +110,7 @@ def test_every_endpoint_says_who_may_open_it() -> None:
     # The full list of what anyone can open. A new public endpoint is added here on purpose, in review.
     public = {"v1/health", "v1/health/late", "v1/health/failed", "v1/problems", "v1/sign-in/business"}
     for kind in ("v1/", "v1/staff/"):
-        steps = ("sign-in", "sign-in/code", "sign-in/link", "forgot-password", "new-password")
+        steps = ("sign-in", "sign-in/code", "sign-in/link", "sign-in/forget", "forgot-password", "new-password")
         public |= {kind + step for step in steps}
     public |= {"v1/staff/sign-in/app", "v1/staff/sign-in/app/new"}
     assert {route for route, view in views if view.access is Access.PUBLIC} == public
