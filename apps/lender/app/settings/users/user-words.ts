@@ -73,6 +73,54 @@ export function roleText(access: Access, where: string | undefined): string {
   return [...does, ...looks, 'Nothing else.'].join(' ');
 }
 
+// As Figma calls them on the page of a user (6).
+const NAMES: Record<Feature, string> = {
+  collections: 'Collections and receipts',
+  borrowers: 'Borrowers and consent forms',
+  applications: 'Applications',
+  approve: 'Approve and pay out',
+  loans: 'Loans, interest and schedules',
+  late_loans: 'Late loans and follow-ups',
+  checks: 'Borrower checks',
+  network: 'Network updates and disputes',
+  reports: 'Reports',
+  loan_settings: 'Loan settings',
+  billing: 'Plan, checks and payments',
+};
+export const FEATURES = ORDER.map((feature) => ({ feature, name: NAMES[feature] }));
+
+export function levelOf(feature: Feature, level: Access[Feature]): { tone: TagTone; label: string } {
+  if (level === 'change') return { tone: 'success', label: feature === 'checks' ? 'Yes' : 'Can change' };
+  return level === 'see' ? { tone: 'info', label: 'Can see' } : { tone: 'neutral', label: 'No access' };
+}
+
+const RANK = { no: 0, see: 1, change: 2 } as const;
+
+/** What someone can do with the first that they can't with the second. */
+function more(has: Access, than: Access): string {
+  const higher = ORDER.filter((feature) => RANK[has[feature]] > RANK[than[feature]]);
+  const does = higher.flatMap((feature) => (has[feature] === 'change' ? (CHANGES[feature] ?? []) : []));
+  // Who loses all of it can't see it either.
+  const sees = higher.filter((feature) => than[feature] === 'no' && (has[feature] === 'see' || !CHANGES[feature]));
+  return inARow([...does, ...(sees.length > 0 ? [`see ${inARow(sees.map((feature) => SEES[feature]))}`] : [])]);
+}
+
+/** "Moses can also approve and pay out and see reports. Moses works at Ishaka, and not at Mbarara any more." */
+export function whatChanges(
+  first: string,
+  before: Access,
+  after: Access,
+  { from, to }: { from: string; to: string },
+): string {
+  const [gains, loses] = [more(after, before), more(before, after)];
+  const said = [
+    ...(gains ? [`${first} can also ${gains}.`] : []),
+    ...(loses ? [`${first} can no longer ${loses}.`] : []),
+    ...(from === to ? [] : [`${first} works at ${to} from now on. Until now it was ${from}.`]),
+  ];
+  return said.length > 0 ? said.join(' ') : `The role has another name. ${first} can do the same as before.`;
+}
+
 /** For who works at every branch there is. */
 export function everyBranch({ branches }: Pick<Me, 'branches'>): string {
   const [first, second, third] = branches;
@@ -109,7 +157,11 @@ export function whatHappened({ delivery, reason }: Pick<Sent, 'delivery' | 'reas
 }
 
 /** The tag of a user, and for a phone what is worth a word more. */
-export function statusOf({ status, invitation }: User): { tone: TagTone; label: string; more?: string } {
+export function statusOf({ status, invitation }: Pick<User, 'status' | 'invitation'>): {
+  tone: TagTone;
+  label: string;
+  more?: string;
+} {
   if (status === 'active') return { tone: 'success', label: 'Active' };
   if (status === 'paused') return { tone: 'neutral', label: 'Paused' };
   if (status !== 'invited') return { tone: 'neutral', label: 'Off' };

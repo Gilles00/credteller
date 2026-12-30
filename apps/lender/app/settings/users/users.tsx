@@ -189,8 +189,9 @@ function UserList({ me, users, onOpen }: UserListProps): ReactNode {
     const { tone, label } = statusOf(user);
     return <Tag tone={tone}>{label}</Tag>;
   };
-  // The page of someone who joined already comes with M1.5b.
-  const opens = (user: User): boolean => user.invitation !== null;
+  // Who is invited has a pop-up here, and who joined a page. The owner has My account (M1.8).
+  const pageOf = ({ id, is_owner: owner, status }: User): string | undefined =>
+    owner || status === 'invited' ? undefined : `${PAGES.users.href}/${id}`;
   const columns: Column<User>[] = [
     {
       key: 'name',
@@ -215,7 +216,11 @@ function UserList({ me, users, onOpen }: UserListProps): ReactNode {
       header: 'Open',
       quiet: true,
       cell: (user) =>
-        opens(user) ? (
+        pageOf(user) ? (
+          <Link href={pageOf(user) ?? ''} aria-label={`Open ${user.name}`} className={buttonClasses('secondary')}>
+            Open
+          </Link>
+        ) : user.invitation ? (
           <Button
             variant="secondary"
             aria-label={`Open ${user.name}`}
@@ -241,7 +246,8 @@ function UserList({ me, users, onOpen }: UserListProps): ReactNode {
           title: nameOf(user),
           detail: [user.role, place, statusOf(user).more].filter(Boolean).join(' · '),
           end: tagOf(user),
-          ...(opens(user)
+          href: pageOf(user),
+          ...(user.invitation
             ? {
                 onSelect: () => {
                   onOpen(user);

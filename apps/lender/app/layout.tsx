@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { AlwaysAnew, DataProvider } from '@credteller/account';
+import { MessageProvider } from '@credteller/ui';
 
 import './globals.css';
 
@@ -20,7 +21,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en">
       <body>
         <AlwaysAnew />
-        <DataProvider>{children}</DataProvider>
+        <DataProvider>
+          <MessageProvider>{children}</MessageProvider>
+        </DataProvider>
       </body>
     </html>
   );
