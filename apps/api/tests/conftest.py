@@ -137,6 +137,7 @@ SIGNED_IN = """
     select %s, (select id from app.user where name = %s), (select id from app.staff_user where name = %s)
 """
 _NOBODY = """
+    alter table audit.entry disable trigger user; delete from audit.entry; alter table audit.entry enable trigger user;
     delete from private.session; delete from private.login_challenge; delete from private.password;
     delete from private.user_invitation;
     delete from private.spare_code; delete from private.authenticator;
