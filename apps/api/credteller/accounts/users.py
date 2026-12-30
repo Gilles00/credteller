@@ -25,6 +25,7 @@ from credteller.core.errors import ApiError
 from credteller.core.fields import ShortList
 from credteller.core.limits import Limit, count_with_the_work
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, NOT_SIGNED_IN, TOO_MANY, Access, ApiView
+from credteller.messages.words import UNSEEN
 
 USERS = Limit("users", per_address=600, per_user=120, per_lender=1200)
 CHANGE_USERS = Limit("change_users", per_address=600, per_user=30, per_lender=60)
@@ -94,7 +95,8 @@ _JOINERS = {"\u200c", "\u200d"}
 def _can_be_read(name: str) -> None:
     """On one line, with a letter, and without the signs that turn a text around or hide in it."""
     kinds = [unicodedata.category(char) for char in name if char not in _JOINERS]
-    if {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"} & set(kinds) or not any(kind.startswith("L") for kind in kinds):
+    hides = UNSEEN.search(name) or {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"} & set(kinds)
+    if hides or not any(kind.startswith("L") for kind in kinds):
         raise serializers.ValidationError("Not a name on one line.")
 
 
