@@ -40,7 +40,7 @@ const mayPass = (error: Error): error is Refused => error instanceof Refused && 
 const SLOW = 10_000;
 
 // It isn't theirs, or not any more. Any other error leaves on the screen what was read before.
-const REFUSALS: readonly Failure['code'][] = ['NOT_SIGNED_IN', 'NOT_ALLOWED', 'NOT_FOUND'];
+const REFUSALS: readonly Failure['code'][] = ['NOT_SIGNED_IN', 'NOT_ALLOWED', 'NOT_CONFIRMED', 'NOT_FOUND'];
 
 /** What was read before goes out of memory, so that a later error can't bring it back. */
 function forget(error: Error, query: Query<unknown, unknown, unknown>): void {
