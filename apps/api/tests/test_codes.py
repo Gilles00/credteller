@@ -30,6 +30,8 @@ def ask(there: Connection, statement: str, *values: object) -> tuple[object, ...
 
 def start(there: Connection, browser: str, *, old: str = "", passed: object = None, purpose: str = "sign_in") -> object:
     given = [] if passed is None else [passed]
+    if given:
+        there.execute("select private.password_was_right('lender', %s)", (SUBJECT,))
     statement = "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s)"
     return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old))[0]
 

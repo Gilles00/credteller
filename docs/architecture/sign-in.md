@@ -51,15 +51,18 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
 - 6 digits, stored nowhere: the API works them out from a random id, with a key that isn't in the database (`credteller/messages/codes.py`). One use, 15 minutes, a new one after 45
   seconds, and it only works in the browser that asked for it.
 - 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count
-  goes up **before** the code is compared. Codes, passwords and the authenticator app share one count (`private.sign_in_try`). A right one leaves the count
+  goes up **before** the code is compared. A right password is taken back in a transaction of its own (`private.password_was_right`), before anything else can fail. Codes, passwords and the authenticator app share one count (`private.sign_in_try`). A right one leaves the count
   as if it never was, and nothing else does: not even getting in. So who knows a password can't try codes for ever, and a stranger who counts along can't see
   that an address let someone in. It starts again after 15 minutes without a try.
 - The page answers with the same words and in the same time whether the email or the NIN is known or not (R25). So everything also happens for an address that
   nobody has: the count, the lock, the challenge (`private.login_challenge`), the message and its piece of work. That message goes to `nobody@credteller.invalid`:
   `private.message_to_send` stops it, it doesn't count for the day, and what was typed is not kept.
 - A code can only be right when its email went out. So nobody can guess at codes without using up the emails that one address and one day may have.
-- Limits also count for each internet address, for each email address, and for the whole system in one day. This stops someone from
-  filling a person's inbox, or from using up the day's emails so that nobody can sign in.
+- Limits also count for each internet address, for each email address, and for the whole system in one day. One internet address can ask
+  for 45 codes in 6 hours. This stops someone from filling a person's inbox, and makes it hard to use up the day's emails so that nobody can sign in: we hear it when half
+  of them are gone. Everything that is asked counts, and not only what is sent, because otherwise the count would tell who is known.
+- The request for an email address is taken back once someone gets in with it. Who asked and didn't get in yet, or typed something wrong, stays in the count for an hour.
+  That shows that somebody asked, and not whether anybody has the address.
 - Links in emails need one tap on **Continue**, so that a mail scanner that opens the link doesn't use it up.
 
 ## The second step
