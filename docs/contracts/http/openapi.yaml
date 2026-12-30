@@ -6,8 +6,8 @@ info:
     What the web apps, the Flutter app (release 2) and lenders' own software may ask the server. Change this file
     first, then the code. Within /v1 a change may only add.
 servers:
-  - url: https://api.credteller.example/v1
-    description: Placeholder until the domain is chosen (docs/delivery/setup/accounts.md)
+  - url: https://api.credteller.com/v1
+    description: From launch. Nothing answers there before (docs/delivery/setup/accounts.md)
 security: []
 tags:
   - name: system

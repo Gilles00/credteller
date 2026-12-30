@@ -246,7 +246,8 @@ email alone. [Brevo](https://www.brevo.com/features/email-api/) is the reserve: 
 its documentation names no switch for either. In its settings, take what there is to track less.
 
 1. **The sender** is `staging@credteller.com`. The whole domain is confirmed at both companies, with records in Cloudflare, so it needs no mailbox.
-   Does Brevo still want to send a code to that address? Tell the agent: Cloudflare can pass its email on to you.
+   Does Brevo still want to send a code to that address? Then turn on **Email Routing** for the domain in Cloudflare, and let `staging@credteller.com` go to a mailbox of yours. The
+   agent's key can't do that. Tell the agent, because Cloudflare adds a line to the one SPF record.
 2. **Mailjet:** make an account. **Account settings → Sender domains**: add `credteller.com`, and choose the way with DNS records. **API key management**: the public and the private key. A
    domain counts only for the key with which it was confirmed.
 3. **Brevo:** make an account. **Senders & domains → Domains**: add `credteller.com`, and choose the way by hand, so that Brevo gets no access to Cloudflare. **SMTP & API → API keys**: make
