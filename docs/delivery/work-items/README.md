@@ -8,7 +8,7 @@ who was not there can do it, or go on with it.
 - They are written when the milestone opens, from [TEMPLATE.md](TEMPLATE.md) and the milestone's table, in one pull request. M0's and M1's are here. Until launch the
   agent goes on with the first one without waiting; Gordon can change any of them at any time.
 - **Status:** TODO, IN PROGRESS (with the first commit), IN REVIEW (the pull request is open), DONE (in the commit that is merged), or BLOCKED (with the
-  question, or the item it waits for).
+  question).
 - **Progress and Next** are the handover to the next agent: Claude Code, Codex or OpenCode, whichever has time left. They are saved after every step,
   because an agent can be cut off at any moment. `pnpm status` shows them.
 - **Next** is one exact sentence. Not "go on with the tests", but "`test_lock_after_five` in `tests/test_sign_in.py` still fails: the

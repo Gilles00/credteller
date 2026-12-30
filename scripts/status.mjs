@@ -70,10 +70,13 @@ if (current && current.status !== 'DONE') {
     .map((found) => ({ ...found, item: items.find((item) => item.branch === found.name) }))
     .filter(({ item }) => item?.status !== 'DONE');
   const taken = new Set(unfinished.map(({ item }) => item));
-  const done = (wanted) => items.every((item) => item.id !== wanted || item.status === 'DONE');
+  // An item without a file is an old one that is finished, or one of a milestone that nobody has opened yet.
+  const open = new Set(items.map((item) => item.id.split('.')[0]));
+  const done = (wanted) =>
+    open.has(wanted.split('.')[0]) && items.every((item) => item.id !== wanted || item.status === 'DONE');
   const ready = items.find(
     (item) =>
-      !/^(DONE|BLOCKED)/.test(item.status) &&
+      item.status !== 'DONE' &&
       !taken.has(item) &&
       (field(item.text, 'Needs').match(/M\d+\.\d+[a-z]?/g) ?? []).every(done),
   );
@@ -89,12 +92,10 @@ if (current && current.status !== 'DONE') {
   } else if (ready) {
     show('Start next', `${ready.file}\nBranch: ${ready.branch}`);
   } else {
-    const blocked = items
-      .filter(({ status }) => status.startsWith('BLOCKED'))
-      .map((item) => `${item.id} waits: ${item.status}\n`);
+    const waiting = items.filter((item) => item.status !== 'DONE').map((item) => `${item.id} waits for another\n`);
     show(
-      blocked.length > 0 ? 'Only blocked work items are left' : 'Every work item is DONE',
-      `${blocked.join('')}Open the next milestone: ${ITEMS}/README.md says how`,
+      waiting.length > 0 ? 'No other work item can start' : 'Every work item is DONE',
+      `${waiting.join('')}Open the next milestone: ${ITEMS}/README.md says how`,
     );
   }
 }
