@@ -29,4 +29,5 @@ A call is good for 5 minutes, and once. It never holds the key, or anything abou
 
 The address itself is no secret: another method than POST gets 405, like everywhere.
 
-Nobody has to send a call again: the clock looks every minute, and calls for as long as work waits.
+Nobody has to send a call again: the clock looks every minute, and calls for as long as work waits. A code that is put in has a call made at once
+(`private.call_queue`).
