@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(107);
+select plan(108);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.as_role(p_role text, p_sql text) returns text language plpgsql as $$
@@ -260,6 +260,9 @@ select is(pg_temp.was_right('6f1e1c1e-0000-4000-8000-0000000000ff'), 'false', 't
 select is(pg_temp.again(pg_temp.other(pg_temp.phone('sarah'))) || ' ' || pg_temp.confirmed(), 'wrong false', 'a wrong code');
 select is(pg_temp.again(pg_temp.phone('sarah')) || ' ' || pg_temp.confirmed(), 'right true', 'a right one');
 select is(pg_temp.again(pg_temp.phone('sarah')), 'wrong', 'once');
+select pg_temp.forget_step();
+update private.authenticator set proven_at = null;
+select is(pg_temp.again(pg_temp.phone('sarah')), 'wrong', 'an app that isn''t proven yet confirms nothing');
 delete from private.authenticator where staff_user_id = '6f1e1c1e-0000-4000-8000-0000000000e1';
 select is(pg_temp.asked() || ' ' || pg_temp.again('argon2$argon2id$sarah'), 'app 0 wrong', 'without an app the password is no way out');
 

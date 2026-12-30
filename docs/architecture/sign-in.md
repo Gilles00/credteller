@@ -25,7 +25,7 @@ and authenticator codes follow the standard (RFC 6238).
   The server looks for that exact name, and not with `request.COOKIES`, which changes names. Two of them are nobody's.
 - Each request reads the session, the user, the role and the plan **fresh**. Turning a user off, or changing a role, works on
   their next tap.
-- A new token is made at sign-in, and after the second step. The old one stops at once. A role that changes needs no new token: it is read again for the
+- A new token is made at sign-in, and after the second step. The old one stops at once. A lender's user whose role changes needs no new token: it is read again for the
   next request.
 - A request first holds on to its session (`private.hold_session`), and then does its work, in one transaction. So a sign-out or a turning off either waits
   until that work is done, or stops it. Requests that come later queue behind it. Waiting longer than 5 seconds, it fails and changes nothing, and can be
@@ -88,10 +88,12 @@ secret is in Supabase's vault. It leaves the database to be scanned, and never a
 - A main admin without an app gets in with a code by email that once, and sets the app up before anything else. From then on email never lets them in alone.
 - With the first right code they get 8 codes to write down, for a lost phone. Each has 80 bits and works once, and only its hash is kept (`private.spare_code`).
 - Wrong ones count together with wrong passwords and codes.
+- Staff whose role changes are signed out everywhere. So who becomes a main admin sets the app up before anything else.
 
-**Asked again** means: the app for who has one, the password for who has one, and a code by email for everyone else (`private.ask_again`, `private.try_again`,
+**Asked again** means: the app for a main admin, the password for who has one, and a code by email for everyone else (`private.ask_again`, `private.try_again`,
 `private.was_right_again`). It is good for 10 minutes, in that session only (`private.session.confirmed_at`), and signing in counts too. Wrong ones have a count of
 their own for each person, so a stranger who locks an email address doesn't stop who is signed in, and the other way round.
+So have the emails: ten in an hour to sign in with, and ten to be asked again.
 
 **Email is the only way in, so it is watched.** A second email company stands ready behind the same Python module, and CredTeller changes to it
 when most codes of the last 10 minutes didn't arrive (R28). Main admins don't depend on email. An owner who can't open their email any more

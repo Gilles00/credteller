@@ -380,7 +380,7 @@ begin
 end;
 $$;
 
--- As before, with `set_up_app` for a main admin who has none. They get their 15 minutes again: an app has to be installed.
+-- As before, with `set_up_app` for a main admin who has none.
 create or replace function private.go_on(p_challenge private.login_challenge, p_token_hash bytea, p_person uuid default null)
 returns table (next_step text, businesses jsonb)
 language plpgsql set search_path = ''
@@ -408,8 +408,7 @@ begin
   businesses := null;
   if v_one.by_app then
     next_step := case when private.has_app(v_one.id) then 'app' else 'set_up_app' end;
-    update private.login_challenge c set step = case next_step when 'app' then 'app' else 'set_up' end,
-      good_until = case next_step when 'app' then c.good_until else pg_catalog.now() + interval '15 minutes' end
+    update private.login_challenge c set step = case next_step when 'app' then 'app' else 'set_up' end
     where c.id = p_challenge.id;
   elsif v_count = 1 and private.start_session(p_challenge.kind, v_one.id, p_token_hash) then
     delete from private.login_challenge c where c.id = p_challenge.id;

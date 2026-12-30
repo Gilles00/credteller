@@ -246,6 +246,17 @@ def test_a_code_of_the_app_works_once_also_at_the_same_moment(admin_db: Connecti
     assert sessions(admin_db, "new") == 1
 
 
+def test_a_code_that_confirms_does_not_sign_in_at_the_same_moment(admin_db: Connection, app_of_sarah: str) -> None:
+    def confirm(there: Connection) -> None:
+        signed_in(there, "Sarah Nambi")
+        assert ask(there, TRY_AGAIN, app_of_sarah) == ("right",)
+
+    values = (token_hash("browser"), app_of_sarah, token_hash("new"))
+    with meanwhile(admin_db, confirm) as pool:
+        get_in = pool.submit(alone, lambda there: ask(there, TRY_APP, *values)[0])
+    assert get_in.result() == "wrong"
+
+
 def test_a_code_that_was_written_down_works_once_also_at_the_same_moment(
     admin_db: Connection, app_of_sarah: str
 ) -> None:
