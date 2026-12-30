@@ -102,16 +102,17 @@ export interface Read<T> {
 
 /**
  * Reads something from the API: `useRead(['me'], (signal) => api('me', { signal }))`. With `keep: false` it goes out of memory
- * together with its page.
+ * together with its page. With `again: false` it isn't read anew when someone comes back to the window.
  */
 export function useRead<T>(
   key: QueryKey,
   ask: (signal: AbortSignal) => Promise<Answer<T>>,
-  { keep = true }: { keep?: boolean } = {},
+  { keep = true, again = true }: { keep?: boolean; again?: boolean } = {},
 ): Read<T> {
   const { data, error, refetch } = useQuery<T, Refused>({
     queryKey: key,
     ...(keep ? {} : { gcTime: 0 }),
+    ...(again ? {} : { staleTime: Infinity }),
     queryFn: async ({ signal }) => {
       const began = Date.now();
       const answer = await ask(signal);
