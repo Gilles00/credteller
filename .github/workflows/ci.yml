@@ -153,6 +153,8 @@ jobs:
       # The first parent: the target of a pull request, or the commit before a merge.
       - name: The contract takes nothing away within /v1
         run: pnpm contracts:breaking HEAD^1
+      - name: The apps' types and calls are what the contract says
+        run: pnpm codegen --check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

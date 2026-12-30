@@ -1,14 +1,9 @@
 // Tells the API that something broke in an app (POST /v1/problems). Only the kind of error and the places in our own built
 // files are taken from it: never its words, an address or what someone typed (docs/architecture/jobs-and-services.md).
 
-export type AppName = 'web' | 'lender' | 'console';
+import type { AppProblem } from '@credteller/api-client';
 
-export interface Problem {
-  readonly app: AppName;
-  readonly side: 'browser' | 'server';
-  readonly kind: string;
-  readonly places: readonly { readonly file: string; readonly line: number; readonly column: number }[];
-}
+export type AppName = AppProblem['app'];
 
 const KIND = /^[A-Za-z]{1,40}$/;
 // The end of one line of a stack, as Chrome, Safari, Firefox and Node.js write it.
@@ -24,7 +19,7 @@ function text(error: unknown, name: 'name' | 'message' | 'stack' | 'digest'): st
   return typeof value === 'string' ? value : '';
 }
 
-export function problemFrom(error: unknown, app: AppName, side: Problem['side']): Problem {
+export function problemFrom(error: unknown, app: AppName, side: AppProblem['side']): AppProblem {
   const name = text(error, 'name');
   const places: { file: string; line: number; column: number }[] = [];
   // Chrome and Node.js begin a stack with the kind of error and its words. Safari and Firefox don't: there the same words
