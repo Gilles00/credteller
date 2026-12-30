@@ -40,6 +40,7 @@ class MeSerializer(serializers.Serializer[object]):
 
 
 class StaffMeSerializer(serializers.Serializer[object]):
+    id = serializers.UUIDField()
     name = serializers.CharField()
     role = serializers.CharField()
     is_main_admin = serializers.BooleanField()
@@ -80,6 +81,7 @@ class StaffMeView(ApiView):
         [(name, role, main_admin)] = execute(_STAFF_ME)
         return Response(
             {
+                "id": self.person.caller.actor_id,
                 "name": name,
                 "role": role,
                 "is_main_admin": self.person.in_charge,

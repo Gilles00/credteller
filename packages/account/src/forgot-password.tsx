@@ -3,7 +3,7 @@
 import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { AccountPage, Button, LINK, Link, Note } from '@credteller/ui';
+import { AccountPage, Button, LINK, Note } from '@credteller/ui';
 
 import { AfterCode, type AfterCodeProps } from './after-code.tsx';
 import { useCodeByEmail } from './code-by-email.tsx';
@@ -46,7 +46,7 @@ export function ForgotPassword({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind
       otherwise={
         <>
           Remembered it?{' '}
-          <Link
+          <a
             href={to === '/' ? '/sign-in' : `/sign-in?back=${encodeURIComponent(to)}`}
             onClick={(event) => {
               if (oneAtATime[0]) event.preventDefault(); // An answer on its way could take the cookie of the other page.
@@ -54,7 +54,7 @@ export function ForgotPassword({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind
             className={LINK}
           >
             Sign in
-          </Link>
+          </a>
         </>
       }
       onSubmit={submit}

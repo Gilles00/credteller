@@ -2,7 +2,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { picture, scan } from './authenticator-app.ts';
-import { TICKET, answers, axe, button, code, next, problem, signIn, title } from './made-up-answers.ts';
+import {
+  ADMIN,
+  TICKET,
+  answers,
+  axe,
+  button,
+  code,
+  next,
+  problem,
+  signIn,
+  signInAs,
+  title,
+} from './made-up-answers.ts';
 
 const KEY = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const NEW_APP = {
@@ -13,6 +25,9 @@ const SIGNED_IN = { json: { next: 'signed_in', write_down: CODES } };
 
 const appCode = (page: Page) => page.getByLabel('Code from your authenticator app');
 const written = (page: Page) => page.getByRole('checkbox', { name: 'I have written them down' });
+
+// For the page behind it, once they are in.
+test.beforeEach(({ page }) => signInAs(page, ADMIN));
 
 async function toThePicture(page: Page, address?: string): Promise<void> {
   await answers(page, 'sign-in', next('code'));
@@ -102,9 +117,10 @@ test('the way back leads to the codes again, until they are written down', async
   await answers(page, 'sign-in', next('set_up_app'));
   await answers(page, 'sign-in/app/new', NEW_APP);
   await answers(page, 'sign-in/app', SIGNED_IN);
-  // As a new main admin comes here: without loading anew.
+  // As a new main admin comes here.
   await page.goto('/join#made-up_proof');
   await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.waitForURL('/sign-in');
   await page.getByLabel('Email').fill('sarah@example.com');
   await page.getByLabel('Password', { exact: true }).fill('horse battery 99');
   await button(page, 'Continue').click();
@@ -120,6 +136,45 @@ test('the way back leads to the codes again, until they are written down', async
   await button(page, 'Go on').click();
   await expect(page).toHaveURL('/');
 });
+
+for (const how of ['before anyone saw them', 'twice at once']) {
+  test(`going back ${how} doesn’t lose the codes`, async ({ page }) => {
+    page.on('dialog', (dialog) => void dialog.dismiss()); // "Stay on this page".
+    await answers(page, 'invitation', problem(410, 'INVITATION_ENDED'));
+    await answers(page, 'sign-in', next('set_up_app'));
+    await answers(page, 'sign-in/app/new', NEW_APP);
+    await answers(page, 'sign-in/app', SIGNED_IN);
+    await page.goto('/join#made-up_proof');
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await page.waitForURL('/sign-in');
+    await page.getByRole('link', { name: 'Forgot' }).click();
+    await page.waitForURL('/forgot-password');
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await page.waitForURL('/sign-in');
+    await page.getByLabel('Email').fill('sarah@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('horse battery 99');
+    await button(page, 'Continue').click();
+    await appCode(page).fill('482190');
+    if (how === 'before anyone saw them')
+      await page.evaluate(() => {
+        new MutationObserver((_, observer) => {
+          if (!document.querySelector('ol li')) return;
+          observer.disconnect();
+          window.history.back();
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+    await button(page, 'Go on').click();
+    await expect(page.getByRole('listitem')).toHaveText(CODES);
+    if (how === 'twice at once')
+      await page.evaluate(() => {
+        window.history.back();
+        window.history.back();
+      });
+    await page.waitForTimeout(1000); // Long enough to have left.
+    await expect(page.getByRole('listitem')).toHaveText(CODES);
+    await expect(page).toHaveURL('/sign-in');
+  });
+}
 
 test('a right code whose answer got lost doesn’t say that it took too long', async ({ page }) => {
   await answers(page, 'sign-in/app/new', NEW_APP);

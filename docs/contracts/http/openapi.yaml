@@ -1107,8 +1107,12 @@ components:
         billing: { $ref: '#/components/schemas/Level' }
     StaffMe:
       type: object
-      required: [name, role, is_main_admin, main_admin, access, rights]
+      required: [id, name, role, is_main_admin, main_admin, access, rights]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Of this member of staff. When it is another one than before, an app loads anew and keeps nothing
         name: { type: string }
         role: { type: string, description: The name of the role }
         is_main_admin: { type: boolean, description: Only a main admin manages staff and their roles }

@@ -3,7 +3,7 @@
 import { ShieldCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { AccountPage, Button, Input, LINK, Link, Note } from '@credteller/ui';
+import { AccountPage, Button, Input, LINK, Note } from '@credteller/ui';
 
 import { AfterCode, type AfterCodeProps } from './after-code.tsx';
 import { useCodeByEmail } from './code-by-email.tsx';
@@ -106,7 +106,7 @@ export function SignIn({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind' | 'to'
         error={noPassword ? 'Type your password.' : undefined}
       />
       <div className="flex">
-        <Link
+        <a
           href={to === '/' ? '/forgot-password' : `/forgot-password?back=${encodeURIComponent(to)}`}
           onClick={(event) => {
             if (busy) event.preventDefault(); // An answer on its way could take the cookie of the other page.
@@ -114,7 +114,7 @@ export function SignIn({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind' | 'to'
           className={LINK}
         >
           Forgot your password?
-        </Link>
+        </a>
       </div>
       {note ? <Note icon={ShieldCheck}>{note}</Note> : null}
     </AccountPage>

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { AlwaysAnew, DataProvider } from '@credteller/account';
 
 import './globals.css';
+import { StaffSignOut } from './staff-sign-out.tsx';
 
 export const metadata: Metadata = {
   title: 'CredTeller staff',
@@ -20,7 +21,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en">
       <body>
         <AlwaysAnew />
-        <DataProvider>{children}</DataProvider>
+        <DataProvider>
+          <StaffSignOut>{children}</StaffSignOut>
+        </DataProvider>
       </body>
     </html>
   );

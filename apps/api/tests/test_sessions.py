@@ -98,6 +98,7 @@ def test_another_lender_gets_only_their_own() -> None:
 def test_staff() -> None:
     admin = me("Sarah Nambi", "/v1/staff/me")
     assert (admin["role"], admin["is_main_admin"]) == ("Main admin", True)
+    assert admin["id"] == me("Sarah Nambi", "/v1/staff/me")["id"] != me("Peace Akello", "/v1/staff/me")["id"]
     assert admin["rights"] == ["see_full_nin", "suspend_lender", "turn_network_off"]
     assert set(admin["access"]) == set(StaffFeature)
     finance = me("Peace Akello", "/v1/staff/me")

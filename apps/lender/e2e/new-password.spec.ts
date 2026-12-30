@@ -40,6 +40,7 @@ test('an owner who forgot the password sets a new one, and goes on where they we
   await signInAs(page, OWNER);
   await page.goto('/sign-in?back=/loans?late=yes');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.waitForURL(/\/forgot-password/);
   await expect(title(page, 'Forgot your password?')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in' }).filter({ visible: true })).toHaveAttribute(
     'href',
@@ -235,8 +236,10 @@ test('a link for a new password goes on to it, and one for two businesses to the
   await expect(title(page, 'Continue to CredTeller')).toBeVisible();
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(/\/sign-in\/link/);
+  await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
   end();
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+  await expect(page.locator('html[data-before]')).toHaveCount(0); // Loaded anew.
 });
 
 test('a link that is used, too old, half, or opened in another browser says what to do', async ({ page }) => {
@@ -261,6 +264,8 @@ test('a link that is used, too old, half, or opened in another browser says what
   await expect(page.getByText("That link doesn't work")).toHaveCount(0);
   await button(page, 'Continue').click();
   await expect(page.getByText("That link doesn't work")).toBeVisible();
+  await page.evaluate(() => (document.documentElement.dataset.before = 'yes'));
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+  await expect(page.locator('html[data-before]')).toHaveCount(0); // Loaded anew.
 });

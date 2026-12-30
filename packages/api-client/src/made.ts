@@ -153,6 +153,8 @@ export type LenderAccess = {
 };
 
 export type StaffMe = {
+  /** Of this member of staff. When it is another one than before, an app loads anew and keeps nothing */
+  readonly id: string;
   readonly name: string;
   /** The name of the role */
   readonly role: string;

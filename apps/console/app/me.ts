@@ -1,80 +1,28 @@
-import { cookies } from 'next/headers';
-
+import { api, useWhoIsIt, type Read } from '@credteller/account';
+import type { StaffAccess, StaffMe } from '@credteller/api-client';
 import type { Access } from '@credteller/core/access';
-import { MADE_UP_COOKIE, madeUpPerson } from '@credteller/core/made-up';
 
-/** The features of CredTeller's own roles (docs/mvp-spec/02-users-and-roles.md). */
-export const STAFF_FEATURES = [
-  'lenders',
-  'verification',
-  'network',
-  'disputes',
-  'consentAudit',
-  'flags',
-  'payments',
-  'plansAndPrices',
-  'freeAccess',
-  'rules',
-  'places',
-  'salesReps',
-  'whatLendersSay',
-  'auditLog',
-  'users',
-] as const;
+/**
+ * The features of CredTeller's own roles (docs/mvp-spec/02-users-and-roles.md), as the contract names them. And two that no
+ * role has a level for: `users` is for a main admin only, and `sales` is the right to work as a sales rep.
+ */
+export type Feature = keyof StaffAccess | 'users' | 'sales';
 
-/** `sales` is the extra right to work as a sales rep, which any role can have. */
-export type Feature = (typeof STAFF_FEATURES)[number] | 'sales';
-
-export interface Me {
-  name: string;
-  role: string;
-  /** Who can change the role. */
-  mainAdmin: string;
-  /** A sales rep's own towns. */
-  towns: readonly string[];
+export interface Me extends Omit<StaffMe, 'access'> {
   access: Access<Feature>;
 }
 
-const ADMIN: Me = {
-  name: 'Sarah Nambi',
-  role: 'Admin',
-  mainAdmin: 'Sarah Nambi',
-  towns: [],
+const withBoth = (signedIn: StaffMe): Me => ({
+  ...signedIn,
   access: {
-    ...Object.fromEntries(STAFF_FEATURES.map((feature) => [feature, 'change'])),
-    network: 'see',
-    auditLog: 'see',
+    ...signedIn.access,
+    users: signedIn.is_main_admin ? 'change' : 'no',
+    sales: signedIn.rights.includes('work_as_sales_rep') ? 'change' : 'no',
   },
-};
+});
 
-const FINANCE: Me = {
-  ...ADMIN,
-  name: 'Peace Akello',
-  role: 'Finance officer',
-  access: {
-    lenders: 'see',
-    payments: 'change',
-    plansAndPrices: 'change',
-    freeAccess: 'change',
-    places: 'see',
-    salesReps: 'change',
-  },
-};
-
-// The people of the examples in Figma. None of them is real.
-const PEOPLE: Readonly<Record<string, Me>> = {
-  finance: FINANCE,
-  'sales-rep': {
-    ...ADMIN,
-    name: 'Esther Nakimuli',
-    role: 'Sales rep',
-    towns: ['Kampala', 'Masaka', 'Kyotera'],
-    access: { sales: 'change' },
-  },
-  both: { ...FINANCE, towns: ['Jinja'], access: { ...FINANCE.access, sales: 'change' } },
-};
-
-/** Who is signed in. A made-up admin until M1.4; then the server says it. */
-export async function whoIsIt(): Promise<Me> {
-  return madeUpPerson(PEOPLE, ADMIN, (await cookies()).get(MADE_UP_COOKIE)?.value, process.env);
+/** Who is signed in, and what they may do. */
+export function useMe(): Omit<Read<StaffMe>, 'data'> & { me: Me | undefined } {
+  const { data, error, refetch } = useWhoIsIt((signal) => api('staffMe', { signal }));
+  return { me: data && withBoth(data), error, refetch };
 }

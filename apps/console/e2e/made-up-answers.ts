@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 
-import type { ErrorCode, NextStep } from '@credteller/api-client';
+import type { ErrorCode, NextStep, StaffAccess, StaffMe } from '@credteller/api-client';
 
 export const EMAIL = 'sarah@example.com';
 export const PASSWORD = 'horse battery 99';
@@ -49,4 +49,74 @@ export async function signIn(page: Page, address = '/sign-in'): Promise<void> {
   await page.getByLabel('Email').fill(` ${EMAIL} `);
   await password(page).fill(PASSWORD);
   await button(page, 'Continue').click();
+}
+
+export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 1024;
+
+const ALL: StaffAccess = {
+  lenders: 'change',
+  verification: 'change',
+  network: 'see',
+  disputes: 'change',
+  consent_audit: 'change',
+  flags: 'change',
+  payments: 'change',
+  plans: 'change',
+  free_access: 'change',
+  rules: 'change',
+  places: 'change',
+  sales_reps: 'change',
+  lender_feedback: 'change',
+  audit_log: 'see',
+};
+const NOTHING = Object.fromEntries(Object.keys(ALL).map((feature) => [feature, 'no'])) as StaffAccess;
+
+// The people of the examples in Figma. None of them is real.
+export const ADMIN: StaffMe = {
+  id: '6f1e1c1e-0000-4000-8000-000000000031',
+  name: 'Sarah Nambi',
+  role: 'Main admin',
+  is_main_admin: true,
+  main_admin: 'Sarah Nambi',
+  access: ALL,
+  rights: ['see_full_nin', 'suspend_lender', 'turn_network_off'],
+};
+export const FINANCE: StaffMe = {
+  ...ADMIN,
+  id: '6f1e1c1e-0000-4000-8000-000000000032',
+  name: 'Peace Akello',
+  role: 'Finance officer',
+  is_main_admin: false,
+  access: {
+    ...NOTHING,
+    lenders: 'see',
+    payments: 'change',
+    plans: 'change',
+    free_access: 'change',
+    places: 'see',
+    sales_reps: 'change',
+  },
+  rights: [],
+};
+export const SALES_REP: StaffMe = {
+  ...FINANCE,
+  id: '6f1e1c1e-0000-4000-8000-000000000033',
+  name: 'Esther Nakimuli',
+  role: 'Sales rep',
+  access: NOTHING,
+  rights: ['work_as_sales_rep'],
+};
+
+/** A session that this browser has. Whether it is still good, the API says. */
+export async function hasSession(page: Page): Promise<void> {
+  await page
+    .context()
+    .addCookies([
+      { name: '__Host-ct', value: 'made-up', domain: 'localhost', path: '/', secure: true, httpOnly: true },
+    ]);
+}
+
+export async function signInAs(page: Page, me: StaffMe): Promise<void> {
+  await hasSession(page);
+  await page.route('**/api/v1/staff/me', (route) => route.fulfill({ json: me }));
 }
