@@ -10,9 +10,11 @@ import {
   Progress,
   StatusTag,
   List,
+  Segments,
   SetupSteps,
   Stepper,
   Tag,
+  TabLinks,
   Tabs,
   type LoanStatus,
 } from './index.ts';
@@ -274,5 +276,35 @@ describe('Tabs', () => {
     expect(out).toContain('role="tabpanel"');
     expect(out).toContain('aria-labelledby=');
     expect(out).toContain('aria-controls=');
+  });
+});
+
+describe('TabLinks', () => {
+  it('is a named menu of links, and says which page is open', () => {
+    const links = [
+      { href: '/users', label: 'Users' },
+      { href: '/roles', label: 'Roles' },
+    ];
+    const out = html(<TabLinks label="Users and roles" links={links} current="/roles" />);
+    expect(out).toContain('<nav aria-label="Users and roles"');
+    expect(out.match(/<a [^>]*>/g)?.filter((link) => link.includes('aria-current="page"'))).toEqual([
+      expect.stringContaining('href="/roles"'),
+    ]);
+  });
+});
+
+describe('Segments', () => {
+  it('is one question with a radio for each answer, and one of them chosen', () => {
+    const options = [
+      { value: 'no', label: 'No' },
+      { value: 'see', label: 'See' },
+    ];
+    const out = html(<Segments legend="Reports" options={options} value="see" onChange={() => undefined} disabled />);
+    expect(out).toMatch(/^<fieldset disabled=""/);
+    expect(out).toMatch(/<legend[^>]*>Reports<\/legend>/);
+    const radios = out.match(/<input [^>]*type="radio"[^>]*>/g) ?? [];
+    expect(radios).toHaveLength(2);
+    expect(radios.filter((radio) => radio.includes('checked=""'))).toEqual([expect.stringContaining('value="see"')]);
+    expect(new Set(radios.map((radio) => / name="([^"]*)"/.exec(radio)?.[1])).size).toBe(1);
   });
 });
