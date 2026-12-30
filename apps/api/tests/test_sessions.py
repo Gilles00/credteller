@@ -291,6 +291,9 @@ LENDER_APP = settings.APP_ORIGINS["lender"]
         ({"Sec-Fetch-Site": "none"}, 403),
         ({"Sec-Fetch-Site": ""}, 403),
         ({"Sec-Fetch-Site": "cross-site", "Origin": LENDER_APP}, 403),
+        ({"Sec-Fetch-Site": "same-origin", "Origin": settings.APP_ORIGINS["console"]}, 403),
+        ({"Sec-Fetch-Site": "same-origin", "Origin": "https://a-preview.example"}, 204),
+        ({"Sec-Fetch-Site": "cross-site", "Origin": "https://a-preview.example"}, 403),
         ({"Origin": "https://evil.example"}, 403),
         ({"Origin": "null"}, 403),
         ({"Origin": ""}, 403),
@@ -307,10 +310,11 @@ def test_a_change_comes_only_from_our_own_app(headers: Mapping[str, str], status
         assert as_("Brian Kato").get("/v1/me").status_code == 200
 
 
+@pytest.mark.parametrize("newer", [True, False])
 @pytest.mark.parametrize(("app", "status"), [("console", 204), ("lender", 403), ("web", 403)])
-def test_staff_change_things_only_from_the_console(app: str, status: int) -> None:
-    """A browser that says only which app it is on, without Sec-Fetch-Site."""
-    headers = {"Origin": settings.APP_ORIGINS[app]}
+def test_staff_change_things_only_from_the_console(app: str, status: int, newer: bool) -> None:
+    """An old browser says only which app it is on, without Sec-Fetch-Site."""
+    headers = {"Origin": settings.APP_ORIGINS[app]} | ({"Sec-Fetch-Site": "same-origin"} if newer else {})
     assert sign_out("Peace Akello", "/v1/staff/sign-out", headers).status_code == status
 
 
