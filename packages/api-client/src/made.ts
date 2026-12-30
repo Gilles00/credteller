@@ -96,6 +96,46 @@ export type NewUser = {
   readonly branches: readonly string[];
 };
 
+export type OneUser = {
+  readonly id: string;
+  readonly name: string;
+  /** What they sign in with */
+  readonly email: string;
+  /** With the middle hidden, such as 0772 ••• 318 */
+  readonly phone: string | null;
+  /** The name of the role */
+  readonly role: string;
+  readonly role_id: string;
+  readonly access: LenderAccess;
+  /** The names of the branches. Null: all of them */
+  readonly branches: readonly string[] | null;
+  readonly branch_ids: readonly string[];
+  /** paused: over the number of users in the plan. A client shows one that it does not know as off */
+  readonly status: 'active' | 'off' | 'paused';
+  readonly added_at: string;
+  readonly last_sign_in_at: string | null;
+  /** Where they are signed in now. The one that was used last comes first */
+  readonly phones: readonly {
+    readonly id: string;
+    /** Such as Chrome on Android. Null: not known */
+    readonly device: string | null;
+    readonly last_used_at: string;
+  }[];
+  /** The last three things that they did */
+  readonly latest: readonly {
+    /** Such as user_joined. A client leaves out one that it does not know */
+    readonly action: string;
+    readonly at: string;
+  }[];
+};
+
+export type ChangeUser = {
+  /** One of `roles`, or the one they have */
+  readonly role: string;
+  /** Where they work from now on */
+  readonly branches: readonly string[];
+};
+
 export type InvitedUser = {
   readonly id: string;
 };
@@ -343,6 +383,47 @@ export interface Calls {
     readonly key: string;
     readonly answer: InvitedUser;
   };
+  /** One user, with what they can do, where they are signed in and what they did last */
+  readonly user: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+    };
+    readonly answer: OneUser;
+  };
+  /** Give a user another role, or other branches */
+  readonly changeUser: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+    };
+    readonly body: ChangeUser;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Turn off the access of a user, which frees the place */
+  readonly turnOffUser: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+    };
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Sign a user out on one phone */
+  readonly signOutPhone: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+      /** One of `phones` */
+      readonly phone: string;
+    };
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
   /** Send the invitation again, perhaps to another address */
   readonly inviteAgain: {
     readonly path: {
@@ -494,6 +575,10 @@ export const ADDRESSES = {
   signOut: ['POST', '/sign-out'],
   users: ['GET', '/users'],
   inviteUser: ['POST', '/users'],
+  user: ['GET', '/users/{id}'],
+  changeUser: ['POST', '/users/{id}/role'],
+  turnOffUser: ['POST', '/users/{id}/turn-off'],
+  signOutPhone: ['POST', '/users/{id}/phones/{phone}/sign-out'],
   inviteAgain: ['POST', '/users/{id}/invitation'],
   cancelInvitation: ['POST', '/users/{id}/invitation/cancel'],
   staffMe: ['GET', '/staff/me'],

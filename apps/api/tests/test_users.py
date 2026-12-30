@@ -304,6 +304,7 @@ def test_the_owner_sees_and_hears_that_it_did_not_arrive(grace: str, post: Compa
 
 def test_the_link_and_a_code_let_her_in(grace: str, post: Company) -> None:
     proof, browser = link(post), Browser()
+    browser.defaults["HTTP_USER_AGENT"] = "Mozilla/5.0 (Linux; Android 10; K) Chrome/149.0.0.0 Mobile Safari/537.36"
     answer = browser.ask("invitation", proof=proof)
     assert (answer.status_code, answer.json()) == (
         200,
@@ -334,6 +335,8 @@ def test_the_link_and_a_code_let_her_in(grace: str, post: Company) -> None:
     her = of_her(SignedIn().users())
     assert (her["status"], her["invitation"]) == ("active", None)
     assert her["last_sign_in_at"]
+    [phone] = SignedIn().get(f"/v1/users/{grace}").json()["phones"]
+    assert phone["device"] == "Chrome on Android"
 
 
 def test_a_link_that_was_passed_on_lets_nobody_in(grace: str, post: Company, admin_db: Admin) -> None:

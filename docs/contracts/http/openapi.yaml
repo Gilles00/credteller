@@ -205,6 +205,124 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /users/{id}:
+    get:
+      operationId: user
+      tags: [users]
+      summary: One user, with what they can do, where they are signed in and what they did last
+      description: For the owner only. NOT_FOUND also for who is invited, and for the owner, who has a page of their own.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OneUser' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404':
+          description: NOT_FOUND. This lender has no such user
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /users/{id}/role:
+    post:
+      operationId: changeUser
+      tags: [users]
+      summary: Give a user another role, or other branches
+      description: >-
+        For the owner only, who is asked again first: NOT_CONFIRMED. It works on the next request of the user, who stays signed in.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeUser' }
+      responses:
+        '204':
+          description: Changed, or it was so already
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. This user was turned off meanwhile, or is not one that can be changed
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown. Also a role or a branch that this lender does not have
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /users/{id}/turn-off:
+    post:
+      operationId: turnOffUser
+      tags: [users]
+      summary: Turn off the access of a user, which frees the place
+      description: >-
+        For the owner only, who is asked again first: NOT_CONFIRMED. The user is signed out everywhere at once. What they did keeps their name.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: Turned off
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. This user was turned off already, or is not one that can be turned off
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /users/{id}/phones/{phone}/sign-out:
+    post:
+      operationId: signOutPhone
+      tags: [users]
+      summary: Sign a user out on one phone
+      description: 'For the owner only, who is asked again first: NOT_CONFIRMED.'
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
+        - { name: phone, in: path, required: true, description: One of `phones`, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: Signed out
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. This phone is not signed in any more
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /users/{id}/invitation:
     post:
       operationId: inviteAgain
@@ -1209,6 +1327,61 @@ components:
         branches:
           type: array
           description: Where they work
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+    OneUser:
+      type: object
+      required: [id, name, email, phone, role, role_id, access, branches, branch_ids, status, added_at, last_sign_in_at, phones, latest]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, description: What they sign in with }
+        phone: { type: [string, 'null'], description: 'With the middle hidden, such as 0772 ••• 318' }
+        role: { type: string, description: The name of the role }
+        role_id: { type: string, format: uuid }
+        access: { $ref: '#/components/schemas/LenderAccess' }
+        branches:
+          type: [array, 'null']
+          description: 'The names of the branches. Null: all of them'
+          items: { type: string }
+        branch_ids:
+          type: array
+          items: { type: string, format: uuid }
+        status:
+          type: string
+          description: 'paused: over the number of users in the plan. A client shows one that it does not know as off'
+          enum: [active, off, paused]
+        added_at: { type: string, format: date-time }
+        last_sign_in_at: { type: [string, 'null'], format: date-time }
+        phones:
+          type: array
+          description: Where they are signed in now. The one that was used last comes first
+          items:
+            type: object
+            required: [id, device, last_used_at]
+            properties:
+              id: { type: string, format: uuid }
+              device: { type: [string, 'null'], description: 'Such as Chrome on Android. Null: not known' }
+              last_used_at: { type: string, format: date-time }
+        latest:
+          type: array
+          description: The last three things that they did
+          items:
+            type: object
+            required: [action, at]
+            properties:
+              action: { type: string, description: Such as user_joined. A client leaves out one that it does not know }
+              at: { type: string, format: date-time }
+    ChangeUser:
+      type: object
+      additionalProperties: false
+      required: [role, branches]
+      properties:
+        role: { type: string, format: uuid, description: 'One of `roles`, or the one they have' }
+        branches:
+          type: array
+          description: Where they work from now on
           minItems: 1
           maxItems: 200
           items: { type: string, format: uuid }
