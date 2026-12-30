@@ -17,7 +17,11 @@ export type Answer<T> =
 export type Failure = Extract<Answer<never>, { ok: false }>;
 
 type Name = keyof Calls;
-export type Asks<N extends Name> = Omit<Calls[N], 'answer'> & { readonly signal?: AbortSignal };
+export type Asks<N extends Name> = Omit<Calls[N], 'answer'> & {
+  readonly signal?: AbortSignal;
+  /** Sent also when the page closes at that moment. Nobody hears the answer then. */
+  readonly keepalive?: boolean;
+};
 
 /** Never throws: what goes wrong is an answer too, so that a page can't forget it. */
 export type Api = <N extends Name>(
@@ -35,6 +39,7 @@ interface AnyAsks {
   readonly body?: unknown;
   readonly key?: string;
   readonly signal?: AbortSignal;
+  readonly keepalive?: boolean;
 }
 
 const DEADLINE_MS = 30_000;
@@ -127,6 +132,7 @@ export function createApi(base: string, headers?: Headers): Api {
         cache: 'no-store',
         redirect: 'error',
         signal: stop.signal,
+        keepalive: asks.keepalive ?? false,
       });
       return await read(response);
     } catch {

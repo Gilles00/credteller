@@ -11,7 +11,7 @@ export const LINK = 'ct-label-default -my-3 inline-flex min-h-11 items-center ga
 export interface AccountPageProps {
   title: string;
   /** The step before. Without one, a phone shows the brand at the top, and the title above the text. */
-  back?: { label: string; onBack: () => void; onlyOnPhone?: boolean } | undefined;
+  back?: { label: string; onBack: () => void } | undefined;
   children: ReactNode;
   /** The main button: in a bar at the bottom of a phone, inside the card on a desktop. */
   action: ReactNode;
@@ -39,14 +39,12 @@ export function AccountPage({ title, back, children, action, otherwise, onSubmit
               <IconButton icon={ChevronLeft} label={back.label} size="small" onClick={back.onBack} />
               <h1 className="ct-heading-h4">{title}</h1>
             </div>
-            {back.onlyOnPhone ? null : (
-              <div className="hidden lg:flex">
-                <button type="button" onClick={back.onBack} className={LINK}>
-                  <Icon icon={ChevronLeft} size={16} />
-                  {back.label}
-                </button>
-              </div>
-            )}
+            <div className="hidden lg:flex">
+              <button type="button" onClick={back.onBack} className={LINK}>
+                <Icon icon={ChevronLeft} size={16} />
+                {back.label}
+              </button>
+            </div>
           </>
         ) : (
           <div className="flex h-16 items-center border-b border-border-default px-4 lg:hidden">

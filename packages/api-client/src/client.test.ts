@@ -31,6 +31,13 @@ describe('a call', () => {
     expect(asked.mock.calls[0]?.[1]).toMatchObject({ method: 'GET', cache: 'no-store', redirect: 'error' });
   });
 
+  it('goes on when the page closes, only when it was asked to', async () => {
+    const asked = answers(204, null, 'text/plain');
+    await api('signInForget', { keepalive: true });
+    await api('signOut');
+    expect(asked.mock.calls.map(([, sent]) => sent?.keepalive)).toEqual([true, false]);
+  });
+
   it('sends its body as JSON, with the headers of the app’s server', async () => {
     const asked = answers(204, null, 'text/plain');
     const server = createApi('https://api.example/v1', new Headers({ 'x-credteller-visitor': 'signed' }));

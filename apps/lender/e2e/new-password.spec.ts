@@ -11,7 +11,6 @@ import {
   changeEmail,
   code,
   forgotten,
-  isPhone,
   next,
   problem,
   title,
@@ -117,22 +116,93 @@ test('what was typed is gone after 15 minutes, and also from the page of a link'
 });
 
 test('back from a new password makes the browser forget the code first, and then opens the start', async ({ page }) => {
-  test.skip(!isPhone(page), 'Figma draws the way back on a phone only');
   await toTheNewPassword(page);
   let answer = (): void => undefined;
   let asked = 0;
   await page.route('**/api/v1/sign-in/forget', async (route) => {
     asked += 1;
+    const reply = asked === 1 ? problem(503, 'UNAVAILABLE') : forgotten;
     await new Promise<void>((resolve) => (answer = resolve));
-    await route.fulfill(forgotten);
+    await route.fulfill(reply);
   });
   await changeEmail(page).click();
   await expect.poll(() => asked).toBe(1);
+  answer();
+  // It didn't work, so nobody may think that it did.
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  await expect(title(page, 'Set a new password')).toBeVisible();
+  await changeEmail(page).click();
+  await expect.poll(() => asked).toBe(2);
   await changeEmail(page).click();
   await expect(title(page, 'Set a new password')).toBeVisible();
   answer();
   await expect(title(page, 'Forgot your password?')).toBeVisible();
-  expect(asked).toBe(1);
+  // The code is used, so "too soon" for another one can't open its page again.
+  await answers(page, 'forgot-password', problem(429, 'TOO_MANY_REQUESTS', 30));
+  await button(page, 'Send code').click();
+  await expect(page.getByText(/Try again in 0:(30|2\d)/)).toBeVisible();
+  await page.goto('/sign-in');
+  expect(asked).toBe(2);
+});
+
+test('who leaves in another way makes the browser forget it too, and who is through does not', async ({ page }) => {
+  const forgot = await answers(page, 'sign-in/forget', forgotten);
+  await page.goto('/sign-in');
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(title(page, 'Forgot your password?')).toBeVisible();
+  await answers(page, 'forgot-password', next('code'));
+  await answers(page, 'sign-in/code', next('new_password'));
+  await page.getByLabel('Your email').fill(EMAIL);
+  await button(page, 'Send code').click();
+  await code(page).fill('482193');
+  await button(page, 'Continue').click();
+  await expect(title(page, 'Set a new password')).toBeVisible();
+  expect(forgot).toHaveLength(0);
+  await page.goBack();
+  await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+  await expect.poll(() => forgot.length).toBe(1);
+
+  await toTheNewPassword(page);
+  await answers(page, 'new-password', next('signed_in'));
+  await first(page).fill('horse battery 9');
+  await second(page).fill('horse battery 9');
+  await save(page).click();
+  await expect(page).toHaveURL('/');
+  expect(forgot).toHaveLength(1);
+});
+
+test('the 15 minutes don’t end while the password is being saved', async ({ page }) => {
+  await page.clock.install();
+  await toTheNewPassword(page);
+  let answer = (): void => undefined;
+  await page.route('**/api/v1/new-password', async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill(next('signed_in'));
+  });
+  await first(page).fill('horse battery 9');
+  await second(page).fill('horse battery 9');
+  await page.clock.runFor(14 * 60_000 + 50_000);
+  await save(page).click();
+  await page.clock.runFor(15_000);
+  await expect(title(page, 'Set a new password')).toBeVisible();
+  answer();
+  await expect(page).toHaveURL('/');
+});
+
+test('while a reset code is on its way nothing leads to the other page', async ({ page }) => {
+  let answer = (): void => undefined;
+  await page.route('**/api/v1/forgot-password', async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill(next('code'));
+  });
+  await page.goto('/forgot-password');
+  await page.getByLabel('Your email').fill(EMAIL);
+  await button(page, 'Send code').click();
+  await expect(page.getByLabel('Your email')).not.toBeEditable();
+  await page.getByRole('link', { name: 'Sign in' }).filter({ visible: true }).click();
+  await expect(title(page, 'Forgot your password?')).toBeVisible();
+  answer();
+  await expect(title(page, 'Enter the reset code')).toBeVisible();
 });
 
 test('two taps save a new password once', async ({ page }) => {
@@ -172,8 +242,6 @@ test('a link for a new password goes on to it, and one for two businesses to the
   await page.goto('/sign-in/link#abc');
   await button(page, 'Continue').click();
   await expect(title(page, 'Set a new password')).toBeVisible();
-  // Figma draws the way back on a phone only.
-  await expect(changeEmail(page)).toHaveCount(isPhone(page) ? 1 : 0);
   await page.goto('/sign-in/link?again#abc');
   await button(page, 'Continue').click();
   await expect(title(page, 'Choose a business')).toBeVisible();
@@ -199,6 +267,11 @@ test('a link that is used, too old, half, or opened in another browser says what
     await expect(page.getByText('only in the browser where you asked for it')).toBeVisible();
   }
   expect(await axe(page)).toEqual([]);
+  // A newer one in the same tab can be tried again.
+  await page.evaluate(() => (location.hash = '#def'));
+  await expect(page.getByText("That link doesn't work")).toHaveCount(0);
+  await button(page, 'Continue').click();
+  await expect(page.getByText("That link doesn't work")).toBeVisible();
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
 });

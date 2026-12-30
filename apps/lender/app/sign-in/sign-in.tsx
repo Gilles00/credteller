@@ -20,8 +20,9 @@ const api = createApi('/api/v1');
  */
 export function SignIn({ to }: { to: string }): ReactNode {
   const [password, setPassword] = useState('');
-  const { emailField, trouble, submit, asked, sent, resend, restart, oneAtATime } = useCodeByEmail((email) =>
-    api('signIn', { body: { email, ...(password === '' ? {} : { password }) } }),
+  const { emailField, trouble, submit, asked, sent, resend, restart, restartWithoutCode, oneAtATime } = useCodeByEmail(
+    (email) => api('signIn', { body: { email, ...(password === '' ? {} : { password }) } }),
+    password !== '',
   );
   const [busy] = oneAtATime;
   const startAgain = (problem?: Trouble): void => {
@@ -35,7 +36,7 @@ export function SignIn({ to }: { to: string }): ReactNode {
 
   if (asked) {
     return (
-      <AfterCode to={to} onRestart={startAgain} oneAtATime={oneAtATime}>
+      <AfterCode to={to} onRestart={restartWithoutCode} oneAtATime={oneAtATime}>
         {(goOn) => (
           <CodePage
             title="Enter your sign-in code"

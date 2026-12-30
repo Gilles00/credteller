@@ -26,31 +26,45 @@ export interface CodeByEmail {
   resend: () => Promise<Failure | 'sent' | 'too soon'>;
   /** Back to the first page, with what went wrong. */
   restart: (trouble?: Trouble) => void;
+  /** The same after the code was right. It is used, so what was sent doesn't work any more. */
+  restartWithoutCode: (trouble?: Trouble) => void;
   oneAtATime: OneAtATime;
 }
 
+const NOTHING_SENT = { to: '', withPassword: false, againFrom: 0, until: 0 };
+
 /** Asks for a code by email: to sign in (Figma, Lender sign-up 15) or for a new password (17). */
-export function useCodeByEmail(ask: (email: string) => Promise<Answer<NextStep>>): CodeByEmail {
+export function useCodeByEmail(ask: (email: string) => Promise<Answer<NextStep>>, withPassword = false): CodeByEmail {
   const [email, setEmail] = useState('');
   const [noEmail, setNoEmail] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
   const [asked, setAsked] = useState(false);
-  const [sent, setSent] = useState({ to: '', againFrom: 0, until: 0 });
+  const [sent, setSent] = useState(NOTHING_SENT);
   const oneAtATime = useOneAtATime();
   const [busy, run] = oneAtATime;
   const address = email.trim();
 
-  /** Too soon for another one is no failure: the one that was sent still works. A longer wait is another limit, and is one. */
+  /**
+   * Too soon for another one is no failure: the one that was sent still works. A longer wait is another limit, and is one.
+   * And without the password an owner got no email, so there the first one with it says how long to wait.
+   */
   const send = async (): Promise<Failure | 'sent' | 'too soon'> => {
     const answer = await ask(address);
     const wait = answer.ok ? BETWEEN_TWO : (answer.wait ?? Infinity);
-    if (!answer.ok && (answer.code !== 'TOO_MANY_REQUESTS' || sent.to !== address || wait > BETWEEN_TWO)) return answer;
+    const works = sent.to === address && (sent.withPassword || !withPassword);
+    if (!answer.ok && (answer.code !== 'TOO_MANY_REQUESTS' || !works || wait > BETWEEN_TWO)) return answer;
     setSent({
       to: address,
+      withPassword,
       againFrom: secondsFromNow(wait),
       until: answer.ok ? secondsFromNow(CODE_WORKS) : sent.until,
     });
     return answer.ok ? 'sent' : 'too soon';
+  };
+
+  const restart = (problem?: Trouble): void => {
+    setTrouble(problem);
+    setAsked(false);
   };
 
   return {
@@ -87,9 +101,10 @@ export function useCodeByEmail(ask: (email: string) => Promise<Answer<NextStep>>
     asked,
     sent,
     resend: send,
-    restart: (problem) => {
-      setTrouble(problem);
-      setAsked(false);
+    restart,
+    restartWithoutCode: (problem) => {
+      setSent(NOTHING_SENT);
+      restart(problem);
     },
     oneAtATime,
   };

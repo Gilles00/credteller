@@ -71,6 +71,11 @@ test('someone at two businesses gets in with a code only, and opens the one they
   await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
   await expect(page.getByLabel('Your email')).toBeVisible();
   expect(await waiting()).toBe(false);
+  // And neither does who opens another page instead.
+  await toTheChoice();
+  expect(await waiting()).toBe(true);
+  await page.goto('/sign-in');
+  await expect.poll(waiting).toBe(false);
   await toTheChoice();
   await page.getByRole('radio', { name: 'Ntinda Small Loans' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();

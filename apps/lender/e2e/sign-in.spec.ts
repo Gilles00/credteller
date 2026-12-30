@@ -211,6 +211,16 @@ test('back for another email, and the same one again opens the code that was sen
   await expect(page.getByText(/Resend email in 0:(30|2\d)/)).toBeVisible();
 });
 
+test('an owner who left the password out first isn’t told that an email came', async ({ page }) => {
+  await answers(page, 'sign-in', next('code'), problem(429, 'TOO_MANY_REQUESTS', 30));
+  await toTheCode(page);
+  await changeEmail(page).click();
+  await page.getByLabel('Password').fill('horse battery 9');
+  await button(page, 'Continue').click();
+  await expect(page.getByText(/Try again in 0:(30|2\d)/)).toBeVisible();
+  await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+});
+
 test('an answer that doesn’t say how long to wait still has words', async ({ page }) => {
   await answers(page, 'sign-in', { status: 429, body: 'Too many requests' }, next('code'));
   await answers(page, 'sign-in/code', { status: 429, body: 'Too many requests' });

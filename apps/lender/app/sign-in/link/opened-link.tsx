@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { createApi } from '@credteller/api-client';
 import { AccountPage, Banner, Button, Link, buttonClasses } from '@credteller/ui';
@@ -24,12 +24,28 @@ export function OpenedLink(): ReactNode {
   const [busy, run] = oneAtATime;
   // The link did work, and then the next step took too long.
   const [late, setLate] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const ended = trouble?.code === 'CODE_ENDED';
   const restart = (problem?: Trouble): void => {
     setTrouble(problem);
-    if (problem) setLate(true);
-    else router.push('/sign-in');
+    if (problem) {
+      setLate(true);
+      return;
+    }
+    setLeaving(true);
+    router.push('/sign-in');
   };
+  // A newer link, opened in the same tab, changes only what stands after the #.
+  useEffect(() => {
+    const another = (): void => {
+      setTrouble(undefined);
+      setLate(false);
+    };
+    window.addEventListener('hashchange', another);
+    return () => {
+      window.removeEventListener('hashchange', another);
+    };
+  }, []);
   return (
     <AfterCode to="/" onRestart={restart} oneAtATime={oneAtATime}>
       {(goOn) => (
@@ -41,7 +57,7 @@ export function OpenedLink(): ReactNode {
                 Sign in
               </Link>
             ) : (
-              <Button type="submit" loading={busy}>
+              <Button type="submit" loading={busy || leaving}>
                 Continue
               </Button>
             )
