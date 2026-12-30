@@ -126,7 +126,7 @@ In the organisation `CredTeller` make a project **`credteller-staging`**, region
 A free project sleeps after about a week with little use. Then a deployment stops with an error, and **Resume project** in Supabase's
 dashboard wakes it, with everything still in it.
 
-6. **SQL Editor**, once email works (step 9) and the console has its page `/join` (M1.4, step 2): invite the first main admin, who adds everyone else in the console. On staging only an address on the list
+6. **SQL Editor**, once email works (step 9) and staff can sign in to the console (M1.4, step 3): invite the first main admin, who adds everyone else in the console. On staging only an address on the list
    `EMAIL_ONLY_TO` gets the email. The link works for 3 days. Too late, or a wrong address? Run it again: that works until a main admin has joined.
 
    ```sql
