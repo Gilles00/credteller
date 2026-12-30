@@ -33,6 +33,7 @@ const api = createApi('/api/v1'); // In a browser. It only talks to its own app.
 // On an app's own server: createApi('https://…/v1', headers), with new headers for the visitor as problems-server.ts makes them.
 const answer = await api('tellProblem', { body });
 if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no internet, or nobody answered in time.
+// answer.wait: after how many seconds to try again, when the API said so (LOCKED, TOO_MANY_REQUESTS).
 ```
 
 - A call or a field that the contract doesn't have doesn't compile, and an app can't use `fetch` by itself (ESLint).

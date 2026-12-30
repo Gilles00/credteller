@@ -6,9 +6,9 @@ import type { Calls } from './made.ts';
 const HEALTH = { status: 'ok', environment: 'test', version: 'abc', database: 'ok' };
 const PROBLEM = { app: 'web', side: 'browser', kind: 'TypeError', places: [] } as const;
 
-function answers(status: number, body: string | null, type: string) {
+function answers(status: number, body: string | null, type: string, headers: Record<string, string> = {}) {
   const asked = vi.fn<(address: string, init: RequestInit) => Promise<Response>>(() =>
-    Promise.resolve(new Response(body, { status, headers: { 'Content-Type': type } })),
+    Promise.resolve(new Response(body, { status, headers: { 'Content-Type': type, ...headers } })),
   );
   vi.stubGlobal('fetch', asked);
   return asked;
@@ -122,6 +122,26 @@ describe('what goes wrong', () => {
     ] as const) {
       answers(status, 'Not from Django', 'text/plain');
       expect(await api('health')).toMatchObject({ code });
+    }
+  });
+
+  it('says how long to wait, when that is a number of seconds', async () => {
+    const late = JSON.stringify({ title: 'x', status: 429, code: 'LOCKED' });
+    for (const [said, wait] of [
+      ['41', 41],
+      ['86400', 86_400],
+      ['86401', undefined],
+      ['1e300', undefined],
+      ['0x10', undefined],
+      ['1.5', undefined],
+      ['-5', undefined],
+      ['0', undefined],
+      ['Wed, 30 Dec 2026 09:00:00 GMT', undefined],
+    ] as const) {
+      answers(429, late, 'application/problem+json', { 'Retry-After': said });
+      expect(await api('health')).toStrictEqual({ ok: false, code: 'LOCKED', fields: {}, wait });
+      answers(429, 'Not from Django', 'text/plain', { 'Retry-After': said });
+      expect(await api('health')).toStrictEqual({ ok: false, code: 'TOO_MANY_REQUESTS', fields: {}, wait });
     }
   });
 
