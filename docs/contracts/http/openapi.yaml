@@ -1000,7 +1000,7 @@ components:
         ticket:
           type: string
           description: >-
-            Only with `new_password`, `choose` and `set_up_app`, which need it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the
+            Only with `new_password`, `choose`, `app` and `set_up_app`, which need it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the
             page is gone
     Ticket:
       type: object
@@ -1016,6 +1016,10 @@ components:
       required: [code]
       properties:
         code: { type: string, minLength: 6, maxLength: 40, description: 'Six digits, or one that was written down' }
+        ticket:
+          type: string
+          maxLength: 64
+          description: The one that came with `app` or `set_up_app`. Without it the answer is CODE_ENDED
     SignedInWithApp:
       type: object
       required: [next, write_down]

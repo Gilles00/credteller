@@ -66,9 +66,10 @@ interface ProveProps extends StepProps {
 }
 
 function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, run] }: ProveProps): ReactNode {
+  const given = ticket === undefined ? {} : { ticket };
   const { data, error, refetch } = useRead(
     ['new-app', ticket],
-    (signal) => api('staffNewApp', { body: ticket === undefined ? {} : { ticket }, signal }),
+    (signal) => api('staffNewApp', { body: given, signal }),
     { keep: false, again: false }, // People go to their app and come back, and it stays the same.
   );
   const failure = data ? undefined : error?.failure;
@@ -89,7 +90,7 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
     run(async () => {
       setWrong(undefined);
       setTrouble(undefined);
-      const answer = await api('staffSignInApp', { body: { code } });
+      const answer = await api('staffSignInApp', { body: { code, ...given } });
       if (answer.ok) {
         const { next, write_down: codes } = answer.data;
         if (codes.length === 0) return goOn({ next, businesses: [] });
@@ -131,7 +132,7 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
           </a>
           <div className="flex flex-col gap-1">
             <p className="ct-body-default text-text-secondary">Can’t scan it? Type this key in the app:</p>
-            <p className="ct-body-medium ct-tabular text-text-primary">{inFours(data.secret)}</p>
+            <p className="ct-body-medium ct-tabular text-balance text-text-primary">{inFours(data.secret)}</p>
           </div>
           <p className="ct-body-default text-text-secondary">
             Then type the 6-digit code that the app shows for CredTeller.

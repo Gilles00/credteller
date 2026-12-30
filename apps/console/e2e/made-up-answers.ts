@@ -14,7 +14,7 @@ export const next = (step: NextStep['next']): Reply => ({
   json: {
     next: step,
     businesses: [],
-    ...(step === 'new_password' || step === 'set_up_app' ? { ticket: TICKET } : {}),
+    ...(['new_password', 'app', 'set_up_app'].includes(step) ? { ticket: TICKET } : {}),
   } satisfies NextStep,
 });
 export const problem = (status: number, code: ErrorCode, fields?: Record<string, string[]>): Reply => ({

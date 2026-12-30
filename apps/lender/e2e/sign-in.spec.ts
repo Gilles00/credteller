@@ -149,6 +149,27 @@ test('the password is kept in this page only, and no longer than another email c
   await expect(password).toHaveValue('');
 });
 
+test('the password goes 15 minutes after it was typed, also when another email was asked for or nothing was sent', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await answers(page, 'sign-in', next('code'));
+  await toTheCode(page, 'horse battery 9');
+  await page.clock.runFor(14 * 60_000);
+  await button(page, 'Resend email').click();
+  await expect(page.getByText(/Resend email in 0:4\d/)).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(title(page, 'Sign in to CredTeller')).toBeVisible();
+  const password = page.getByLabel('Password');
+  await expect(password).toHaveValue('');
+  await password.fill('horse battery 9');
+  await page.clock.runFor(14 * 60_000);
+  await expect(password).toHaveValue('horse battery 9');
+  await page.clock.runFor(61_000);
+  await expect(password).toHaveValue('');
+  await expect(page.getByLabel('Your email')).toHaveValue(EMAIL);
+});
+
 test('a wrong code says so at the code, and the next digit begins a new one', async ({ page }) => {
   await answers(page, 'sign-in', next('code'));
   const typed = await answers(page, 'sign-in/code', problem(422, 'WRONG_CODE'), problem(410, 'CODE_ENDED'));

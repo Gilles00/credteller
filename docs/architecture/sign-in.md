@@ -52,7 +52,7 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
   Each answer says what comes `next`. The code is in `credteller/accounts/sign_in.py`.
 - Who asks gets a cookie for that browser, `__Host-ct-in`, with the same protection as that of the session. The database keeps its hash. Without it no code and no link works.
 - Each step is a transaction of its own: a try is saved before anyone looks whether it is right, and nobody holds a connection while a password is hashed.
-- A right code opens the next step, a new password, the choice of a business or the first authenticator app, only for the page where it was typed. The answer gives that page a `ticket`, which it keeps in its
+- A right code or password opens the next step, a new password, the choice of a business or the authenticator app, only for the page where it was typed. The answer gives that page a `ticket`, which it keeps in its
   memory and has to give back (`credteller/accounts/ticket.py`). So the next one at a shared computer can't go on from there, however the page was left. The step ends 15 minutes
   after the code.
 - 6 digits, stored nowhere: the API works them out from a random id, with a key that isn't in the database (`credteller/messages/codes.py`). One use, 15 minutes, a new one after 45
@@ -104,6 +104,7 @@ records out, closing the account, and an admin's change of prices or free access
 secret is in Supabase's vault. It leaves the database to be scanned, and never again once a code proved it. The database checks each code itself (`private.try_app`). A code works once.
 
 - A main admin without an app gets in with a code by email that once, and sets the app up before anything else. From then on email never lets them in alone.
+- The page draws the picture itself (`qr`), so the secret goes to nobody else. It stays in the memory of that page only, until the first right code.
 - With the first right code they get 8 codes to write down, for a lost phone. Each has 80 bits and works once, and only its hash is kept (`private.spare_code`).
 - Wrong ones count together with wrong passwords and codes.
 - The endpoints: `/staff/sign-in/app/new` gives what the app scans, and `/staff/sign-in/app` takes a code.

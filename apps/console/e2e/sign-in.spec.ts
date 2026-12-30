@@ -83,7 +83,7 @@ test('a main admin gets in with the app, and is never asked for an email', async
   await expect(appCode(page)).toHaveValue('482190');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/users');
-  expect(typed).toEqual([{ code: '482190' }, { code: '482190' }, { code: '482190' }]);
+  expect(typed).toEqual(Array(3).fill({ code: '482190', ticket: TICKET }));
 });
 
 test('who lost the phone types a code that they wrote down', async ({ page }) => {
@@ -107,7 +107,7 @@ test('who lost the phone types a code that they wrote down', async ({ page }) =>
   await written.fill(' 01ab-23cd-45ef-6789-0abc ');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/');
-  expect(typed).toEqual([{ code: '01ab23cd45ef67890abc' }]);
+  expect(typed).toEqual([{ code: '01ab23cd45ef67890abc', ticket: TICKET }]);
 });
 
 test('the step of the app ends after 15 minutes, and nothing that was typed stays', async ({ page }) => {
@@ -172,6 +172,21 @@ test('the link in the email signs in after a tap, and never by itself', async ({
   await button(page, 'Continue').click();
   await expect(page).toHaveURL('/');
   expect(opened).toEqual([{ proof: 'made-up_proof' }]);
+});
+
+test('a main admin who opens a link, or asks for another email, still comes to the app', async ({ page }) => {
+  await page.clock.install();
+  await answers(page, 'sign-in/link', next('app'));
+  await page.goto('/sign-in/link#made-up_proof');
+  await button(page, 'Continue').click();
+  await expect(appCode(page)).toBeVisible();
+  await answers(page, 'sign-in', next('code'), next('app'));
+  await signIn(page);
+  await expect(code(page)).toBeVisible();
+  await page.clock.runFor(46_000);
+  await button(page, 'Resend email').click();
+  await expect(appCode(page)).toBeVisible();
+  await expect(page.getByText('We sent')).toHaveCount(0);
 });
 
 test('the address never leads to another site', async ({ page }) => {

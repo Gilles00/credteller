@@ -8,7 +8,7 @@ import { SetUpApp } from './set-up-app.tsx';
 
 /** What only staff have: the authenticator app of a main admin. */
 export function ownStep({ next, ticket }: NextStep, props: StepProps): ReactNode {
-  if (next === 'app') return <AppCode {...props} />;
+  if (next === 'app') return <AppCode ticket={ticket} {...props} />;
   if (next === 'set_up_app') return <SetUpApp ticket={ticket} {...props} />;
   return undefined;
 }

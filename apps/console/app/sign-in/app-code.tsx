@@ -10,11 +10,15 @@ import { AccountPage, Button, CODE_LENGTH, CodeField, Input, LINK, Note } from '
 // Five groups of four (private.new_spare_codes).
 const WRITTEN_LENGTH = 20;
 
+export interface AppCodeProps extends StepProps {
+  ticket: string | undefined;
+}
+
 /**
  * A main admin gets in with the code of their authenticator app, and never with an email alone. Figma, Admin 60b with "Use my
  * authenticator app instead". For a lost phone one of the codes works that they wrote down.
  */
-export function AppCode({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: StepProps): ReactNode {
+export function AppCode({ ticket, goOn, onRestart, onBack, oneAtATime: [busy, run] }: AppCodeProps): ReactNode {
   const [writtenDown, setWrittenDown] = useState(false);
   const [code, setCode] = useState('');
   const [wrong, setWrong] = useState<string>();
@@ -34,7 +38,7 @@ export function AppCode({ goOn, onRestart, onBack, oneAtATime: [busy, run] }: St
     run(async () => {
       setWrong(undefined);
       setTrouble(undefined);
-      const answer = await api('staffSignInApp', { body: { code: bare } });
+      const answer = await api('staffSignInApp', { body: { code: bare, ...(ticket === undefined ? {} : { ticket }) } });
       if (answer.ok) return goOn({ next: answer.data.next, businesses: [] });
       const { title, text } = wordsFor(answer.code);
       if (answer.code === 'CODE_ENDED') onRestart(troubleOf(answer));

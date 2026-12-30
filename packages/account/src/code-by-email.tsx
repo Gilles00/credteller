@@ -8,9 +8,8 @@ import { Input } from '@credteller/ui';
 import { troubleOf, type Trouble } from './trouble.tsx';
 import { useOneAtATime, type OneAtATime } from './waiting.ts';
 
-// Seconds. The API refuses another email before the first, and the code before the second.
+// Seconds. The API refuses another email before then.
 const BETWEEN_TWO = 45;
-const CODE_WORKS = 15 * 60;
 const secondsFromNow = (seconds: number): number => Date.now() + seconds * 1000;
 
 export interface CodeByEmail {
@@ -23,8 +22,8 @@ export interface CodeByEmail {
   asked: boolean;
   /** The step that came at once, instead of an email. */
   instead: NextStep | undefined;
-  /** To whom, from when it can ask for another one, and until when the code works. */
-  sent: { to: string; againFrom: number; until: number };
+  /** To whom, and from when it can ask for another one. */
+  sent: { to: string; againFrom: number };
   resend: () => Promise<Failure | 'sent' | 'too soon'>;
   /** Back to the first page, with what went wrong. */
   restart: (trouble?: Trouble) => void;
@@ -33,7 +32,7 @@ export interface CodeByEmail {
   oneAtATime: OneAtATime;
 }
 
-const NOTHING_SENT = { to: '', withPassword: false, againFrom: 0, until: 0 };
+const NOTHING_SENT = { to: '', withPassword: false, againFrom: 0 };
 
 /** Asks for a code by email: to sign in (Figma, Lender sign-up 15) or for a new password (17). */
 export function useCodeByEmail(
@@ -65,7 +64,6 @@ export function useCodeByEmail(
       to: address,
       withPassword,
       againFrom: secondsFromNow(wait),
-      until: answer.ok ? secondsFromNow(CODE_WORKS) : sent.until,
     });
     return answer.ok ? 'sent' : 'too soon';
   };

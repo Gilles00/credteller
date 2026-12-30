@@ -76,7 +76,7 @@ export type NextStep = {
     readonly id: string;
     readonly name: string;
   }[];
-  /** Only with `new_password`, `choose` and `set_up_app`, which need it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the page is gone */
+  /** Only with `new_password`, `choose`, `app` and `set_up_app`, which need it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the page is gone */
   readonly ticket?: string;
 };
 
@@ -88,6 +88,8 @@ export type Ticket = {
 export type AppCode = {
   /** Six digits, or one that was written down */
   readonly code: string;
+  /** The one that came with `app` or `set_up_app`. Without it the answer is CODE_ENDED */
+  readonly ticket?: string;
 };
 
 export type SignedInWithApp = {

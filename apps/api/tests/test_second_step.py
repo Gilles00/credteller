@@ -149,11 +149,32 @@ def test_from_then_on_only_the_app_lets_them_in(post: Company, admin_db: Admin) 
     assert len(post.got) == emails, "no email went out"
 
 
-def test_a_new_password_by_email_does_not_pass_the_app(post: Company, admin_db: Admin) -> None:
+def test_only_the_page_where_the_password_was_typed_goes_on_with_the_app(post: Company, admin_db: Admin) -> None:
+    _, secret, codes = with_app(post)
+    forget_step(admin_db)
+    browser = Browser()
+    assert browser.next("staff/sign-in", email=SARAH, password=PASSWORD) == "app"
+    # Whoever uses this browser next has the cookie, and not what the page got.
+    browser.ticket, ticket = None, browser.ticket
+    for code in (phone(secret), codes[0]):
+        assert browser.next("staff/sign-in/app", code=code) == OUT
+        assert browser.next("staff/sign-in/app", code=code, ticket="x" * 64) == OUT
+        assert browser.next("staff/sign-in/app", code=code, ticket="") == (422, "VALIDATION_FAILED")
+    elsewhere = Browser()
+    assert elsewhere.next("staff/sign-in", email=SARAH, password=PASSWORD) == "app"
+    assert browser.next("staff/sign-in/app", code=codes[0], ticket=elsewhere.ticket) == OUT, "of another browser"
+    assert browser.get("/v1/staff/me").status_code == 401
+    assert browser.next("staff/sign-in/app", code=codes[0], ticket=ticket) == "signed_in", "nothing was used up"
+
+
+@pytest.mark.parametrize("by", ["code", "link"])
+def test_a_new_password_by_email_does_not_pass_the_app(post: Company, admin_db: Admin, by: str) -> None:
     _, secret, _ = with_app(post)
     browser = Browser()
     browser.ask("staff/forgot-password", email=SARAH)
-    assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "new_password"
+    code, proof = emailed(post)
+    typed = {"code": code} if by == "code" else {"proof": proof}
+    assert browser.next(f"staff/sign-in/{by}", **typed) == "new_password"
     assert browser.next("staff/new-password", password=NEW) == "app"
     assert browser.next("staff/sign-in/app/new") == OUT
     assert browser.get("/v1/staff/me").status_code == 401

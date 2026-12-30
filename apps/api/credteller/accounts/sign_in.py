@@ -116,6 +116,7 @@ class TicketSerializer(OnlyTheseFields):
 
 class AppCodeSerializer(OnlyTheseFields):
     code = serializers.CharField(min_length=6, max_length=40)
+    ticket = serializers.CharField(max_length=64, required=False)
 
 
 class SignedInWithAppSerializer(serializers.Serializer[object]):
@@ -154,7 +155,7 @@ def _browser(request: HttpRequest) -> bytes:
 
 
 def _page(request: HttpRequest, given: dict[str, Any]) -> bytes:
-    """This browser, when it is the page where the code was typed that asks, and not whoever came after it."""
+    """This browser, when it is the page where the step before was taken that asks, and not whoever came after it."""
     browser = _browser(request)
     if not is_ticket_of(browser, given.get("ticket", "")):
         raise ApiError("CODE_ENDED")
@@ -196,7 +197,10 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
             count_with_the_work(CODES_WITH_PASSWORD, visitor)
     if wait:
         raise ApiError("LOCKED" if state == "locked" else "TOO_MANY_REQUESTS", wait=wait)
-    response = Response({"next": state, "businesses": []})
+    body: dict[str, Any] = {"next": state, "businesses": []}
+    if state == "app":
+        body["ticket"] = ticket_of(token_hash(browser))
+    response = Response(body)
     _set_cookie(response, BROWSER, browser, _BROWSER_SECONDS)
     return response
 
@@ -240,7 +244,7 @@ def _next(request: HttpRequest, token: str, take: Callable[[], list[tuple[Any, .
         _end_old_session(request)
         return _signed_in(token, {"businesses": []})
     body = {"next": step, "businesses": json.loads(businesses) if businesses else []}
-    if step in {"new_password", "choose", "set_up_app"}:
+    if step in {"new_password", "choose", "app", "set_up_app"}:
         body["ticket"] = ticket_of(_browser(request))
     return Response(body)
 
@@ -441,10 +445,11 @@ class StaffSignInAppView(ApiView):
         auth=[],
     )
     def post(self, request: Request) -> Response:
-        code, browser = read(AppCodeSerializer, request)["code"], _browser(request._request)
+        given = read(AppCodeSerializer, request)
+        browser = _page(request._request, given)
         token = secrets.token_urlsafe(32)
         with request_transaction(Caller()):
-            [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, app_code(code), token_hash(token)))
+            [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, app_code(given["code"]), token_hash(token)))
         if state == "locked":
             raise ApiError("LOCKED", wait=wait)
         if state != "right":
