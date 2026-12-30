@@ -47,8 +47,10 @@ const branch = isRepository
 console.log(`Branch: ${branch}`);
 
 const current = items.find((item) => item.branch === branch);
+// Finished, or it waits for Gordon: either way there is nothing to do for an agent.
+const resting = (item) => ['DONE', 'BLOCKED'].includes(item?.status);
 const running = items.filter(({ status }) => status === 'IN PROGRESS');
-if (current && current.status !== 'DONE') {
+if (current && !resting(current)) {
   console.log(`Go on with: ${current.file} (${current.status})\n\n${progress(current)}`);
 } else {
   // Another agent's branch that isn't in develop yet. What it was doing stands in its own copy of the work item.
@@ -68,7 +70,7 @@ if (current && current.status !== 'DONE') {
     .map(([ref, when, subject]) => ({ ref, when, subject, name: ref.replace(/^origin\//, '') }))
     .filter(({ name }) => !name.startsWith('dependabot/') && !seen.has(name) && seen.add(name))
     .map((found) => ({ ...found, item: items.find((item) => item.branch === found.name) }))
-    .filter(({ item }) => item?.status !== 'DONE');
+    .filter(({ item }) => !resting(item));
   const taken = new Set(unfinished.map(({ item }) => item));
   // An item without a file is an old one that is finished, or one of a milestone that nobody has opened yet.
   const open = new Set(items.map((item) => item.id.split('.')[0]));
@@ -76,9 +78,7 @@ if (current && current.status !== 'DONE') {
     open.has(wanted.split('.')[0]) && items.every((item) => item.id !== wanted || item.status === 'DONE');
   const ready = items.find(
     (item) =>
-      item.status !== 'DONE' &&
-      !taken.has(item) &&
-      (field(item.text, 'Needs').match(/M\d+\.\d+[a-z]?/g) ?? []).every(done),
+      !resting(item) && !taken.has(item) && (field(item.text, 'Needs').match(/M\d+\.\d+[a-z]?/g) ?? []).every(done),
   );
 
   if (unfinished.length > 0) {
@@ -92,12 +92,18 @@ if (current && current.status !== 'DONE') {
   } else if (ready) {
     show('Start next', `${ready.file}\nBranch: ${ready.branch}`);
   } else {
-    const waiting = items.filter((item) => item.status !== 'DONE').map((item) => `${item.id} waits for another\n`);
+    const waiting = items.filter((item) => !resting(item)).map((item) => `${item.id} waits for another\n`);
+    const finished = items.every(({ status }) => status === 'DONE');
     show(
-      waiting.length > 0 ? 'No other work item can start' : 'Every work item is DONE',
+      finished ? 'Every work item is DONE' : 'No other work item can start',
       `${waiting.join('')}Open the next milestone: ${ITEMS}/README.md says how`,
     );
   }
+}
+
+const blocked = items.filter(({ status }) => status === 'BLOCKED');
+if (blocked.length > 0) {
+  show('Waits for Gordon', blocked.map(({ file, text }) => `${file}\n  Next: ${next(text)}`).join('\n'));
 }
 
 if (isRepository) {
