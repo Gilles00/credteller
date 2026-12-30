@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from threading import BoundedSemaphore
 from uuid import UUID
@@ -15,6 +14,9 @@ from credteller.core.errors import ApiError
 
 BRIAN, RITAH = UUID(int=1), UUID(int=2)
 GOOD = "blue kettle 7 hills"
+# What the service knows them by: SHA-1, worked out with another program (sha1sum).
+GOOD_THERE = "C3EC5DD9F53892A176E80AB0FADFFA2FEA92B74D"
+ANOTHER_THERE = "0E653F1868D237924945D2809C34825D5DF1C94D"  # "another 1"
 
 
 class Leaks:
@@ -42,10 +44,6 @@ class Leaks:
 
     def close(self) -> None:
         pass
-
-
-def digest(password: str) -> str:
-    return hashlib.sha1(password.encode()).hexdigest().upper()  # noqa: S324 - what the service asks
 
 
 def refusal(kind: str, password: str) -> tuple[str, list[str]]:
@@ -138,17 +136,17 @@ def test_a_password_that_is_too_easy(
 
 
 def test_the_service_hears_five_characters_of_the_hash_and_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
-    service = Leaks("0018A45C4D1DEF81644B54AB7F969B88D65:3", digest("another 1")[5:] + ":12")
+    service = Leaks("0018A45C4D1DEF81644B54AB7F969B88D65:3", ANOTHER_THERE[5:] + ":12")
     monkeypatch.setattr(passwords, "HTTPSConnection", service)
     check_new("staff", GOOD)
     assert service.asked == [
-        ("GET", "api.pwnedpasswords.com", f"/range/{digest(GOOD)[:5]}", {"Add-Padding": "true"}),
+        ("GET", "api.pwnedpasswords.com", f"/range/{GOOD_THERE[:5]}", {"Add-Padding": "true"}),
     ]
     assert GOOD not in json.dumps(service.asked)
 
 
 def test_a_leaked_password_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    rest = digest(GOOD)[5:]
+    rest = GOOD_THERE[5:]
     monkeypatch.setattr(passwords, "HTTPSConnection", Leaks("0" * 35 + ":1", f"{rest}:7"))
     assert refusal("lender", GOOD) == ("LEAKED_PASSWORD", [])
     # Padding: a line that is made up, with a count of 0.

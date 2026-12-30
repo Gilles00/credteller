@@ -19,6 +19,7 @@ from credteller.accounts.passwords import hash_of
 from credteller.accounts.sign_in import BROWSER
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
+from credteller.messages import send
 from tests.conftest import NTINDA, token_of
 from tests.test_messages import Company, work
 
@@ -561,12 +562,21 @@ def test_what_was_asked_for_an_address_does_not_show_who_got_in(post: Company, a
     assert admin_db.execute(asked).fetchone() == (0,)
 
 
-def test_each_message_says_from_which_internet_address_and_never_the_address(admin_db: Admin) -> None:
-    one, two = Browser(), Browser()
-    one.ask("sign-in", email="patience@example.com")
-    one.ask("sign-in", email="ruth@example.com")
-    two.ask("sign-in", email=NOBODY)
-    found = admin_db.execute("select visitor from private.message order by created_at").fetchall()
-    first, second, third = [str(visitor) for (visitor,) in found]
-    assert first == second != third
-    assert re.fullmatch("[0-9a-f]{64}", third)
+@pytest.mark.parametrize("path", ["sign-in", "forgot-password", "staff/sign-in", "staff/forgot-password"])
+@pytest.mark.parametrize("email", ["patience@example.com", "brian@example.com", "peace@example.com", NOBODY])
+def test_one_internet_address_asks_for_only_so_many_codes_whoever_has_them(
+    path: str, email: str, with_password: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert (sign_in.CODES.per_address * 4, sign_in.CODES.seconds * 4) == (send.MOST_A_DAY, 24 * 3600)
+    monkeypatch.setattr(sign_in, "CODES", Limit("sign_in_codes", per_address=3, seconds=6 * 3600))
+    browser = Browser()
+    for _ in range(2):
+        assert browser.next(path, email=email) in {"code", (429, "TOO_MANY_REQUESTS")}
+    for _ in range(2):
+        assert browser.next("sign-in", email="brian@example.com", password="not this 1") == (422, "WRONG_PASSWORD")
+    browser.cookies.clear()
+    assert browser.next(path, email=email) == "code", "wrong passwords ask for no code"
+    refused = browser.ask(path, email=email)
+    assert (refused.status_code, refused.json()["code"]) == (429, "TOO_MANY_REQUESTS")
+    assert 21500 < int(refused.headers["Retry-After"]) <= 21600
+    assert Browser().next(path, email=email) == "code"
