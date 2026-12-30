@@ -40,6 +40,7 @@ join app.staff_role r on r.name = p.role;
 insert into private.password (id, user_id, staff_user_id, hash) values
   ('6f1e1c1e-0000-4000-8000-0000000000f1', '6f1e1c1e-0000-4000-8000-00000000000a', null, 'argon2$argon2id$brian'), ('6f1e1c1e-0000-4000-8000-0000000000f2', null, '6f1e1c1e-0000-4000-8000-0000000000e1', 'argon2$argon2id$sarah'),
   ('6f1e1c1e-0000-4000-8000-0000000000f3', null, '6f1e1c1e-0000-4000-8000-0000000000e2', 'argon2$argon2id$peace');
+insert into private.authenticator (staff_user_id, secret_id, challenge_id, proven_at) values ('6f1e1c1e-0000-4000-8000-0000000000e1', gen_random_uuid(), gen_random_uuid(), now());
 
 -- What the API asks, as a visitor. p_browser is what the cookie of a browser holds.
 create function pg_temp.start(p_email text, p_browser text, p_old text default null, p_passed text default '{}', p_kind text default 'lender',
