@@ -110,8 +110,9 @@ select is(pg_temp.as_role('ct_worker', $$select private.count_request('t', 'user
 select results_eq(
   $$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'private'::regnamespace
     and has_function_privilege('ct_public', p.oid, 'execute') order by 1$$,
-  array['count_request', 'who_is_it', 'work_health'],
-  'counting, asking who has a token, and if background work goes well, is all that a visitor can do in this schema');
+  array['choose_business', 'code_was_right', 'count_request', 'end_old_session', 'set_new_password', 'start_challenge', 'try_code', 'try_password',
+    'who_is_it', 'work_health'],
+  'counting, getting in, asking who has a token, and if background work goes well, is all that a visitor can do in this schema');
 
 -- The same request twice.
 create function pg_temp.ask(p_role text, p_body text) returns text
