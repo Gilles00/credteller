@@ -11,10 +11,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.accounts.passwords import LONGEST, which
-from credteller.accounts.sign_in import ENDED, REFUSED, UNAVAILABLE
+from credteller.accounts.sign_in import ENDED, REFUSED, SEPARATE, UNAVAILABLE
 from credteller.core.access import Only, by_method
 from credteller.core.db import execute
-from credteller.core.errors import ApiError, refused
+from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
 from credteller.core.limits import Limit
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, NOT_SIGNED_IN, TOO_MANY, Access, ApiView
@@ -57,32 +57,32 @@ class ConfirmView(ApiView):
     limit = CONFIRM
     needs = by_method(post=Only.SIGNED_IN)
     most_bytes = 2048
+    own_transactions = SEPARATE
     safe_twice = "a code works once, and a password twice does what it did once"
 
     @extend_schema(
         operation_id="confirm", request=TypedSerializer, responses={204: None, 410: ENDED, 422: REFUSED, **COMMON}
     )
     def post(self, request: Request) -> Response:
-        """A wrong one is answered and not raised, because the try has to stay counted."""
         given = TypedSerializer(data=request.data)
         given.is_valid(raise_exception=True)
         typed = given.validated_data["typed"]
-        [(state, wait, number, kept, words, can_be_right)] = execute(_TRY_AGAIN, (typed,))
+        with self.transaction():
+            [(state, wait, number, kept, words, can_be_right)] = execute(_TRY_AGAIN, (typed,))
+        if state == "locked":
+            raise ApiError("LOCKED", wait=wait)
+        if state == "wrong":
+            raise ApiError("WRONG_CODE")
+        if state == "try":
+            if kept is not None and not which(typed, [(number, kept)]):
+                raise ApiError("WRONG_PASSWORD")
+            if kept is None and not (is_code_of(words, number, typed.strip()) and can_be_right):
+                raise ApiError("WRONG_CODE")
+            with self.transaction():
+                [(was_right,)] = execute(_WAS_RIGHT, (number,))
+            state = "right" if was_right else "ended"
         if state == "ended":
             raise ApiError("CODE_ENDED")
-        if state == "locked":
-            return refused(ApiError("LOCKED", wait=wait))
-        if state == "try":
-            if kept is not None:
-                right = bool(which(typed, [(number, kept)]))
-            else:
-                right = is_code_of(words, number, typed.strip()) and can_be_right
-            if not right:
-                return refused(ApiError("WRONG_CODE" if kept is None else "WRONG_PASSWORD"))
-            if not execute(_WAS_RIGHT, (number,))[0][0]:
-                raise ApiError("CODE_ENDED")
-        elif state != "right":
-            return refused(ApiError("WRONG_CODE"))
         return Response(status=204)
 
 

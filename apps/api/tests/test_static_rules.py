@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import re
 from pathlib import Path
@@ -14,6 +15,7 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 
+from credteller.core.access import Only, by_method
 from credteller.core.limits import HEALTH, Limit
 from credteller.core.views import CHANGES, Access, ApiView
 
@@ -184,11 +186,17 @@ def test_a_public_endpoint_that_changes_something_says_why_twice_is_safe(method:
     type("Explained", (ApiView,), {**parts, "safe_twice": "it only counts"})
 
 
-def test_only_a_visitors_endpoint_opens_its_own_transactions() -> None:
+def test_an_endpoint_with_its_own_transactions_keeps_no_answer_and_holds_the_session() -> None:
     limit = Limit("x", per_address=9, per_user=3, per_lender=3)
-    parts = {"access": Access.LENDER, "limit": limit, "own_transactions": "x"}
-    with pytest.raises(TypeError, match="holds their session"):
-        type("LetsGo", (ApiView,), parts)
+    needs = by_method(post=Only.SIGNED_IN)
+    parts = {"access": Access.LENDER, "limit": limit, "needs": needs, "own_transactions": "x", "post": lambda *_: None}
+    with pytest.raises(TypeError, match="safe_twice"):
+        type("KeepsAnAnswer", (ApiView,), parts)
+    type("Explained", (ApiView,), {**parts, "safe_twice": "x"})
+    for _, view in endpoints(get_resolver()):
+        if view.own_transactions and view.access is not Access.PUBLIC:
+            source = inspect.getsource(inspect.getmodule(view))  # type: ignore[arg-type]
+            assert "request_transaction" not in source, f"{view.__name__} must use self.transaction()"
 
 
 def test_django_has_no_tables_of_its_own() -> None:

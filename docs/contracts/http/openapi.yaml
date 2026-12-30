@@ -189,9 +189,11 @@ paths:
       summary: A lender's user wants to get in
       description: >-
         The answer is the same, and takes as long, whether anybody has this address or not. Who has a password and leaves it
-        out gets no code. It gives this browser a cookie (__Host-ct-in), and only in the lender app of this browser the code works.
+        out gets no code, also when asking for a new one. It gives this browser a cookie (__Host-ct-in), and only in the lender app of this browser the code works.
       security: []
-      x-safe-twice: The second within 45 seconds is refused. After that the older code stops.
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
       requestBody:
         required: true
         content:
@@ -312,7 +314,9 @@ paths:
       description: >-
         The answer is the same whether anybody has this address and a password, or not. The code goes to `/sign-in/code`.
       security: []
-      x-safe-twice: The second within 45 seconds is refused. After that the older code stops.
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
       requestBody:
         required: true
         content:
@@ -371,9 +375,11 @@ paths:
       summary: Someone of CredTeller's staff wants to get in
       description: >-
         The answer is the same, and takes as long, whether anybody has this address or not. Who has a password and leaves it
-        out gets no code. It gives this browser a cookie (__Host-ct-in), and only in the console of this browser the code works.
+        out gets no code, also when asking for a new one. It gives this browser a cookie (__Host-ct-in), and only in the console of this browser the code works.
       security: []
-      x-safe-twice: The second within 45 seconds is refused. After that the older code stops.
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
       requestBody:
         required: true
         content:
@@ -462,9 +468,11 @@ paths:
       tags: [sign-in]
       summary: A code to set a new password with
       description: >-
-        The answer is the same whether anybody has this address and a password, or not. The code goes to `/sign-in/code`.
+        The answer is the same whether anybody has this address and a password, or not. The code goes to `/staff/sign-in/code`.
       security: []
-      x-safe-twice: The second within 45 seconds is refused. After that the older code stops.
+      x-safe-twice: >-
+        Within 45 seconds after the answer the next is refused, and after that the older code stops. Two at the same moment send
+        two codes, of which the one of the last answer works, so an app sends one at a time.
       requestBody:
         required: true
         content:

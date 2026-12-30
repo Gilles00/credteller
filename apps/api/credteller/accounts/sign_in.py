@@ -26,6 +26,7 @@ from credteller.core.fields import OnlyTheseFields
 from credteller.core.limits import Limit, address_code, count_visitor
 from credteller.core.sessions import COOKIE, token_hash, token_in
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, TOO_MANY, Access, ApiView
+from credteller.core.visitor import visitor_address
 from credteller.messages.codes import id_in, is_code_of
 from credteller.messages.send import ADDRESS, MOST_TO_ONE_AN_HOUR
 
@@ -41,10 +42,12 @@ NEW_PASSWORD = Limit("new_password", per_address=20)
 FOR_ONE = Limit("sign_in_for_one", per_address=MOST_TO_ONE_AN_HOUR, seconds=3600)
 
 _TRY_PASSWORD = "select wait, passwords, hashes from private.try_password(%s, %s, %s)"  # noqa: S105 # nosec B105
-_START = "select state, wait from private.start_challenge(%s, %s, %s, %s, %s::uuid[], %s, %s)"
+_PASSWORD_WAS_RIGHT = "select private.password_was_right(%s, %s)"  # noqa: S105 # nosec B105
+_START = "select state, wait from private.start_challenge(%s, %s, %s, %s, %s::uuid[], %s, %s, %s)"
 _TRY_CODE = "select state, wait, id, words, can_be_right from private.try_code(%s, %s, %s)"
 _WAS_RIGHT = "select next_step, businesses::text from private.code_was_right(%s, %s, %s, %s, %s)"
 _CHOOSE = "select private.choose_business(%s, %s, %s), null"
+_MAY_SET_PASSWORD = "select private.may_set_password(%s, %s)"  # noqa: S105 # nosec B105
 _NEW_PASSWORD = "select next_step, businesses::text from private.set_new_password(%s, %s, %s, %s)"  # noqa: S105 # nosec B105
 _END_OLD_SESSION = "select private.end_old_session(%s)"
 _TRY_APP = "select state, wait, spare_codes from private.try_app(%s, %s, %s)"
@@ -127,23 +130,36 @@ def _browser(request: HttpRequest) -> bytes:
     return token_hash(token)
 
 
+def _passed(kind: str, address: str, subject: str, password: str) -> list[UUID]:
+    """Which passwords of this address it is. A right one is no wrong try, and neither is one that nobody looked at."""
+    with request_transaction(Caller()):
+        [(wait, known, hashes)] = execute(_TRY_PASSWORD, (kind, address, subject))
+    if wait:
+        raise ApiError("LOCKED", wait=wait)
+    looked_at, passed = False, []
+    try:
+        passed = which(password, list(zip(known or [], hashes or [], strict=True)))
+        looked_at = True
+    finally:
+        # Saved before anything else is done: if that fails, the try of who knew it doesn't stay.
+        if passed or not looked_at:
+            with request_transaction(Caller()):
+                execute(_PASSWORD_WAS_RIGHT, (kind, subject))
+    if not passed:
+        raise ApiError("WRONG_PASSWORD")
+    return passed
+
+
 def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: str | None = None) -> Response:
     address = email.lower()
     count_visitor(FOR_ONE, address)
     subject = address_code(address)
-    passed: list[UUID] = []
-    if password is not None:
-        with request_transaction(Caller()):
-            [(wait, known, hashes)] = execute(_TRY_PASSWORD, (kind, address, subject))
-        if wait:
-            raise ApiError("LOCKED", wait=wait)
-        passed = which(password, list(zip(known or [], hashes or [], strict=True)))
-        if not passed:
-            raise ApiError("WRONG_PASSWORD")
+    passed = [] if password is None else _passed(kind, address, subject, password)
     browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)
+    before, visitor = token_hash(old) if old else None, address_code(visitor_address(request))
     with request_transaction(Caller()):
         [(state, wait)] = execute(
-            _START, (kind, purpose, address, subject, passed, token_hash(browser), token_hash(old) if old else None)
+            _START, (kind, purpose, address, subject, passed, token_hash(browser), before, visitor)
         )
     if wait:
         raise ApiError("LOCKED" if state == "locked" else "TOO_MANY_REQUESTS", wait=wait)
@@ -195,10 +211,11 @@ def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str
 class SignInView(ApiView):
     access = Access.PUBLIC
     kind: ClassVar[str] = "lender"
+    only_app = "lender"
     limit = START
     most_bytes = 2048
     own_transactions = SEPARATE
-    safe_twice = "the second within 45 seconds is refused, and after that the older code stops"
+    safe_twice = "it sends another code, 45 seconds after the last, and lets nobody in"
 
     @extend_schema(operation_id="signIn", request=SignInSerializer, responses=STARTS, auth=[])
     def post(self, request: Request) -> Response:
@@ -209,6 +226,7 @@ class SignInView(ApiView):
 class SignInCodeView(ApiView):
     access = Access.PUBLIC
     kind: ClassVar[str] = "lender"
+    only_app = "lender"
     limit = TRY
     most_bytes = 2048
     own_transactions = SEPARATE
@@ -222,6 +240,7 @@ class SignInCodeView(ApiView):
 class SignInLinkView(ApiView):
     access = Access.PUBLIC
     kind: ClassVar[str] = "lender"
+    only_app = "lender"
     limit = TRY
     most_bytes = 2048
     own_transactions = SEPARATE
@@ -234,6 +253,7 @@ class SignInLinkView(ApiView):
 
 class SignInBusinessView(ApiView):
     access = Access.PUBLIC
+    only_app = "lender"
     limit = TRY
     most_bytes = 2048
     safe_twice = "someone is signed in once"
@@ -248,10 +268,11 @@ class SignInBusinessView(ApiView):
 class ForgotPasswordView(ApiView):
     access = Access.PUBLIC
     kind: ClassVar[str] = "lender"
+    only_app = "lender"
     limit = START
     most_bytes = 2048
     own_transactions = SEPARATE
-    safe_twice = "the second within 45 seconds is refused, and after that the older code stops"
+    safe_twice = "it sends another code, 45 seconds after the last, and lets nobody in"
 
     @extend_schema(operation_id="forgotPassword", request=ForgotPasswordSerializer, responses=STARTS, auth=[])
     def post(self, request: Request) -> Response:
@@ -262,6 +283,7 @@ class ForgotPasswordView(ApiView):
 class NewPasswordView(ApiView):
     access = Access.PUBLIC
     kind: ClassVar[str] = "lender"
+    only_app = "lender"
     limit = NEW_PASSWORD
     most_bytes = 2048
     own_transactions = SEPARATE
@@ -270,6 +292,10 @@ class NewPasswordView(ApiView):
     @extend_schema(operation_id="newPassword", request=NewPasswordSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
         password, browser = _read(NewPasswordSerializer, request)["password"], _browser(request._request)
+        with request_transaction(Caller()):
+            [(may,)] = execute(_MAY_SET_PASSWORD, (self.kind, browser))
+        if not may:
+            raise ApiError("CODE_ENDED")
         check_new(self.kind, password)
         kept, token = hash_of(password), secrets.token_urlsafe(32)
         with request_transaction(Caller()):
@@ -284,30 +310,35 @@ class NewPasswordView(ApiView):
 class StaffSignInView(SignInView):
     access = Access.PUBLIC
     kind = "staff"
+    only_app = "console"
 
 
 @extend_schema_view(post=extend_schema(operation_id="staffSignInCode"))
 class StaffSignInCodeView(SignInCodeView):
     access = Access.PUBLIC
     kind = "staff"
+    only_app = "console"
 
 
 @extend_schema_view(post=extend_schema(operation_id="staffSignInLink"))
 class StaffSignInLinkView(SignInLinkView):
     access = Access.PUBLIC
     kind = "staff"
+    only_app = "console"
 
 
 @extend_schema_view(post=extend_schema(operation_id="staffForgotPassword"))
 class StaffForgotPasswordView(ForgotPasswordView):
     access = Access.PUBLIC
     kind = "staff"
+    only_app = "console"
 
 
 @extend_schema_view(post=extend_schema(operation_id="staffNewPassword"))
 class StaffNewPasswordView(NewPasswordView):
     access = Access.PUBLIC
     kind = "staff"
+    only_app = "console"
 
 
 # Only for a main admin.
@@ -315,6 +346,7 @@ class StaffNewPasswordView(NewPasswordView):
 
 class StaffSignInAppView(ApiView):
     access = Access.PUBLIC
+    only_app = "console"
     limit = TRY
     most_bytes = 2048
     own_transactions = SEPARATE
@@ -340,6 +372,7 @@ class StaffSignInAppView(ApiView):
 
 class StaffNewAppView(ApiView):
     access = Access.PUBLIC
+    only_app = "console"
     limit = TRY
     most_bytes = 2048
     safe_twice = "the second gives the same"

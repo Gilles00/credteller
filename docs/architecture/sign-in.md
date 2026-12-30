@@ -48,7 +48,7 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
 
 ## Codes and links
 
-- The endpoints are in the contract: `/sign-in`, `/sign-in/code`, `/sign-in/link`, `/sign-in/business`, `/forgot-password` and `/new-password`, and the same below `/staff`.
+- The endpoints are in the contract: `/sign-in`, `/sign-in/code`, `/sign-in/link`, `/sign-in/business`, `/forgot-password` and `/new-password`, and the same below `/staff`, except for the business.
   Each answer says what comes `next`. The code is in `credteller/accounts/sign_in.py`.
 - Who asks gets a cookie for that browser, `__Host-ct-in`, with the same protection as that of the session. The database keeps its hash. Without it no code and no link works.
 - Each step is a transaction of its own: a try is saved before anyone looks whether it is right, and nobody holds a connection while a password is hashed.

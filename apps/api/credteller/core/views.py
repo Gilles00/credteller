@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from enum import StrEnum
 from typing import Any, ClassVar
 
@@ -64,11 +65,13 @@ class ApiView(APIView):
     # Something that changes needs an Idempotency-Key, and its answer is kept for a while. Where that can't be, say here
     # why sending it twice does no harm: for a visitor, who has no kept answers, and where the answer holds a secret.
     safe_twice: ClassVar[str | None] = None
-    # For a visitor only. An endpoint that has to save one thing before it looks at the next, or that works for a while
-    # on something else, opens its own transactions, and says here why.
+    # An endpoint that has to save one thing before it looks at the next, or that works for a while on something else,
+    # opens its own transactions, and says here why. For someone who is signed in only with self.transaction().
     own_transactions: ClassVar[str | None] = None
     # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
     from_anywhere: ClassVar[str | None] = None
+    # For a visitor's endpoint that belongs to one app: its name in settings.APP_ORIGINS. Without it, each may ask.
+    only_app: ClassVar[str | None] = None
 
     # For something important (docs/architecture/sign-in.md, The second step): who didn't prove who they are in the last
     # 10 minutes hears NOT_CONFIRMED, and does that first.
@@ -93,10 +96,11 @@ class ApiView(APIView):
             raise TypeError(f"{cls.__name__} needs the database: without it nobody knows who asks")
         if cls.asks_again and not signed_in:
             raise TypeError(f"{cls.__name__} can't ask again who someone is: nobody is signed in")
-        if cls.own_transactions and cls.access is not Access.PUBLIC:
-            raise TypeError(f"{cls.__name__} works for someone who is signed in, and holds their session while it does")
+        if cls.own_transactions and cls.access is Access.CLOCK:
+            raise TypeError(f"{cls.__name__} has a transaction for each piece of work already")
         changes = any(hasattr(cls, method) for method in CHANGES)
-        if changes and not cls.safe_twice and not signed_in:
+        # An answer is kept in the same transaction as the work, so with more than one it can't be.
+        if changes and not cls.safe_twice and (not signed_in or cls.own_transactions):
             raise TypeError(f"{cls.__name__} can't keep its answers: say in safe_twice why sending twice does no harm")
         cls._check_needs()
         # Open for who has an account, because _answer looks at the session and the role before the handler runs. Closed
@@ -114,8 +118,6 @@ class ApiView(APIView):
                 raise TypeError(f"{cls.__name__} needs {what!r}, which nobody who opens it can have")
 
     def caller(self, request: Request) -> Caller:
-        if self.access is Access.PUBLIC:
-            return Caller()
         person = who_is_it(request._request, SIGNED_IN[self.access])
         if person is None:
             raise ApiError("NOT_SIGNED_IN")
@@ -132,7 +134,8 @@ class ApiView(APIView):
     def _check_origin(self, request: HttpRequest) -> None:
         if self.access is Access.CLOCK or self.from_anywhere:
             return
-        if not comes_from(request, [settings.APP_ORIGINS[app] for app in APPS.get(self.access, settings.APP_ORIGINS)]):
+        apps = (self.only_app,) if self.only_app else APPS.get(self.access, settings.APP_ORIGINS)
+        if not comes_from(request, [settings.APP_ORIGINS[app] for app in apps]):
             raise ApiError("NOT_ALLOWED")
 
     def _count_visitor(self, request: HttpRequest) -> None:
@@ -143,21 +146,33 @@ class ApiView(APIView):
             if self.uses_database:
                 raise
 
-    def _answer(self, request: Request, handler: Callable[..., Response]) -> Response:
-        # Background work has a transaction for each piece.
-        if not self.uses_database or self.own_transactions or self.access is Access.CLOCK:
-            return handler(request, *self.args, **self.kwargs)
-        method = (request.method or "").lower()
-        caller = self.caller(request)
-        count_person(self.limit, caller)
-        if self.access is not Access.PUBLIC:
-            self._check_role(method)
-        with request_transaction(caller):
-            # Again, and now for as long as the work takes: they can be signed out since `caller` looked.
-            if self.access is not Access.PUBLIC and not self.ends_session and not hold_session():
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """As the person who sent this, holding their session for as long as it takes. Looked at each time, because they
+        can be signed out in between.
+        """
+        with request_transaction(self.person.caller):
+            if not self.ends_session and not hold_session():
                 raise ApiError("NOT_SIGNED_IN")
             if self.asks_again and not is_confirmed():
                 raise ApiError("NOT_CONFIRMED")
+            yield
+
+    def _answer(self, request: Request, handler: Callable[..., Response]) -> Response:
+        # Background work has a transaction for each piece.
+        if not self.uses_database or self.access is Access.CLOCK:
+            return handler(request, *self.args, **self.kwargs)
+        if self.access is Access.PUBLIC:
+            if self.own_transactions:
+                return handler(request, *self.args, **self.kwargs)
+            with request_transaction(Caller()):
+                return handler(request, *self.args, **self.kwargs)
+        method = (request.method or "").lower()
+        count_person(self.limit, self.caller(request))
+        self._check_role(method)
+        if self.own_transactions:
+            return handler(request, *self.args, **self.kwargs)
+        with self.transaction():
             if method in CHANGES and not self.safe_twice:
                 return once(request._request, lambda: handler(request, *self.args, **self.kwargs))
             return handler(request, *self.args, **self.kwargs)

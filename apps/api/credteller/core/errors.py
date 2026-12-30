@@ -119,11 +119,7 @@ def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
 
 def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
     match = getattr(context.get("request"), "resolver_match", None)
-    return refused(_as_api_error(exc, match.route if match else None))
-
-
-def refused(error: ApiError) -> Response:
-    """For a handler that says no and has something to save, like a try that counts: raising the error undoes it."""
+    error = _as_api_error(exc, match.route if match else None)
     return Response(
         error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
     )

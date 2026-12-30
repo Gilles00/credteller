@@ -16,9 +16,10 @@ from django.test import Client
 
 from credteller.core import jobs, problems
 from credteller.core.db import Caller, execute, request_transaction
-from credteller.messages import development
+from credteller.messages import development, send
 from credteller.messages.carriers import NotTakenError
 from credteller.messages.codes import code_of, token_of
+from credteller.messages.send import may_go_to
 from credteller.messages.words import Email
 from credteller.settings.env import Sentry
 from tests.test_jobs import call, signed
@@ -130,13 +131,13 @@ class Company:
         self.got: list[tuple[str, Email]] = []
 
     def news(self, _since: datetime) -> dict[str, str]:
-        assert not connection.in_atomic_block
+        assert connection.connection is None, "nobody waits for us while we wait for a company"
         if self.problem:
             raise self.problem
         return self.says
 
     def send(self, to: str, email: Email) -> str | None:
-        assert not connection.in_atomic_block
+        assert connection.connection is None, "nobody waits for us while we wait for a company"
         if self.problem:
             raise self.problem
         self.got.append((to, email))
@@ -215,6 +216,29 @@ def test_on_staging_only_the_list_gets_email(admin_db: Admin, settings: Any, to:
     assert work() == (200, {"done": 1, "failed": 0})
     assert what(admin_db, message) == (("sent", None, "brevo") if goes else ("not_sent", "may_not_go_there", None))
     assert len(company.got) == goes
+
+
+def test_an_address_that_can_not_be_gets_nothing(settings: Any) -> None:
+    settings.EMAIL_ONLY_TO = None
+    assert [may_go_to(to) for to in ("nakato@example.com", "nobody@credteller.invalid", "a@b", "a@b.com,c@d.com")] == [
+        True,
+        False,
+        False,
+        False,
+    ]
+
+
+def test_we_hear_it_once_when_half_of_the_day_is_used(
+    admin_db: Admin, settings: Any, told: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.EMAIL_CARRIERS = [Company("mailjet")]
+    monkeypatch.setattr(send, "MOST_A_DAY", 6)
+    heard = []
+    for number in range(1, 5):
+        put(admin_db, job="send_code", kind="sign_in_code", to=f"nakato+{number}@example.com")
+        work("codes")
+        heard.append(["ManyEmailsError" in str(message) for message in told])
+    assert heard == [[], [], [True], [True]]
 
 
 def test_a_code_is_in_no_table_queue_log_or_error_report(

@@ -33,6 +33,7 @@ MOST_A_DAY = 180  # What the smallest free plan takes (Mailjet's 200), less a fe
 MOST_NOTICES_A_DAY = MOST_A_DAY // 2  # The rest is for codes, so that everyone can still sign in.
 
 _TO_SEND = "select kind, sent_to, names::text, secret_id from private.message_to_send(%s, %s, %s)"
+_USED = "select private.emails_today()"
 _SENT = "select private.message_sent(%s, %s, %s)"
 _NOT_SENT = "select private.message_not_sent(%s, %s)"
 _COME_LAST = "select carrier, until from private.carriers_last()"
@@ -58,12 +59,17 @@ def may_go_to(address: str) -> bool:
     return f"{name.partition('+')[0]}@{domain}" in settings.EMAIL_ONLY_TO
 
 
+class ManyEmailsError(Exception):
+    """Half of what a day may have is used. When all of it is, nobody who needs a code gets in until tomorrow."""
+
+
 def send(piece: Piece) -> Callable[[], object]:
     message = piece.data["message"]
     most_a_day = MOST_A_DAY if piece.job == "send_code" else MOST_NOTICES_A_DAY
     with system_transaction():
         found = execute(_TO_SEND, (message, MOST_TO_ONE_AN_HOUR, most_a_day))
         last = dict(execute(_COME_LAST))
+        [(used,)] = execute(_USED)
     if not found:
         return _nothing
     not_sent = functools.partial(functools.partial, execute, _NOT_SENT)
@@ -97,6 +103,8 @@ def send(piece: Piece) -> Callable[[], object]:
         raise problems[-1][1]  # It comes back by itself, and we are told.
     for name, each in problems:  # After the email has gone: a person waits for that, and not for this.
         tell(each, f"email_not_taken_by_{name}", job=piece.job, level="warning")
+    if used == MOST_A_DAY // 2:
+        tell(ManyEmailsError(), "many_emails_today", job=piece.job, level="warning")
     return done
 
 

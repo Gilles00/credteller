@@ -198,7 +198,9 @@ def app_of_sarah(admin_db: Connection) -> str:
     [known] = ask(
         admin_db, "insert into private.password (staff_user_id, hash) values (%s, %s) returning id", sarah, PASSWORD
     )
-    at_the_app = "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null, null)"
+    at_the_app = (
+        "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null, null)"
+    )
     assert ask(admin_db, at_the_app, SUBJECT, [known], token_hash("browser")) == ("app",)
     now = "select private.app_code(decode(%s, 'hex'), floor(extract(epoch from now()) / 30)::bigint)"
     return str(ask(admin_db, now, "ab" * 20)[0])

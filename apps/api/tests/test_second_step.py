@@ -13,10 +13,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 import pytest
+from django.db import connection
 from django.test import RequestFactory
 from rest_framework.response import Response
 
+from credteller.accounts import confirm as confirm_views
 from credteller.accounts import sign_in
+from credteller.accounts.passwords import which
 from credteller.core.access import Only, by_method
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
@@ -231,6 +234,21 @@ def test_a_main_admin_uses_the_app_again(post: Company, admin_db: Admin) -> None
     assert confirm(browser, PASSWORD, "staff/confirm") == WRONG
     assert confirm(browser, phone(secret), "staff/confirm") == 204
     assert confirm(browser, phone(secret), "staff/confirm") == WRONG
+
+
+def test_who_is_signed_out_while_the_password_is_compared_confirms_nothing(
+    a_while_ago: None, admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = []
+
+    def and_then_signed_out(typed: str, known: Any) -> Any:
+        held.append(connection.connection)
+        admin_db.execute("delete from private.session")
+        return which(typed, known)
+
+    monkeypatch.setattr(confirm_views, "which", and_then_signed_out)
+    assert confirm(signed_in("Brian Kato"), PASSWORD) == (401, "NOT_SIGNED_IN")
+    assert held == [None], "and nobody waited for a connection meanwhile"
 
 
 def test_five_wrong_ones_lock_asking_again_and_nothing_else(a_while_ago: None) -> None:
