@@ -28,7 +28,9 @@ and authenticator codes follow the standard (RFC 6238).
 - A new token is made at sign-in, and after the second step. The old one stops at once. A role that changes needs no new token: it is read again for the
   next request.
 - A request first holds on to its session (`private.hold_session`), and then does its work, in one transaction. So a sign-out or a turning off either waits
-  until that work is done, or stops it. A request that already started finishes with the role it started with.
+  until that work is done, or stops it. Requests that come later queue behind it. Waiting longer than 5 seconds, it fails and changes nothing, and can be
+  tried again. A request that already started finishes with the role it started with.
+- What ends sessions takes the lock `private.sessions_lock` of that person alone, before it touches any of their rows, and doesn't call `hold_session`.
 - Unused for 12 hours (lenders) or 30 minutes (staff): signed out. After 30 days, always. When it was last used is written down once a minute at most.
 - One function answers whose token it is and what they may do: `private.who_is_it`. Turning someone off deletes their sessions in the same transaction, and so
   does turning them on again. None comes back.

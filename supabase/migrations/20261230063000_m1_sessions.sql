@@ -68,13 +68,23 @@ end;
 $$;
 grant execute on function private.who_is_it(text, bytea) to ct_public;
 
+-- The number of the lock on one person's sessions. Their requests share it, and what ends a session takes it alone. Unlike a
+-- lock on a row it has a queue: a request that comes later doesn't pass a sign-out or a turning off that is waiting.
+create function private.sessions_lock(p_person uuid) returns bigint
+language sql immutable set search_path = ''
+as $$
+  select pg_catalog.hashtextextended('session ' || p_person::pg_catalog.text, 0)
+$$;
+
 -- The first thing that a request does in the transaction of its work, because the session can end after who_is_it answered.
--- Holding on to the row makes signing out and turning off wait until the work is done. No session any more: no work. Signing
--- out doesn't call this: it takes the row away itself, and two at the same moment would wait for each other.
+-- Signing out and turning off then wait until the work is done. No session any more: no work. What ends sessions itself
+-- doesn't call this, but takes the lock alone: two that share it and both want it alone would wait for each other.
+-- The row is held too, for whatever deletes it without the lock.
 create function private.hold_session() returns boolean
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  perform pg_catalog.pg_advisory_xact_lock_shared(private.sessions_lock(private.actor_id()));
   perform from private.session s
   where s.id = private.session_id() and coalesce(s.user_id, s.staff_user_id) = private.actor_id()
   for key share;
@@ -110,10 +120,13 @@ grant execute on function private.staff_me() to ct_staff;
 
 -- Signing out: the session of this request.
 create function private.end_session() returns void
-language sql security definer set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(private.sessions_lock(private.actor_id()));
   delete from private.session s
-  where s.id = private.session_id() and coalesce(s.user_id, s.staff_user_id) = private.actor_id()
+  where s.id = private.session_id() and coalesce(s.user_id, s.staff_user_id) = private.actor_id();
+end;
 $$;
 grant execute on function private.end_session() to ct_lender, ct_staff;
 
@@ -123,6 +136,7 @@ create function private.end_sessions_of_person() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  perform pg_catalog.pg_advisory_xact_lock(private.sessions_lock(new.id));
   if tg_table_name = 'user' then
     delete from private.session s where s.user_id = new.id;
   else

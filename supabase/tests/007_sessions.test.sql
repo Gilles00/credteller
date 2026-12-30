@@ -204,7 +204,7 @@ select is_empty(
 select results_eq(
   $$select (p.proname || ' ' || r) collate "default" from pg_proc p, unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
     where p.pronamespace = 'private'::regnamespace
-      and p.proname in ('is_live', 'who_is_it', 'hold_session', 'lender_me', 'staff_me', 'end_session', 'end_sessions_of_person') and has_function_privilege(r, p.oid, 'execute') order by 1$$,
+      and p.proname in ('is_live', 'sessions_lock', 'who_is_it', 'hold_session', 'lender_me', 'staff_me', 'end_session', 'end_sessions_of_person') and has_function_privilege(r, p.oid, 'execute') order by 1$$,
   array['end_session ct_lender', 'end_session ct_staff', 'hold_session ct_lender', 'hold_session ct_staff', 'lender_me ct_lender', 'staff_me ct_staff', 'who_is_it ct_public'], 'and each function is for who needs it');
 
 select * from finish();
