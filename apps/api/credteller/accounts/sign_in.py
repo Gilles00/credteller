@@ -25,6 +25,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from credteller.accounts.passwords import LONGEST, check_new, hash_of, which
+from credteller.accounts.ticket import is_ticket_of, ticket_of
 from credteller.core.db import Caller, execute, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
@@ -94,6 +95,7 @@ class ChosenBusinessSerializer(OnlyTheseFields):
 
 class NewPasswordSerializer(OnlyTheseFields):
     password = serializers.CharField(max_length=LONGEST, trim_whitespace=False)
+    ticket = serializers.CharField(max_length=64, required=False)
 
 
 class BusinessSerializer(serializers.Serializer[object]):
@@ -104,6 +106,7 @@ class BusinessSerializer(serializers.Serializer[object]):
 class NextStepSerializer(serializers.Serializer[object]):
     next = serializers.ChoiceField(choices=["code", "app", "set_up_app", "choose", "new_password", "signed_in"])
     businesses = BusinessSerializer(many=True)
+    ticket = serializers.CharField(required=False)
 
 
 class AppCodeSerializer(OnlyTheseFields):
@@ -223,7 +226,10 @@ def _next(request: HttpRequest, token: str, take: Callable[[], list[tuple[Any, .
     if step == "signed_in":
         _end_old_session(request)
         return _signed_in(token, {"businesses": []})
-    return Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
+    body = {"next": step, "businesses": json.loads(businesses) if businesses else []}
+    if step == "new_password":
+        body["ticket"] = ticket_of(_browser(request))
+    return Response(body)
 
 
 def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str | None = None) -> Response:
@@ -348,7 +354,10 @@ class NewPasswordView(ApiView):
 
     @extend_schema(operation_id="newPassword", request=NewPasswordSerializer, responses=GOES_ON, auth=[])
     def post(self, request: Request) -> Response:
-        password, browser = _read(NewPasswordSerializer, request)["password"], _browser(request._request)
+        given, browser = _read(NewPasswordSerializer, request), _browser(request._request)
+        password = given["password"]
+        if not is_ticket_of(browser, given.get("ticket", "")):
+            raise ApiError("CODE_ENDED")
         with request_transaction(Caller()):
             [(may,)] = execute(_MAY_SET_PASSWORD, (self.kind, browser))
         if not may:

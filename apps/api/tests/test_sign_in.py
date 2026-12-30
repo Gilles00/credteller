@@ -69,16 +69,22 @@ def with_password(people: None, admin_db: Admin) -> None:
 
 
 class Browser(Client):
-    """Keeps its cookies, and comes from an internet address of its own."""
+    """Keeps its cookies, and comes from an internet address of its own. As a page does, it gives a ticket back."""
 
     count = 0
+    ticket: str | None = None
 
     def __init__(self) -> None:
         Browser.count += 1
         super().__init__(REMOTE_ADDR=f"198.51.100.{Browser.count % 250 + 1}")
 
     def ask(self, path: str, **body: object) -> Any:
-        return self.post(f"/v1/{path}", body, content_type="application/json", headers=OWN)
+        if self.ticket and path.endswith("new-password"):
+            body = {"ticket": self.ticket, **body}
+        answer = self.post(f"/v1/{path}", body, content_type="application/json", headers=OWN)
+        if answer.status_code == 200:
+            self.ticket = answer.json().get("ticket", self.ticket)
+        return answer
 
     def next(self, path: str, **body: object) -> object:
         """What comes next, or the status and the code of the refusal."""
@@ -396,6 +402,7 @@ def test_nothing_of_it_is_in_the_log(post: Company, with_password: None, capfd: 
     secrets = [
         PASSWORD,
         NEW,
+        browser.ticket,
         code,
         other(code),
         proof,
@@ -424,6 +431,36 @@ def test_who_goes_back_after_the_code_leaves_nothing_for_the_next_one_at_that_br
     assert browser.next("new-password", password=NEW) == "signed_in"
     assert browser.ask("sign-in/forget").status_code == 204
     assert browser.get("/v1/me").status_code == 200
+
+
+@pytest.mark.parametrize("prefix", ["", "staff/"])
+def test_a_new_password_needs_what_only_the_page_of_the_code_knows(
+    prefix: str, post: Company, with_password: None, admin_db: Admin, settings: Any
+) -> None:
+    def right_code(browser: Browser) -> str:
+        email = "peace@example.com" if prefix else "brian@example.com"
+        admin_db.execute("truncate private.message, private.login_challenge")
+        assert "ticket" not in browser.ask(f"{prefix}forgot-password", email=email).json()
+        answer = browser.ask(f"{prefix}sign-in/code", code=emailed(post)[0]).json()
+        assert answer["next"] == "new_password"
+        return str(answer["ticket"])
+
+    browser, other_one = Browser(), Browser()
+    stranger, ticket = right_code(other_one), right_code(browser)
+    assert ticket != stranger
+    hashes = admin_db.execute("select count(*) from private.password").fetchone()
+    # The page is gone, and someone else sits at that browser. Its cookie is still good.
+    for given in (None, "", stranger, ticket[:-1], "\u0661" * 64, browser.cookies[BROWSER].value):
+        browser.ticket = given
+        body = {} if given is None else {"ticket": given}
+        refused = browser.next(f"{prefix}new-password", password=NEW, **body)
+        assert refused == ((422, "VALIDATION_FAILED") if given == "" else OUT), given
+    assert admin_db.execute("select count(*) from private.password").fetchone() == hashes
+    # It says nothing by itself either.
+    assert Browser().next(f"{prefix}new-password", password=NEW, ticket=ticket) == OUT
+    # The key may change in between.
+    settings.SECRET_KEY_FALLBACKS, settings.SECRET_KEY = [settings.SECRET_KEY], "x" * 60
+    assert browser.next(f"{prefix}new-password", password=NEW, ticket=ticket) == "signed_in"
 
 
 def test_a_browser_forgets_the_code_also_when_the_database_is_away(monkeypatch: pytest.MonkeyPatch) -> None:
