@@ -20,14 +20,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from credteller.core.access import Feature, Need, Needs, Only, Person, Right, StaffFeature, by_method
-from credteller.core.db import Caller, Role, coming_from, request_transaction
+from credteller.core.db import Caller, Role, request_transaction
 from credteller.core.errors import ApiError
 from credteller.core.idempotency import once
 from credteller.core.limits import Limit, count_person, count_visitor
 from credteller.core.origin import comes_from
 from credteller.core.permissions import DenyAll
 from credteller.core.sessions import hold_session, is_confirmed, who_is_it
-from credteller.core.visitor import UNKNOWN, visitor_address
+from credteller.core.visitor import visitor_address
 
 CHANGES = frozenset({"post", "put", "patch", "delete"})
 NOT_SIGNED_IN = OpenApiResponse(description="Nobody is signed in, or not any more")
@@ -87,7 +87,6 @@ class ApiView(APIView):
     ends_session: ClassVar[bool] = False
 
     person: Person  # Who is signed in. Not there for a visitor.
-    visitor: str = ""  # The internet address, for the record. Empty: not known, or the clock.
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -149,10 +148,8 @@ class ApiView(APIView):
             raise ApiError("NOT_ALLOWED")
 
     def _count_visitor(self, request: HttpRequest) -> None:
-        address = visitor_address(request)
-        self.visitor = "" if address == UNKNOWN else address
         try:
-            count_visitor(self.limit, address)
+            count_visitor(self.limit, visitor_address(request))
         except DatabaseError, PoolTimeout:
             # Without the database there is no count, and no answer. Only an endpoint that works without it goes on.
             if self.uses_database:
@@ -216,8 +213,7 @@ class ApiView(APIView):
                 raise ApiError("BAD_REQUEST")
             self._count_visitor(request)
             self.initial(drf_request, *args, **kwargs)
-            with coming_from(self.visitor):
-                response = self._answer(drf_request, handler)
+            response = self._answer(drf_request, handler)
         except Exception as exc:  # noqa: BLE001 - every error becomes one problem+json answer
             response = self.handle_exception(exc)
         self.response = self.finalize_response(drf_request, response, *args, **kwargs)

@@ -10,7 +10,7 @@ import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.db import DatabaseError
 
-from credteller.core.db import Caller, Role, coming_from, execute, request_transaction, system_task, system_transaction
+from credteller.core.db import Caller, Role, execute, request_transaction, system_task, system_transaction
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("database")]
 
@@ -120,32 +120,3 @@ def test_only_a_marked_job_can_act_as_the_worker() -> None:
 def test_a_request_cannot_open_a_second_transaction_as_someone_else() -> None:
     with request_transaction(Caller()), pytest.raises(RuntimeError), request_transaction(user_of(KATO)):
         pass
-
-
-@pytest.mark.database
-@pytest.mark.usefixtures("database")
-def test_an_internet_address_stays_with_its_own_request() -> None:
-    def address() -> object:
-        return execute("select current_setting('ct.visitor', true)")[0][0]
-
-    def now() -> object:
-        with request_transaction(Caller()):
-            return address()
-
-    @system_task
-    def background_work() -> object:
-        with system_transaction():
-            return address()
-
-    def fails() -> None:
-        with coming_from("203.0.113.9"), request_transaction(Caller()):
-            assert address() == "203.0.113.9"
-            raise ZeroDivisionError
-
-    with coming_from("203.0.113.9"):
-        assert now() == "203.0.113.9"
-        assert background_work() == "", "nobody's request"
-    assert now() == ""
-    with pytest.raises(ZeroDivisionError):
-        fails()
-    assert [now() for _ in range(4)] == [""] * 4, "on every shared connection"
