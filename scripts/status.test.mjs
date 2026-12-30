@@ -101,6 +101,19 @@ test('an item that waits for Gordon is named, and the next one starts', () => {
   const text = status(second);
   assert.match(text, /Start next:\n.*M1\.11-roles\.md/);
   assert.match(text, /Waits for Gordon:\n.*M1\.10-people\.md\n {2}Next: Gordon makes the account/);
+
+  // The same on its own branch, and when that branch isn't in develop yet.
+  git(second, 'switch', '-q', '-c', 'feat/m1-10');
+  assert.match(status(second), /Start next:\n.*M1\.11-roles\.md/);
+  git(second, 'commit', '-q', '--allow-empty', '-m', 'half');
+  git(second, 'switch', '-q', 'develop');
+  assert.doesNotMatch(status(second), /git switch feat\/m1-10/);
+
+  writeFileSync(people.replace('10-people', '11-roles'), item('M1.11', 'DONE', 'feat/m1-11', 'M1.2', '—'));
+  rmSync(path.join(second, 'docs/delivery/work-items/m1/M1.1a-photos.md'));
+  const last = status(second);
+  assert.match(last, /No other work item can start:\nOpen the next milestone/);
+  assert.doesNotMatch(last, /waits for another|Every work item is DONE/);
 });
 
 test('a folder that is not a repository yet, or lies inside another one, gives no false picture', () => {
