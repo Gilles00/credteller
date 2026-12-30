@@ -104,5 +104,6 @@ network needs, and nothing more, to `register`: the person, amounts, dates and s
 | A moment | `timestamptz`, stored in UTC, shown in Africa/Kampala |
 | A due date | `date`, the day in Kampala |
 | A phone number | `text`, like `+256772123456` |
+| A name of someone or something | `app.name`: one line, with nothing around it, 200 characters at most |
 | A choice | `text` with a `check`, so that a new choice is a small migration |
 | An id | `uuid`. People see the lender's own numbers (F20), never these |

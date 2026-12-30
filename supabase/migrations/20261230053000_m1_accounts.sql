@@ -2,17 +2,21 @@
 -- A lender's users and CredTeller's staff are in tables of their own, so no row, role or right of one can ever be the
 -- other's. Nobody writes in them yet: signing up, inviting and changing bring the rights that they need (M1.5, M1.6, M2.3).
 
+-- What someone or something is called: one line, with nothing around it. It ends up in emails and on receipts.
+create domain app.name as text check (
+  value = pg_catalog.btrim(value) and pg_catalog.length(value) between 1 and 200 and value !~ '[[:cntrl:]]');
+
 -- A lender. M2 adds the rest.
 create table app.company (
   id uuid primary key default gen_random_uuid(),
-  legal_name text not null check (pg_catalog.length(pg_catalog.btrim(legal_name)) between 1 and 200),
+  legal_name app.name not null,
   created_at timestamptz not null default now()
 );
 
 create table app.branch (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references app.company (id),
-  name text not null check (pg_catalog.length(pg_catalog.btrim(name)) between 1 and 100),
+  name app.name not null,
   created_at timestamptz not null default now(),
   unique (company_id, id)
 );
@@ -22,7 +26,7 @@ create table app.role (
   id uuid primary key default gen_random_uuid(),
   company_id uuid references app.company (id), -- null: ready-made, the same for every lender
   kind text not null check (kind in ('loans_and_network', 'network_only')), -- the kind of plan that it is made for
-  name text not null check (pg_catalog.length(pg_catalog.btrim(name)) between 1 and 60),
+  name app.name not null,
   created_at timestamptz not null default now(),
   unique nulls not distinct (company_id, kind, name)
 );
@@ -42,7 +46,7 @@ create table app.user (
   role_id uuid references app.role (id),
   all_branches boolean not null default false, -- otherwise only those in app.user_branch
   status text not null default 'invited' check (status in ('invited', 'active', 'off', 'paused')), -- paused: over the plan
-  name text not null check (pg_catalog.length(pg_catalog.btrim(name)) between 1 and 100),
+  name app.name not null,
   -- One person can work for two lenders with one address, and has a row at each.
   email text not null check (email = pg_catalog.lower(email) and email ~ '^[^@[:space:]]+@[^@[:space:]]+$'
     and pg_catalog.length(email) <= 254),
@@ -81,11 +85,14 @@ end;
 $$;
 create trigger role_of_the_same_lender before insert or update of role_id, company_id on app.user
   for each row execute function private.check_users_role();
+-- And a role stays with its lender, or its users would have another lender's.
+create trigger stays_with_its_lender before update of company_id on app.role
+  for each row execute function private.forbid_change();
 
 -- CredTeller's own people. A main admin has everything without a line for it. The four rights are given one by one.
 create table app.staff_role (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique check (pg_catalog.length(pg_catalog.btrim(name)) between 1 and 60),
+  name app.name not null unique,
   is_main_admin boolean not null default false,
   can_see_full_nin boolean not null default false,
   can_suspend_lender boolean not null default false,
@@ -106,7 +113,7 @@ create table app.staff_user (
   id uuid primary key default gen_random_uuid(),
   role_id uuid not null references app.staff_role (id),
   status text not null default 'invited' check (status in ('invited', 'active', 'off')),
-  name text not null check (pg_catalog.length(pg_catalog.btrim(name)) between 1 and 100),
+  name app.name not null,
   email text not null unique check (email = pg_catalog.lower(email) and email ~ '^[^@[:space:]]+@[^@[:space:]]+$'
     and pg_catalog.length(email) <= 254),
   created_at timestamptz not null default now()
@@ -134,26 +141,12 @@ as $$
 $$;
 grant execute on function private.my_branches() to ct_lender;
 
--- What everyone who is signed in may see: their business, their branches, and the names of the people they work with. An
--- address to sign in with is in none of the columns.
-grant usage on schema app to ct_lender, ct_staff;
-create policy lender on app.company for select to ct_lender using (id = (select private.company_id()));
-grant select (id, legal_name) on app.company to ct_lender;
+-- A user sees the branches they work in. The rest is for functions only, until an item needs more: who has which role, or is
+-- turned off, is the owner's to know, and an address to sign in with is nobody's.
+grant usage on schema app to ct_lender;
 create policy lender on app.branch for select to ct_lender
   using (company_id = (select private.company_id()) and id in (select private.my_branches()));
 grant select (id, company_id, name) on app.branch to ct_lender;
-create policy lender on app.role for select to ct_lender
-  using (company_id is null or company_id = (select private.company_id()));
-grant select (id, company_id, kind, name) on app.role to ct_lender;
-create policy lender on app.user for select to ct_lender using (company_id = (select private.company_id()));
-grant select (id, company_id, is_owner, role_id, status, name) on app.user to ct_lender;
-
--- Staff see themselves, and who can give them another role.
-create policy staff on app.staff_role for select to ct_staff using (true);
-grant select (id, name, is_main_admin) on app.staff_role to ct_staff;
-create policy staff on app.staff_user for select to ct_staff
-  using (id = (select private.actor_id()) or role_id in (select r.id from app.staff_role r where r.is_main_admin));
-grant select (id, role_id, status, name) on app.staff_user to ct_staff;
 
 -- The ready-made roles.
 with ready (kind, name, levels) as (values

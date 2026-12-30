@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(49);
+select plan(41);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 -- Runs a query as one person, and gives back its answer or the error's code.
@@ -57,45 +57,30 @@ create function pg_temp.other(p_sql text) returns text language sql as $$
 create function pg_temp.staff(p_sql text) returns text language sql as $$
   select pg_temp.as_person('ct_staff', null, '6f1e1c1e-0000-4000-8000-0000000000e2', p_sql) $$;
 
--- A lender sees their own.
-select is(pg_temp.owner('select string_agg(legal_name, '','') from app.company'), 'Kato Quick Loans', 'an owner sees their business');
-select is(pg_temp.owner('select string_agg(name, '','' order by name) from app.branch'), 'Ishaka,Mbarara', 'and all its branches');
-select is(pg_temp.owner('select string_agg(name, '','' order by name) from app.user'), 'Brian Kato,Patience Atuhaire', 'and its people');
-select is(pg_temp.owner('select string_agg(name, '','') from app.role where company_id is not null'), 'Field team', 'and its own roles');
-select is(pg_temp.owner('select count(*) from app.role where company_id is null'), '6', 'next to the ready-made ones');
-
--- Another branch.
-select is(pg_temp.cashier('select string_agg(name, '','') from app.branch'), 'Mbarara', 'a cashier sees the branch they work in, and no other');
-update app.user set status = 'off' where name = 'Patience Atuhaire';
-select is(pg_temp.cashier('select string_agg(name, '','') from app.branch'), null, 'and none once they are turned off');
-update app.user set status = 'active' where name = 'Patience Atuhaire';
+-- A lender sees their own branches, a cashier the one they work in, and another lender none of them.
+select is(pg_temp.owner('select string_agg(name, '','' order by name) from app.branch'), 'Ishaka,Mbarara', 'an owner sees every branch of theirs');
+select is(pg_temp.cashier('select string_agg(name, '','') from app.branch'), 'Mbarara', 'a cashier the one they work in');
+select is(pg_temp.cashier('select count(*) from private.my_branches()'), '1', 'which is the only one that is theirs');
+select is(pg_temp.other('select string_agg(name, '','') from app.branch'), 'Kampala', 'another lender only their own');
+select is(pg_temp.as_person('ct_lender', null, null, q), '0', 'someone who isn''t signed in none')
+from unnest(array['select count(*) from app.branch', 'select count(*) from private.my_branches()']) q;
 select is(
-  pg_temp.as_person('ct_lender', '6f1e1c1e-0000-4000-8000-000000000002', '6f1e1c1e-0000-4000-8000-00000000000a',
-    'select string_agg(name, '','') from app.branch'),
-  null, 'someone of another lender has no branch here, whatever the request says');
+  pg_temp.as_person('ct_lender', '6f1e1c1e-0000-4000-8000-000000000002', '6f1e1c1e-0000-4000-8000-00000000000a', q), '0',
+  'nor someone of another lender, whatever the request says')
+from unnest(array['select count(*) from app.branch', 'select count(*) from private.my_branches()']) q;
+create function pg_temp.cashier_who_is(p_status text) returns text language sql as $$
+  update app.user set status = p_status where name = 'Patience Atuhaire';
+  select pg_temp.cashier('select count(*) from app.branch') $$;
+select is(pg_temp.cashier_who_is(s), '0', format('nor someone who is %s', s)) from unnest(array['invited', 'paused', 'off']) s;
+select is(pg_temp.cashier_who_is('active'), '1', '(and back)');
 
--- Another lender.
-select is(pg_temp.other('select string_agg(legal_name, '','') from app.company'), 'Ntinda Small Loans', 'another lender sees only theirs');
-select is(pg_temp.other('select string_agg(name, '','') from app.branch'), 'Kampala', 'their branches');
-select is(pg_temp.other('select string_agg(name, '','') from app.user'), 'Ritah Nankya', 'their people');
-select is(pg_temp.other('select string_agg(name, '','') from app.role where company_id is not null'), 'Helper', 'and their roles');
-select is(pg_temp.as_person('ct_lender', null, null, format('select count(*) from app.%I', t)), '0', format('nobody signed in: no %s', t))
-from unnest(array['company', 'branch', 'user']) t;
-
--- An address to sign in with, and what each role may do, are for functions only.
-select is(pg_temp.owner('select email from app.user limit 1'), '42501', 'no request reads an address of a user');
-select is(pg_temp.owner('select count(*) from app.role_permission'), '42501', 'nor the levels');
-select is(pg_temp.owner('select count(*) from app.user_branch'), '42501', 'nor who works where');
-select is(pg_temp.staff('select email from app.staff_user limit 1'), '42501', 'nor an address of staff');
-
--- Staff.
-select is(pg_temp.staff('select string_agg(name, '','' order by name) from app.staff_user'), 'Peace Akello,Sarah Nambi',
-  'staff see themselves and the main admins');
-select is(pg_temp.staff('select count(*) from app.staff_role'), '7', 'and the names of the roles');
-select is(pg_temp.staff(format('select count(*) from app.%I', t)), '42501', format('staff read nothing of a lender yet: %s', t))
-from unnest(array['company', 'branch', 'role', 'role_permission', 'user', 'user_branch']) t;
-select is(pg_temp.owner(format('select count(*) from app.%I', t)), '42501', format('a lender reads nothing of staff: %s', t))
-from unnest(array['staff_role', 'staff_role_permission', 'staff_user']) t;
+-- The rest is for functions: who has which role is the owner's to know, and staff and lenders know nothing of each other.
+select is(pg_temp.owner('select created_at from app.branch limit 1'), '42501', 'not even the rest of a branch');
+select results_eq(
+  $$select format('%s %s %s', r, t.table_name, c.column_name) collate "default" from information_schema.columns c
+      join information_schema.tables t using (table_schema, table_name), unnest(array['ct_lender', 'ct_staff']) r
+    where c.table_schema = 'app' and has_column_privilege(r, format('app.%I', c.table_name), c.column_name, 'select') order by 1$$,
+  array['ct_lender branch company_id', 'ct_lender branch id', 'ct_lender branch name'], 'this is all that anyone reads');
 
 -- Everyone else, and writing.
 select is_empty(
@@ -131,6 +116,12 @@ select throws_ok(
   '23505', null, 'two owners');
 select throws_ok(
   $$update app.user set role_id = '6f1e1c1e-0000-4000-8000-0000000000c1' where is_owner$$, '23514', null, 'an owner with a role');
+select throws_ok(
+  $$update app.role set company_id = '6f1e1c1e-0000-4000-8000-000000000002' where name = 'Field team'$$,
+  'P0001', 'NOT_ALLOWED', 'a role that moves to another lender, with its users');
+select throws_ok(
+  $$update app.role set company_id = '6f1e1c1e-0000-4000-8000-000000000002' where name = 'Cashier'$$,
+  'P0001', 'NOT_ALLOWED', 'or a ready-made one that becomes a lender''s');
 select throws_ok($$update app.user set role_id = null where not is_owner$$, '23514', null, 'someone else without one');
 select throws_ok($$update app.user set status = 'off' where is_owner$$, '23514', null, 'an owner who is turned off');
 select throws_ok(
@@ -143,6 +134,8 @@ select throws_ok(
   pg_temp.add_user(format($$role_id) values ('6f1e1c1e-0000-4000-8000-000000000001', 'X', %L, '6f1e1c1e-0000-4000-8000-0000000000c1'$$, bad)),
   '23514', null, format('the address "%s"', bad))
 from unnest(array['Brian@example.com', 'brian', 'a b@example.com']) bad;
+select throws_ok(format('update app.company set legal_name = %L', bad), '23514', null, format('the name "%s"', replace(replace(bad, E'\r', '\r'), E'\n', '\n')))
+from unnest(array['', ' ', E'\t\n', E'Kato\r\nBcc: someone@example.com', ' Kato', repeat('x', 201)]) bad;
 select throws_ok(
   $$insert into app.user_branch values ('6f1e1c1e-0000-4000-8000-000000000001', '6f1e1c1e-0000-4000-8000-00000000000b', '6f1e1c1e-0000-4000-8000-0000000000b3')$$,
   '23503', null, 'a user in another lender''s branch');

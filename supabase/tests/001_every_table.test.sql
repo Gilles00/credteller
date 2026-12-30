@@ -2,22 +2,32 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(10);
+select plan(11);
 
 select is_empty('select private.tables_without_rls()', 'row-level security is on and forced on every table');
 
 create table app.forgotten (id uuid primary key);
 select results_eq('select private.tables_without_rls()', array['app.forgotten'], 'a table without it is found');
 
+-- Also a right on one column only.
+create function pg_temp.reached(p_schemas text[], p_roles text[]) returns setof text language sql as $$
+  select format('%s %I.%I', r, n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace, unnest(p_roles) r
+  where n.nspname = any (p_schemas) and c.relkind in ('r', 'p', 'v', 'm')
+    and (has_any_column_privilege(r, c.oid, 'select, insert, update, references')
+      or has_table_privilege(r, c.oid, 'delete, truncate, trigger'))
+$$;
 select is_empty(
-  $$select table_schema || '.' || table_name from information_schema.role_table_grants
-    where table_schema in ('app', 'register', 'private', 'audit')
-      and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role', 'ct_public', 'credteller_api')$$,
+  $$select pg_temp.reached(array['app', 'register', 'private', 'audit'],
+    array['public', 'anon', 'authenticated', 'service_role', 'ct_public', 'credteller_api'])$$,
   'nothing is granted to everyone, to visitors or to Supabase''s own API roles');
 select is_empty(
-  $$select table_schema || '.' || table_name from information_schema.role_table_grants
-    where table_schema = 'register' and grantee in ('ct_lender', 'ct_borrower', 'ct_staff')$$,
-  'nobody reads the register directly');
+  $$select pg_temp.reached(array['register', 'private'], array['ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker'])$$,
+  'nobody reads the register directly, nor sessions, codes and background work');
+create table private.careless (id int, secret text);
+grant select (id) on private.careless to ct_staff;
+select results_eq(
+  $$select pg_temp.reached(array['private'], array['ct_lender', 'ct_staff'])$$, array['ct_staff private.careless'], 'a right on one column is found');
+drop table private.careless;
 select is_empty(
   $$select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
