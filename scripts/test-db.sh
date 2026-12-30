@@ -19,7 +19,7 @@ for file in "$ROOT"/supabase/tests/*.sql; do
   planned=$(grep -oP '^1\.\.\K\d+' <<<"$result" || echo 0)
   passed=$(grep -c '^ok ' <<<"$result" || true)
   echo "$(basename "$file"): $passed of $planned"
-  [[ $passed -eq $planned && $planned -gt 0 ]] || { grep -vE '^(ok |1\.\.|$)' <<<"$result"; failed=1; }
+  [[ $passed -eq $planned && $planned -gt 0 && $result != *'not ok '* ]] || { grep -vE '^(ok |1\.\.|$)' <<<"$result"; failed=1; }
 done
 [[ $failed -eq 0 ]] || exit 1
 

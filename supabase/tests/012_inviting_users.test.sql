@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(112);
+select plan(114);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -216,8 +216,12 @@ begin
   perform set_config('ct.company_id', p_company, true);
   return private.put_message(case when p_kind like '%invitation' then 'send_notice' else 'send_code' end, p_kind, 'victim@example.com', '{}', '15 minutes');
 end $$;
-create function pg_temp.sends(p_id uuid) returns text language sql as $$
-  select coalesce((select 'sent' from private.message_to_send(p_id, 2, 1000)), (select reason from private.message where id = p_id)) $$;
+-- In two statements: one alone doesn't see what the function in it wrote.
+create function pg_temp.sends(p_id uuid) returns text language plpgsql as $$
+begin
+  if exists (select 1 from private.message_to_send(p_id, 2, 1000)) then return 'sent'; end if;
+  return (select reason from private.message where id = p_id);
+end $$;
 select pg_temp.sends(pg_temp.puts('invitation', pg_temp.id('01')::text)) from generate_series(1, 2);
 select is(pg_temp.sends(pg_temp.puts('invitation', pg_temp.id('01')::text)), 'too_many', 'one lender sends only so many to one address');
 select is(pg_temp.sends(pg_temp.puts('invitation', pg_temp.id('02')::text)), 'sent', 'which another lender doesn''t notice');
