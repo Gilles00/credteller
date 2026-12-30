@@ -116,7 +116,7 @@ For the owner only, who is asked again first. The owner has no role in the table
 
 - `private.save_role` makes a role, or changes one. A ready-made role is the same for every lender, so the first change makes a copy for this lender
   (`app.role.made_from`) and gives it to everyone there who had the ready-made one, also who is off. The ready-made one is hidden for that lender while there is a copy.
-  A lender has at most 50 roles of their own.
+  Who has 50 of their own makes no new one, and can still change the ready-made ones.
 - A role only gets features of the plan (`private.features_of`, which M7 changes together with `in_the_plan` in
   `credteller/core/access.py`). What the plan lost keeps its level and doesn't work: each request looks at the plan too.
 - `private.take_role_away` takes away one of the lender's own, when nobody has it. Who is off counts too, because they have it again when they are turned on. After
