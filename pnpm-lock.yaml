@@ -280,6 +280,9 @@ importers:
 
   apps/console:
     dependencies:
+      '@credteller/account':
+        specifier: workspace:*
+        version: link:../../packages/account
       '@credteller/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client

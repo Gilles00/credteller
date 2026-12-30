@@ -35,9 +35,10 @@ export default tseslint.config(
       ],
     },
   },
-  // What an app asks is checked against the contract only when it goes through the client.
+  // What an app asks is checked against the contract only when it goes through the client. The pages to sign in are a part of the
+  // apps too.
   {
-    files: ['apps/**/*.{ts,tsx}'],
+    files: ['apps/**/*.{ts,tsx}', 'packages/account/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     rules: {
       'no-restricted-globals': [

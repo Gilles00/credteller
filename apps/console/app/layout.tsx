@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
+import { AlwaysAnew, DataProvider } from '@credteller/account';
+
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -16,7 +18,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await connection();
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AlwaysAnew />
+        <DataProvider>{children}</DataProvider>
+      </body>
     </html>
   );
 }

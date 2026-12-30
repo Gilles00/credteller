@@ -11,6 +11,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@credteller/account": "workspace:*",
     "@credteller/api-client": "workspace:*",
     "@credteller/core": "workspace:*",
     "@credteller/ui": "workspace:*",

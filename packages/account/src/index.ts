@@ -3,6 +3,7 @@
 export { AfterCode, type StepProps } from './after-code.tsx';
 export { AlwaysAnew } from './always-anew.tsx';
 export { api } from './api.ts';
+export { useChosenPassword, type ChosenPassword } from './chosen-password.tsx';
 export { useCodeByEmail } from './code-by-email.tsx';
 export { CodePage } from './code-page.tsx';
 export { DataProvider, useRead, type Read } from './data.tsx';
