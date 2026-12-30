@@ -69,6 +69,8 @@ class ApiView(APIView):
     own_transactions: ClassVar[str | None] = None
     # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
     from_anywhere: ClassVar[str | None] = None
+    # For a visitor's endpoint that belongs to one app: its name in settings.APP_ORIGINS. Without it, each may ask.
+    only_app: ClassVar[str | None] = None
 
     # Only for signing out: it takes away the session that every other request holds on to.
     ends_session: ClassVar[bool] = False
@@ -126,7 +128,8 @@ class ApiView(APIView):
     def _check_origin(self, request: HttpRequest) -> None:
         if self.access is Access.CLOCK or self.from_anywhere:
             return
-        if not comes_from(request, [settings.APP_ORIGINS[app] for app in APPS.get(self.access, settings.APP_ORIGINS)]):
+        apps = (self.only_app,) if self.only_app else APPS.get(self.access, settings.APP_ORIGINS)
+        if not comes_from(request, [settings.APP_ORIGINS[app] for app in apps]):
             raise ApiError("NOT_ALLOWED")
 
     def _count_visitor(self, request: HttpRequest) -> None:

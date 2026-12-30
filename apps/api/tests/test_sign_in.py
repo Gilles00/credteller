@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
 from typing import Any
 
 import psycopg
@@ -483,3 +484,87 @@ def test_another_site_can_not_sign_someone_in(path: str) -> None:
     for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Origin": "https://example.com"}, {}):
         answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers=headers)
         assert (answer.status_code, answer.json()["code"]) == (403, "NOT_ALLOWED")
+
+
+def test_an_old_browser_signs_in_only_from_its_own_app(settings: Any) -> None:
+    paths = ["sign-in", "sign-in/code", "sign-in/link", "forgot-password", "new-password"]
+    for path in [*paths, "sign-in/business", *(f"staff/{path}" for path in paths)]:
+        app = "console" if path.startswith("staff") else "lender"
+        for other_app, origin in settings.APP_ORIGINS.items():
+            answer = Browser().post(f"/v1/{path}", {}, content_type="application/json", headers={"Origin": origin})
+            assert answer.status_code == (422 if other_app == app else 403)
+
+
+# What a stranger could use up.
+
+
+def test_nobody_holds_a_connection_while_a_password_is_looked_at(
+    post: Company, with_password: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = []
+
+    def looks(name: str, module: Any) -> None:
+        real = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda *given: held.append((name, connection.connection)) or real(*given))
+
+    looks("which", sign_in)
+    looks("check_new", sign_in)
+    looks("hash_of", sign_in)
+    browser = Browser()
+    browser.ask("sign-in", email="brian@example.com", password="not this 1")
+    browser.ask("forgot-password", email="brian@example.com")
+    browser.ask("sign-in/code", code=emailed(post)[0])
+    assert browser.next("new-password", password=NEW) == "signed_in"
+    assert held == [("which", None), ("check_new", None), ("hash_of", None)]
+
+
+def test_nothing_slow_is_done_for_a_browser_that_may_not_set_a_password(
+    post: Company, with_password: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sign_in, "check_new", None)
+    monkeypatch.setattr(sign_in, "hash_of", None)
+    made_up, waiting, only_in = Browser(), Browser(), Browser()
+    made_up.cookies[BROWSER] = "A" * 43
+    assert made_up.next("new-password", password=NEW) == OUT
+    waiting.ask("forgot-password", email="brian@example.com")
+    assert waiting.next("new-password", password=NEW) == OUT
+    only_in.ask("sign-in", email="patience@example.com")
+    only_in.ask("sign-in/code", code=emailed(post)[0])
+    assert only_in.next("new-password", password=NEW) == OUT
+
+
+def test_a_right_password_is_no_wrong_try_when_the_rest_fails(
+    with_password: None, admin_db: Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wrong = "select coalesce(max(wrong), 0) from private.sign_in_try"
+    admin_db.execute("select pgmq.send('codes', '{}') from generate_series(1, 500)")
+    busy = [Browser().next("sign-in", email="brian@example.com", password=PASSWORD) for _ in range(6)]
+    assert busy == [(503, "UNAVAILABLE")] * 6
+    assert admin_db.execute(wrong).fetchone() == (0,)
+    monkeypatch.setattr(passwords, "_ROOM_SECONDS", 0.01)
+    monkeypatch.setattr(passwords, "_ROOM", BoundedSemaphore(1))
+    with passwords._ROOM:
+        for given in (PASSWORD, "not this 1"):
+            answer = Browser().next("sign-in", email="brian@example.com", password=given)
+            assert answer == (503, "UNAVAILABLE")
+    assert admin_db.execute(wrong).fetchone() == (0,), "nobody looked at it"
+
+
+def test_what_was_asked_for_an_address_does_not_show_who_got_in(post: Company, admin_db: Admin) -> None:
+    asked = "select coalesce(sum(hits), 0) from private.rate_limit where name = 'sign_in_for_one'"
+    browser = Browser()
+    browser.ask("sign-in", email="patience@example.com")
+    assert admin_db.execute(asked).fetchone() == (1,)
+    assert browser.next("sign-in/code", code=emailed(post)[0]) == "signed_in"
+    assert admin_db.execute(asked).fetchone() == (0,)
+
+
+def test_each_message_says_from_which_internet_address_and_never_the_address(admin_db: Admin) -> None:
+    one, two = Browser(), Browser()
+    one.ask("sign-in", email="patience@example.com")
+    one.ask("sign-in", email="ruth@example.com")
+    two.ask("sign-in", email=NOBODY)
+    found = admin_db.execute("select visitor from private.message order by created_at").fetchall()
+    first, second, third = [str(visitor) for (visitor,) in found]
+    assert first == second != third
+    assert re.fullmatch("[0-9a-f]{64}", third)

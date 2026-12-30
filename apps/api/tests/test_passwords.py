@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from threading import BoundedSemaphore
 from uuid import UUID
 
 import pytest
@@ -102,6 +103,19 @@ def test_with_nobody_to_compare_the_same_work_is_done(monkeypatch: pytest.Monkey
     assert (with_somebody, len(rounds)) == (1, 2)
 
 
+def test_who_finds_no_room_hears_it_and_the_next_has_room(monkeypatch: pytest.MonkeyPatch) -> None:
+    room = BoundedSemaphore(1)
+    monkeypatch.setattr(passwords, "_ROOM", room)
+    monkeypatch.setattr(passwords, "_ROOM_SECONDS", 0.01)
+    kept = hash_of(GOOD)
+    with room:
+        for work in (lambda: hash_of(GOOD), lambda: which(GOOD, []), lambda: which(GOOD, [(BRIAN, kept)])):
+            with pytest.raises(ApiError) as no_room:
+                work()
+            assert no_room.value.code == "UNAVAILABLE"
+    assert which(GOOD, [(BRIAN, kept)]) == [BRIAN]
+
+
 @pytest.mark.parametrize(
     ("kind", "password", "missing"),
     [
@@ -112,6 +126,8 @@ def test_with_nobody_to_compare_the_same_work_is_done(monkeypatch: pytest.Monkey
         ("staff", "elevenchar1", ["At least 12 characters."]),
         # Eight signs on the screen that are seven once the accent joins its letter.
         ("lender", "cafe\u0301 12", ["At least 8 characters."]),
+        # Two signs, of which one stands for eighteen letters.
+        ("staff", "\ufdfa1", ["At least 12 characters."]),
     ],
 )
 def test_a_password_that_is_too_easy(
