@@ -27,6 +27,7 @@ export interface AfterCodeProps {
 /** What comes after a right code: in, or first which business. */
 export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProps): ReactNode {
   const [businesses, setBusinesses] = useState<NextStep['businesses']>([]);
+  const [ticket, setTicket] = useState<string>();
   const goOn: GoOn = (step) => {
     if (step.next === 'signed_in') {
       // Loads the app anew, so that nothing that was typed here, and nothing of who was in before, stays in memory.
@@ -34,6 +35,7 @@ export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProp
       return 'leaving';
     }
     setBusinesses(step.businesses);
+    setTicket(step.ticket);
     return undefined;
   };
   if (businesses.length === 0) return children(goOn);
@@ -42,18 +44,27 @@ export function AfterCode({ to, onRestart, oneAtATime, children }: AfterCodeProp
     setBusinesses([]);
     onRestart();
   };
-  return <ChooseBusiness businesses={businesses} goOn={goOn} onRestart={restart} oneAtATime={oneAtATime} />;
+  const same = { goOn, onRestart: restart, oneAtATime };
+  return <ChooseBusiness businesses={businesses} ticket={ticket} {...same} />;
 }
 
 interface ChooseBusinessProps {
   businesses: NextStep['businesses'];
+  /** It came with the right code, and the API needs it back. */
+  ticket: string | undefined;
   goOn: GoOn;
   onRestart: () => void;
   oneAtATime: OneAtATime;
 }
 
 /** For who works at more than one (Q31). Not drawn in Figma: the option cards of Lender sign-up 7, on this page. */
-function ChooseBusiness({ businesses, goOn, onRestart, oneAtATime: [busy, run] }: ChooseBusinessProps): ReactNode {
+function ChooseBusiness({
+  businesses,
+  ticket,
+  goOn,
+  onRestart,
+  oneAtATime: [busy, run],
+}: ChooseBusinessProps): ReactNode {
   const [id, setId] = useState('');
   const [missing, setMissing] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
@@ -71,7 +82,7 @@ function ChooseBusiness({ businesses, goOn, onRestart, oneAtATime: [busy, run] }
         setMissing(id === '');
         if (id === '') return;
         run(async () => {
-          const answer = await api('signInBusiness', { body: { id } });
+          const answer = await api('signInBusiness', { body: { id, ...(ticket ? { ticket } : {}) } });
           if (answer.ok) return goOn(answer.data);
           setTrouble(troubleOf(answer));
           return undefined;

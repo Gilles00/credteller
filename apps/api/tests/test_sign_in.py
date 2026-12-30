@@ -79,7 +79,7 @@ class Browser(Client):
         super().__init__(REMOTE_ADDR=f"198.51.100.{Browser.count % 250 + 1}")
 
     def ask(self, path: str, **body: object) -> Any:
-        if self.ticket and path.endswith("new-password"):
+        if self.ticket and path.endswith(("new-password", "sign-in/business", "app/new")):
             body = {"ticket": self.ticket, **body}
         answer = self.post(f"/v1/{path}", body, content_type="application/json", headers=OWN)
         if answer.status_code == 200:
@@ -203,7 +203,11 @@ def test_someone_with_two_lenders_chooses(post: Company, admin_db: Admin) -> Non
     assert COOKIE not in browser.cookies
     [(stranger,)] = admin_db.execute("select id::text from app.user where name = 'Ritah Nankya'")
     assert browser.next("sign-in/business", id=stranger) == OUT
-    assert browser.next("sign-in/business", id=second) == "signed_in"
+    # Whoever knows the id and uses this browser next doesn't have what the page got with the code.
+    browser.ticket, ticket = None, browser.ticket
+    assert browser.next("sign-in/business", id=second) == OUT
+    assert browser.next("sign-in/business", id=second, ticket="x" * 64) == OUT
+    assert browser.next("sign-in/business", id=second, ticket=ticket) == "signed_in"
     assert browser.get("/v1/me").status_code == 200
     assert browser.next("sign-in/business", id=second) == OUT
 
