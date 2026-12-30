@@ -11,8 +11,10 @@ from django.http import HttpRequest
 
 
 def comes_from(request: HttpRequest, origins: Collection[str]) -> bool:
-    """`Sec-Fetch-Site` when the browser sends it, and `Origin` for an old one. Neither of the two: no."""
-    site = request.headers.get("Sec-Fetch-Site")
-    if site is not None:
-        return site == "same-origin"
-    return request.headers.get("Origin") in origins
+    """`Sec-Fetch-Site` when the browser sends it, which doesn't say which app it is. `Origin` does, so when it is there it
+    has to be right too, and for an old browser it is enough. Neither of the two: no.
+    """
+    site, origin = request.headers.get("Sec-Fetch-Site"), request.headers.get("Origin")
+    if origin is not None and origin not in origins:
+        return False
+    return origin is not None if site is None else site == "same-origin"

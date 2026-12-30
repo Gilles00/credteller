@@ -42,7 +42,7 @@ and authenticator codes follow the standard (RFC 6238).
 
 ## Requests from other sites
 
-A request that changes something must have `Sec-Fetch-Site: same-origin`, or an `Origin` that is the app itself, and be JSON.
+A request that changes something must have `Sec-Fetch-Site: same-origin`, or an `Origin` that is the app itself, and be JSON. An `Origin` of anywhere else is refused, whatever the first says.
 Together with `SameSite` this replaces Django's form token. A browser that sends neither header is refused. This is looked at before anything else
 (`credteller/core/origin.py`), for every endpoint. One that has to take a change from elsewhere says in `from_anywhere` why that does no harm.
 

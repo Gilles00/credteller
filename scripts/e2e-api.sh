@@ -34,6 +34,8 @@ name=$(psql -X -A -t -d "$ADMIN" -c "select shobj_description(oid, 'pg_database'
 
 cd "$ROOT/apps/api"
 export DJANGO_SETTINGS_MODULE=credteller.settings.dev
+# The website, the lender app and the console, on the ports of apps/*/playwright.config.ts.
+export APP_ORIGINS="http://localhost:3100 http://localhost:3101 http://localhost:3102"
 password=$(uv run --locked python -c 'import secrets; print(secrets.token_hex(32))')
 psql -X -q -v ON_ERROR_STOP=1 -d "$ADMIN" -v password="$password" <<<"alter role credteller_api password :'password'"
 hash=$(uv run --locked python -c 'import django; django.setup()
