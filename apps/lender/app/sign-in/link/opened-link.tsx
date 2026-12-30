@@ -54,7 +54,9 @@ export function OpenedLink(): ReactNode {
             });
           }}
         >
-          <p className="ct-body-default text-text-secondary">You opened the link, so there is no code to type.</p>
+          {ended ? null : (
+            <p className="ct-body-default text-text-secondary">You opened the link, so there is no code to type.</p>
+          )}
           {ended ? (
             <Banner tone="error" title="That link doesn't work">
               It works once, for 15 minutes, and only in the browser where you asked for it. You can type the code there
