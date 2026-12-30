@@ -92,6 +92,13 @@ def test_a_main_admin_sets_up_the_app_the_first_time(post: Company, capfd: pytes
     assert browser.next("staff/sign-in/app", code="123456") == OUT
     assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "set_up_app"
     assert browser.get("/v1/staff/me").status_code == 401
+    # Whoever uses this browser next doesn't have what the page got with the code, and gets no app of their own.
+    browser.ticket, ticket = None, browser.ticket
+    assert browser.next("staff/sign-in/app/new") == OUT
+    assert browser.next("staff/sign-in/app/new", ticket="x" * 64) == OUT
+    empty = browser.post("/v1/staff/sign-in/app/new", "", content_type="application/json", headers=OWN)
+    assert (empty.status_code, empty.json()["code"]) == OUT, "without a body"
+    browser.ticket = ticket
     shown = browser.ask("staff/sign-in/app/new")
     assert browser.ask("staff/sign-in/app/new").json() == shown.json()
     assert shown.headers["Cache-Control"] == "no-store"

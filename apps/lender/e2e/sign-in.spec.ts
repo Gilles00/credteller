@@ -6,6 +6,7 @@ import {
   KATO,
   NTINDA,
   OWNER,
+  TICKET,
   answers,
   axe,
   button,
@@ -285,7 +286,22 @@ test('who works at two businesses chooses one', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await button(page, 'Continue').click();
   await expect(page).toHaveURL('/');
-  expect(chosen).toEqual([{ id: NTINDA }, { id: NTINDA }]);
+  const body = { id: NTINDA, ticket: TICKET };
+  expect(chosen).toEqual([body, body]);
+});
+
+test('choosing a business ends 15 minutes after the code', async ({ page }) => {
+  await page.clock.install();
+  await answers(page, 'sign-in', next('code'));
+  await answers(page, 'sign-in/code', next('choose', [{ id: NTINDA, name: 'Ntinda Small Loans' }]));
+  await toTheCode(page);
+  await code(page).fill('482193');
+  await button(page, 'Sign in').click();
+  await page.clock.runFor(14 * 60_000);
+  await expect(title(page, 'Choose a business')).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(page.getByText('That code has ended')).toBeVisible();
+  await expect(page.getByLabel('Your email')).toBeVisible();
 });
 
 test('the address never leads to another site', async ({ page }) => {

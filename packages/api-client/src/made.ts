@@ -46,6 +46,8 @@ export type OpenedLink = {
 export type ChosenBusiness = {
   /** One of `businesses` */
   readonly id: string;
+  /** The one that came with `choose`. Without it the answer is CODE_ENDED */
+  readonly ticket?: string;
 };
 
 export type NewPassword = {
@@ -62,7 +64,12 @@ export type NextStep = {
     readonly id: string;
     readonly name: string;
   }[];
-  /** Only with `new_password`, which needs it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the page is gone */
+  /** Only with `new_password`, `choose` and `set_up_app`, which need it back. An app keeps it in the memory of the page and nowhere else, so that nobody goes on from there once the page is gone */
+  readonly ticket?: string;
+};
+
+export type Ticket = {
+  /** The one that came with `set_up_app`. Without it the answer is CODE_ENDED */
   readonly ticket?: string;
 };
 
@@ -304,6 +311,7 @@ export interface Calls {
   };
   /** What the authenticator app of a main admin has to scan */
   readonly staffNewApp: {
+    readonly body?: Ticket;
     readonly answer: NewApp;
   };
   /** A lender's user is asked again, before something important */

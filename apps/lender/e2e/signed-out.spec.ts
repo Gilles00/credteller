@@ -130,8 +130,30 @@ test('who goes back after someone was signed out finds nothing of them, also wit
 
 test('a refusal takes away what was read before', async ({ page }) => {
   await thenLoans(page, problem(403, 'NOT_ALLOWED'));
-  await expect(page.getByRole('heading', { name: "We couldn't load this page" })).toBeVisible();
+  const failed = page.getByRole('heading', { name: "We couldn't load this page" });
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(failed).toBeVisible();
   await shell(page);
+  // And it doesn't come back when the internet goes.
+  await page.route('**/api/v1/me', (route) => route.abort());
+  await again.click();
+  await expect(page.getByText('Check your internet.')).toBeVisible({ timeout: 10_000 });
+  await shell(page);
+  // Someone else still gets the app anew.
+  await page.route('**/api/v1/me', (route) => route.fulfill({ json: CASHIER }));
+  await again.click();
+  await expect(page.locator('html[data-before]')).toHaveCount(0);
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Borrowers' })).toBeVisible();
+});
+
+test('an error on our side leaves the page as it is', async ({ page }) => {
+  const answered = page.waitForResponse((response) => response.url().endsWith('/me') && response.status() === 500);
+  await thenLoans(page, problem(500, 'INTERNAL'));
+  await answered;
+  await expect(title(page, 'Loans')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByText('This page is being built.')).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Loans', exact: true })).toBeVisible();
 });
 
 test('someone else at the same browser gets the app anew', async ({ page }) => {

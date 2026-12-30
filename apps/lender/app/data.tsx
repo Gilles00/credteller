@@ -6,6 +6,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  type Query,
   type QueryKey,
 } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
@@ -15,8 +16,8 @@ import type { Answer, Failure } from '@credteller/api-client';
 
 import { signInFrom } from './sign-in-from.ts';
 
-// The one place for what the app has from the API. A page asks with `useRead`, and shows `Loading` while there is no `data`
-// and `DidNotLoad` when there is an `error`. What was read once shows at once the next time, and is read anew behind it.
+// The one place for what the app has from the API. A page asks with `useRead`, and shows `Loading` while there is no `data`,
+// or `DidNotLoad` when there is an `error` instead. What was read once shows at once the next time, and is read anew behind it.
 
 /** An answer that isn't what was asked for, as the library wants it: an error. */
 export class Refused extends Error {
@@ -38,6 +39,15 @@ const mayPass = (error: Error): error is Refused => error instanceof Refused && 
 // Milliseconds. Who waited that long for nothing gets a button, and isn't left waiting for the next try.
 const SLOW = 10_000;
 
+// It isn't theirs, or not any more. Any other error leaves on the screen what was read before.
+const REFUSALS: readonly Failure['code'][] = ['NOT_SIGNED_IN', 'NOT_ALLOWED', 'NOT_FOUND'];
+
+/** What was read before goes out of memory, so that a later error can't bring it back. */
+function forget(error: Error, query: Query<unknown, unknown, unknown>): void {
+  if (error instanceof Refused && REFUSALS.includes(error.failure.code))
+    query.setState({ data: undefined, dataUpdatedAt: 0 });
+}
+
 /** Whatever was asked: who isn't signed in any more goes to sign in, and then back to where they were. */
 function toSignIn(error: Error): void {
   if (!(error instanceof Refused) || error.failure.code !== 'NOT_SIGNED_IN') return;
@@ -47,7 +57,12 @@ function toSignIn(error: Error): void {
 
 const newClient = (): QueryClient =>
   new QueryClient({
-    queryCache: new QueryCache({ onError: toSignIn }),
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        forget(error, query);
+        toSignIn(error);
+      },
+    }),
     mutationCache: new MutationCache({ onError: toSignIn }),
     defaultOptions: {
       queries: {
@@ -90,10 +105,5 @@ export function useRead<T>(key: QueryKey, ask: (signal: AbortSignal) => Promise<
       return answer.data;
     },
   });
-  return {
-    // What was read before stays on the screen while nobody answers. A refusal takes it away: it may not be theirs any more.
-    data: error && !mayPass(error) ? undefined : data,
-    error,
-    refetch: () => void refetch(),
-  };
+  return { data, error, refetch: () => void refetch() };
 }

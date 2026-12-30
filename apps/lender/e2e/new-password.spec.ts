@@ -140,6 +140,8 @@ test('back from a new password opens the start, and the code that was used is no
 test('a page that the browser kept whole opens anew, without what was typed', async ({ page }) => {
   await toTheNewPassword(page);
   await first(page).fill('horse battery 9');
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await expect(page.locator('body')).toBeHidden();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   await expect(title(page, 'Forgot your password?')).toBeVisible();
   await expect(page.getByLabel('Your email')).toHaveValue('');

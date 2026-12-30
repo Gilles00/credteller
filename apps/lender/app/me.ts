@@ -1,5 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
-
 import type { LenderAccess, Me as SignedIn } from '@credteller/api-client';
 
 import { api } from './api.ts';
@@ -19,15 +17,16 @@ export type Me = SignedIn & Plan;
 
 const EVERYONE_FOR_NOW: Plan = { plan: 'loan-management', updates: 'typed' };
 
-const KEY = ['me'];
+// Whom the app was loaded for, in this tab. It outlives what was read, so that a refusal in between hides nobody.
+let loadedFor: string | undefined;
 
 /** Who is signed in. Read anew on each page, so that a change of a role works on the next tap. */
 export function useMe(): Omit<Read<SignedIn>, 'data'> & { me: Me | undefined } {
-  const client = useQueryClient();
-  const { data, error, refetch } = useRead(KEY, async (signal) => {
+  const { data, error, refetch } = useRead(['me'], async (signal) => {
     const answer = await api('me', { signal });
-    const before = client.getQueryData<SignedIn>(KEY);
-    if (answer.ok && before && before.id !== answer.data.id) {
+    if (!answer.ok) return answer;
+    loadedFor ??= answer.data.id;
+    if (loadedFor !== answer.data.id) {
       // Someone else signed in with this browser, in another tab. Nothing of who was here may stay in memory.
       window.location.reload();
       return new Promise<never>(() => undefined);
