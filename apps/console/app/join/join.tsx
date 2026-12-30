@@ -88,8 +88,10 @@ function Saved(): ReactNode {
 
 function Invitation({ proof }: { proof: string }): ReactNode {
   // Looking uses nothing up, so a program that opens the links in an email does no harm.
-  const { data, error, refetch } = useRead(['invitation', proof], (signal) =>
-    api('staffInvitation', { body: { proof }, signal }),
+  const { data, error, refetch } = useRead(
+    ['invitation', proof],
+    (signal) => api('staffInvitation', { body: { proof }, signal }),
+    { keep: false }, // Another link in this tab can be someone else's.
   );
   const [ended, setEnded] = useState<Trouble>();
   const [joined, setJoined] = useState(false);
