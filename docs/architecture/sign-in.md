@@ -106,7 +106,11 @@ For the owner only, who is asked again first. Nobody changes the owner's row thi
   could wait for each other. Who is invited is cancelled instead, and never turned off.
 - `private.sign_out_phone` ends one session of a user. Not one of the owner's own: a request shares the lock on those, and can't want it alone.
 - `private.my_user` and `private.phones_of` are what the page of a user shows. `private.session.device` says what someone signed in with, like "Chrome on Android": the
+<<<<<<< HEAD
   API picks it from a short list of its own (`credteller/core/device.py`), and what the browser says of itself is never kept.
+=======
+  API picks it from a short list of its own, and what the browser says of itself is never kept.
+>>>>>>> origin/develop
 
 ## The second step
 
