@@ -22,6 +22,7 @@ and authenticator codes follow the standard (RFC 6238).
 
 - After sign-in the server makes a random 256-bit token. The browser keeps it in a cookie; the database keeps only its hash.
 - The cookie is `__Host-ct`, `Secure`, `HttpOnly` and `SameSite=Lax`, so page code can't read it and it belongs to one app.
+  The server looks for that exact name, and not with `request.COOKIES`, which changes names. Two of them are nobody's.
 - Each request reads the session, the user, the role and the plan **fresh**. Turning a user off, or changing a role, works on
   their next tap.
 - A new token is made at sign-in, and after the second step. The old one stops at once. A role that changes needs no new token: it is read again for the

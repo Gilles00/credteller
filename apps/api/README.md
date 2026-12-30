@@ -18,7 +18,7 @@ class LoanView(ApiView):
     needs = by_method(get=see(Feature.LOANS), post=change(Feature.LOANS))
 ```
 
-- **Who it is** (`core/sessions.py`) is read anew for each request, and is in `self.person`. **What they may do** (`core/access.py`) is checked before the
+- **Who it is** (`core/sessions.py`) is read anew for each request, and is in `self.person`. The work holds on to the session, so nobody is signed out halfway. **What they may do** (`core/access.py`) is checked before the
   handler runs: a level for a feature, a right of staff, `Only.IN_CHARGE` for the owner or a main admin, or `Only.SIGNED_IN`. The database checks the lender
   and the branch.
 - **A change comes from a page of our own app** (`core/origin.py`), or is refused before anything else happens.
