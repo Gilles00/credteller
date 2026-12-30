@@ -15,6 +15,7 @@ from credteller.accounts import invitations, passwords
 from credteller.messages.codes import token_of as proof_of
 from tests.test_messages import Company, work
 from tests.test_sign_in import NEW, OUT, OWN, PASSWORD, Browser, _no_leaks, _no_messages, emailed, post
+from tests.test_visitor import signed
 
 __all__ = ["_no_leaks", "_no_messages", "post"]
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people", "_no_messages", "_no_leaks", "_no_notices")]
@@ -88,6 +89,32 @@ def test_who_was_invited_chooses_a_password_and_then_signs_in(post: Company, adm
     assert browser.next("staff/sign-in", email=ISAAC, password=PASSWORD) == "code"
     assert browser.next("staff/sign-in/code", code=emailed(post)[0]) == "signed_in"
     assert browser.get("/v1/staff/me").json()["role"] == "Support"
+
+
+@pytest.mark.usefixtures("isaac")
+def test_the_record_has_the_address_that_the_app_signed(post: Company, admin_db: Admin) -> None:
+    proof = link(post)
+    signed_one = {"X-CredTeller-Visitor": signed("203.0.113.9")}
+    for sent_from, headers, address in (
+        ("198.51.100.7", signed_one, "203.0.113.9/32"),
+        ("198.51.100.7", {}, "198.51.100.7/32"),
+        ("198.51.100.7", {"X-CredTeller-Visitor": signed("2001:db8:1:2:aaaa::1")}, "2001:db8:1:2::/64"),
+        ("", {}, None),  # Unknown: the line is written all the same.
+    ):
+        body = {"proof": proof, "password": PASSWORD}
+        answer = Browser().post(
+            "/v1/staff/join",
+            body,
+            content_type="application/json",
+            headers={**OWN, **headers, "X-Forwarded-For": "192.0.2.66"},
+            REMOTE_ADDR=sent_from,
+        )
+        assert answer.status_code == 204
+        lines = admin_db.execute("select action, text(ip) from audit.entry order by at desc limit 1").fetchall()
+        assert lines == [("staff_joined", address)]
+        admin_db.execute("update app.staff_user set status = 'invited' where email = %s", (ISAAC,))
+        admin_db.execute(_INVITE, (ISAAC,))
+        proof = link(post)
 
 
 @pytest.mark.usefixtures("isaac")

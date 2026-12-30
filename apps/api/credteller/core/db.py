@@ -29,9 +29,11 @@ SYSTEM_TIMEOUT = "30s"
 # true = only for this transaction. Nothing may stay on a connection that the next request will share.
 _SET_CONTEXT = (
     "select set_config('role', %s, true), set_config('ct.actor_id', %s, true), set_config('ct.company_id', %s, true),"
-    " set_config('ct.session_id', %s, true), set_config('statement_timeout', %s, true)"
+    " set_config('ct.session_id', %s, true), set_config('ct.visitor', %s, true),"
+    " set_config('statement_timeout', %s, true)"
 )
 
+_visitor: ContextVar[str] = ContextVar("credteller_visitor", default="")
 _in_system_task: ContextVar[bool] = ContextVar("credteller_in_system_task", default=False)
 
 
@@ -76,10 +78,21 @@ def _text(value: UUID | None) -> str:
 
 
 @contextmanager
-def _transaction(role: str, actor: str, company: str, session: str, timeout: str) -> Iterator[None]:
+def coming_from(address: str) -> Iterator[None]:
+    """The internet address of this request, for the record of what was done. Empty when it isn't known."""
+    token = _visitor.set(address)
+    try:
+        yield
+    finally:
+        _visitor.reset(token)
+
+
+@contextmanager
+def _transaction(role: str, who: tuple[str, str, str, str], timeout: str) -> Iterator[None]:
+    """`who`: the person, the lender, the session and the internet address."""
     try:
         with transaction.atomic():
-            execute(_SET_CONTEXT, (role, actor, company, session, timeout))
+            execute(_SET_CONTEXT, (role, *who, timeout))
             yield
     finally:
         # Back to the pool now, and not when the request ends. There are only a few, and what comes after can take
@@ -92,8 +105,8 @@ def request_transaction(caller: Caller) -> Iterator[None]:
     """The request's one transaction, as the person who sent it. An error undoes all of it."""
     if connection.in_atomic_block:
         raise RuntimeError("the request transaction must be the outermost transaction")
-    actor, company, session = _text(caller.actor_id), _text(caller.company_id), _text(caller.session_id)
-    with _transaction(caller.role.value, actor, company, session, REQUEST_TIMEOUT):
+    who = (_text(caller.actor_id), _text(caller.company_id), _text(caller.session_id), _visitor.get())
+    with _transaction(caller.role.value, who, REQUEST_TIMEOUT):
         yield
 
 
@@ -118,5 +131,5 @@ def system_transaction() -> Iterator[None]:
         raise ImproperlyConfigured("ct_worker is only available inside a @system_task function")
     if connection.in_atomic_block:
         raise RuntimeError("the system transaction must be the outermost transaction")
-    with _transaction("ct_worker", "", "", "", SYSTEM_TIMEOUT):
+    with _transaction("ct_worker", ("", "", "", ""), SYSTEM_TIMEOUT):
         yield
