@@ -5,8 +5,10 @@
 create table audit.kind (
   action text primary key check (action ~ '^[a-z]+(_[a-z]+)*$'),
   about text not null check (about ~ '^[a-z]+(_[a-z]+)*$'), -- the table that entry.about_id is a row of
-  fields text[] not null default '{}' check (array_position(fields, null) is null and array_to_string(fields, ' ')
-    !~* '(^|[ _])(passwords?|codes?|otp|pin|tokens?|secrets?|hash|hashes|proof|nin)($|[ _])')
+  fields text[] not null default '{}' check (array_position(fields, null) is null
+    and array_to_string(fields, ',') ~ '^([a-z]+(_[a-z]+)*(,[a-z]+(_[a-z]+)*)*)?$'
+    and array_to_string(fields, ',') !~ ('(^|[,_])(pass|passwords?|passphrases?|passcodes?|codes?|t?otps?|pins?|tokens?|secrets?|'
+      'keys?|cookies?|hash|hashes|hashed|proofs?|nins?|national_ids?|id_numbers?)($|[,_])'))
 );
 insert into audit.kind (action, about) values
   ('user_new_password', 'user'), ('staff_new_password', 'staff_user'), ('staff_joined', 'staff_user'), ('staff_new_app', 'staff_user');
@@ -68,10 +70,27 @@ create policy staff on audit.entry for select to ct_staff
 grant usage on schema audit to ct_lender, ct_staff;
 grant select on audit.entry to ct_lender, ct_staff;
 
--- A full NIN that someone typed in a name or a reason. The same for a value and for the text of a whole object.
+-- Takes out a full NIN that someone typed in a name or a reason: in one piece, or with anything between the characters. It can
+-- take an ordinary word with it (the same forms as in credteller/core/logging.py, and more), and it is a net for accidents, not a promise. An id stays what it is.
 create function private.without_nin(p_text text) returns text
 language sql immutable set search_path = ''
-as $$ select pg_catalog.regexp_replace(p_text, 'C[MF]([ -]?[0-9]){5}([ -]?[0-9A-Z]){7}', '(NIN)', 'gi') $$;
+as $$
+  select case when p_text ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then p_text
+    else pg_catalog.regexp_replace(p_text,
+      '\m[CP][MF][0-9A-Z]{12}\M|[CP][MF][0-9]{2}[0-9A-Z]{10}|[CP][^0-9A-Z]*[MF]([^0-9A-Z]*[0-9]){5}([^0-9A-Z]*[0-9A-Z]){7}', '(NIN)', 'gi') end
+$$;
+-- The same for the values of a line, each by itself.
+create function private.without_nin(p_values jsonb) returns jsonb
+language sql immutable set search_path = ''
+as $$
+  select case pg_catalog.jsonb_typeof(p_values)
+    when 'string' then pg_catalog.to_jsonb(private.without_nin(p_values #>> '{}'))
+    when 'array' then coalesce((select pg_catalog.jsonb_agg(
+        case when pg_catalog.jsonb_typeof(i.value) = 'string' then pg_catalog.to_jsonb(private.without_nin(i.value #>> '{}')) else i.value end
+        order by i.place)
+      from pg_catalog.jsonb_array_elements(p_values) with ordinality i (value, place)), '[]')
+    else p_values end
+$$;
 
 -- Writes one line, for functions that know who it was: none of the API's roles may run it.
 create function private.put_entry(
@@ -86,6 +105,10 @@ begin
   select k.fields into v_fields from audit.kind k where k.action = p_action;
   if not found then
     raise exception using errcode = '22023', message = 'NO_SUCH_KIND';
+  end if;
+  -- Here, because the table's own check would put the whole line in the database's log.
+  if p_about is null or pg_catalog.btrim(p_reason) = '' or pg_catalog.length(p_reason) > 500 then
+    raise exception using errcode = '22023', message = 'NOT_A_LINE';
   end if;
   foreach v_values in array array[p_old, p_new] loop
     continue when v_values is null;
@@ -102,8 +125,12 @@ begin
     end if;
   end loop;
   insert into audit.entry (company_id, branch_id, user_id, staff_user_id, action, about_id, old, new, reason)
-  values (p_company, p_branch, p_user, p_staff, p_action, p_about, private.without_nin(p_old::pg_catalog.text)::pg_catalog.jsonb,
-    private.without_nin(p_new::pg_catalog.text)::pg_catalog.jsonb, private.without_nin(p_reason));
+  values (p_company, p_branch, p_user, p_staff, p_action, p_about,
+    (select coalesce(pg_catalog.jsonb_object_agg(f.key, private.without_nin(f.value)), '{}')
+      from pg_catalog.jsonb_each(p_old) f having p_old is not null),
+    (select coalesce(pg_catalog.jsonb_object_agg(f.key, private.without_nin(f.value)), '{}')
+      from pg_catalog.jsonb_each(p_new) f having p_new is not null),
+    private.without_nin(p_reason));
   -- For must_be_written_down. Undone with the line, when only a part of the transaction is.
   perform pg_catalog.set_config('ct.written_down', pg_catalog.pg_current_xact_id()::pg_catalog.text, true);
 end;
@@ -140,12 +167,12 @@ begin
   elsif tg_table_name = 'authenticator' then
     perform private.put_entry(null, null, new.staff_user_id, 'staff_new_app', new.staff_user_id, null, null, null, null);
   elsif new.user_id is not null then
-    -- The first password of someone who is joining is a part of that.
-    select u.company_id into v_company from app.user u where u.id = new.user_id and u.status = 'active';
+    -- The first password of someone who is joining is a part of that. Who is turned off at this moment gets a line too.
+    select u.company_id into v_company from app.user u where u.id = new.user_id and u.status <> 'invited';
     if found then
       perform private.put_entry(v_company, new.user_id, null, 'user_new_password', new.user_id, null, null, null, null);
     end if;
-  elsif exists (select 1 from app.staff_user u where u.id = new.staff_user_id and u.status = 'active') then
+  elsif exists (select 1 from app.staff_user u where u.id = new.staff_user_id and u.status <> 'invited') then
     perform private.put_entry(null, null, new.staff_user_id, 'staff_new_password', new.staff_user_id, null, null, null, null);
   end if;
   return null;

@@ -25,7 +25,8 @@ def _sample(admin_db: Admin, people: None) -> Iterator[None]:
     remove = "drop function if exists private.sample_change(text)"
     admin_db.execute(remove)
     admin_db.execute(
-        "insert into audit.kind (action, about, fields) values ('sample_changed', 'company', '{name}') on conflict do nothing"
+        "insert into audit.kind (action, about, fields) values ('sample_changed', 'company', '{name}')"
+        " on conflict do nothing"
     )
     admin_db.execute(
         "create function private.sample_change(p text) returns void language sql security definer set search_path = ''"
@@ -49,18 +50,26 @@ def now(admin_db: Admin) -> tuple[object, list[tuple[object, ...]]]:
 
 
 def test_a_change_and_its_line_are_saved_together(brian: Caller, admin_db: Admin) -> None:
+    [(branch,)] = admin_db.execute("select id from app.branch where name = 'Mbarara'").fetchall()
+    assert isinstance(branch, UUID)
+    old, new = {"name": "Kato Quick Loans"}, {"name": "Kato Loans"}
     with request_transaction(brian):
         execute(_CHANGE, ("Kato Loans",))
-        write_down("sample_changed", KATO, old={"name": "Kato Quick Loans"}, new={"name": "Kato Loans"}, reason="shorter")
-    line = (brian.actor_id, "sample_changed", {"name": "Kato Quick Loans"}, {"name": "Kato Loans"}, "shorter")
+        write_down("sample_changed", KATO, old=old, new=new, reason="shorter", branch=branch)
+    line = (brian.actor_id, "sample_changed", old, new, "shorter")
     assert now(admin_db) == ("Kato Loans", [line])
+    assert admin_db.execute("select branch_id, about_id from audit.entry").fetchall() == [(branch, KATO)]
 
 
 def test_a_change_that_fails_leaves_no_line(brian: Caller, admin_db: Admin) -> None:
-    with pytest.raises(ZeroDivisionError), request_transaction(brian):
-        execute(_CHANGE, ("Kato Loans",))
-        write_down("sample_changed", KATO)
-        raise ZeroDivisionError
+    def fails() -> None:
+        with request_transaction(brian):
+            execute(_CHANGE, ("Kato Loans",))
+            write_down("sample_changed", KATO)
+            raise ZeroDivisionError
+
+    with pytest.raises(ZeroDivisionError):
+        fails()
     assert now(admin_db) == ("Kato Quick Loans", [])
 
 

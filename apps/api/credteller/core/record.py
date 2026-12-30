@@ -19,7 +19,7 @@ def _json(fields: Mapping[str, Value] | None) -> str | None:
     return None if fields is None else json.dumps(fields)
 
 
-def write_down(  # noqa: PLR0913 - each is a column of the line
+def write_down(
     action: str,
     about: UUID,
     *,

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(65);
+select plan(103);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -80,22 +80,38 @@ select is(pg_temp.owner(pg_temp.writes($$null, '{"password": "x"}'$$)), 'NOT_A_N
 select is(pg_temp.owner(pg_temp.writes($$'["x"]'$$)), 'NOT_FIELDS', 'nor without the name of a field');
 select is(pg_temp.owner($$select private.write_down('made_up', '6f1e1c1e-0000-4000-8000-000000000001')$$), 'NO_SUCH_KIND', 'nor a kind that nobody made');
 select throws_ok(format('insert into audit.kind values (''x'', ''y'', array[''name'', %L])', bad), '23514', null, format('and no kind names "%s"', bad))
-from unnest(array['password', 'code', 'sign_in_code', 'token_hash', 'nin', 'NIN', 'secret', 'pin', null]) bad;
+from unnest(array['password', 'code', 'sign_in_code', 'token_hash', 'nin', 'NIN', 'secret', 'pin', 'api_key', 'passphrase', 'pass', 'passwordHash', 'new-password',
+  'cookie', 'totp', 'pins', 'nins', 'national_id', 'id_number', 'hashed', 'x,password', 'a b', '', null]) bad;
 select lives_ok($$insert into audit.kind values ('fine', 'y', '{opening_hours,evening,shipping}')$$, 'a word that only looks like it is fine');
 select is(pg_temp.owner(pg_temp.writes($$'{"name": "CM12345678ABCD"}', '{"name": "x\ncf 1234 5678 abcd y"}', 'For cm12345678abcd.'$$)), '', 'a NIN in the text');
 select results_eq($$select old ->> 'name', new ->> 'name', reason from audit.entry where reason like 'For%'$$,
   $$values ('(NIN)', E'x\n(NIN) y', 'For (NIN).')$$, 'isn''t kept');
+select is(private.without_nin(t), '(NIN)', format('nor typed as %L', t))
+from unnest(array['CM  12345678ABCD', 'CM 1234.5678.ABCD', 'cm1234/5678/abcd', E'CM\u00a012345678ABCD', E'CM1234\n5678ABCD', 'CM12A45678ABCD', 'C M 12345678ABCD',
+  'PM12345678ABCD', 'PF9001234567AB', 'CM9001A23456BC', 'cfa012345678ab']) t;
+select is(pg_temp.owner(pg_temp.writes(format('%L', jsonb_build_object('name', E'\x1cF12345678ABCD', 'branches',
+  jsonb_build_array('cf123456-7890-4abc-8def-001122334455', 'CM12345678ABCD', 5))))), '', 'a list, and a character that JSON writes in another way');
+select results_eq($$select old from audit.entry where old ? 'branches'$$,
+  $$select jsonb_build_object('name', E'\x1cF12345678ABCD', 'branches', jsonb_build_array('cf123456-7890-4abc-8def-001122334455', '(NIN)', 5))$$,
+  'each value by itself, in its order, and ids stay');
+select is(pg_temp.owner(pg_temp.writes(format('null, null, %L', bad))), 'NOT_A_LINE', 'a reason of ' || length(bad)) from unnest(array['', '  ', repeat('x', 501)]) bad;
 select is(private.without_nin(t), t, 'and this stays: ' || t)
-from unnest(array['UGX 1,500,000 for 12345678', '6f1e1c1e-0000-4000-8000-cf1234567890', 'cm long words stay here']) t;
+from unnest(array['UGX 1,500,000 for 12345678', '6f1e1c1e-0000-4000-8000-cf1234567890', 'cf123456-7890-4abc-8def-001122334455', 'abcf1234-5678-4abc-8def-001122334455', 'cm long words stay here']) t;
 
 -- Reading.
-select is(pg_temp.owner('select count(*) from audit.entry'), '2', 'the owner sees what was done in their business');
+select is(pg_temp.owner('select count(*) from audit.entry'), '3', 'the owner sees what was done in their business');
 select is(pg_temp.cashier('select count(*) from audit.entry'), '0', 'a cashier nothing, not even their own');
 select is(pg_temp.other('select count(*) from audit.entry'), '0', 'another lender nothing');
 select is(pg_temp.as_person('ct_lender', pg_temp.id('01'), pg_temp.id('0d'), 'select count(*) from audit.entry'), '0', 'whatever the request says');
 select is(pg_temp.as_person('ct_lender', pg_temp.id('01'), null, 'select count(*) from audit.entry'), '0', 'nor who isn''t signed in');
 select is(pg_temp.staff(who, 'select count(*) from audit.entry'), sees, 'staff ' || who || ' see ' || sees)
 from (values ('e1', '1'), ('e2', '0'), ('e3', '1'), ('e4', '0'), ('0a', '0')) t (who, sees);
+update app.user set status = 'invited' where id = pg_temp.id('0a');
+select is(pg_temp.owner('select count(*) from audit.entry'), '0', 'nor an owner who isn''t active');
+update app.user set status = 'active' where id = pg_temp.id('0a');
+update app.staff_user set status = 'off' where id = pg_temp.id('e1');
+select is(pg_temp.staff('e1', 'select count(*) from audit.entry'), '0', 'nor a main admin who was turned off');
+update app.staff_user set status = 'active' where id = pg_temp.id('e1');
 select matches(pg_temp.as_person(r, null, null, 'select count(*) from audit.entry'), 'permission denied', r || ' can''t ask')
 from unnest(array['ct_public', 'ct_borrower', 'ct_worker', 'credteller_api']) r;
 select matches(pg_temp.owner('select count(*) from audit.kind'), 'permission denied', 'and nobody reads the kinds');
@@ -118,6 +134,25 @@ select is((select legal_name::text from app.company where id = pg_temp.id('01'))
 select is(pg_temp.owner($$select private.write_down('sample_changed', private.company_id()), private.sample_change('Written')$$), '', 'with its line it stays');
 select is((select legal_name::text from app.company where id = pg_temp.id('01')), 'Written', 'as it was asked');
 
+create function private.sample_half() returns void language plpgsql set search_path = ''
+as $$
+begin
+  perform private.sample_change('Half');
+  begin
+    perform private.write_down('sample_changed', private.company_id());
+    raise exception 'x';
+  exception when raise_exception then null;
+  end;
+end;
+$$;
+grant execute on function private.sample_half() to ct_lender;
+select is(pg_temp.owner('select private.sample_half()'), 'NOT_WRITTEN_DOWN', 'a line that was undone doesn''t count');
+
+create function private.sample_password() returns void language sql security definer set search_path = ''
+as $$ insert into private.password (staff_user_id, hash) select u.id, 'argon2$argon2id$x' from app.staff_user u where u.status = 'invited' $$;
+grant execute on function private.sample_password() to ct_staff;
+select is(pg_temp.staff('e1', 'select private.sample_password()'), 'NOT_WRITTEN_DOWN', 'also a password that writes no line by itself');
+
 -- What people do to their own account.
 create function pg_temp.last_did(p_who text) returns text language sql as $$
   select string_agg(action, ',' order by action) from audit.entry
@@ -139,6 +174,9 @@ select is(pg_temp.last_did('e1'), 'staff_new_app', 'and then it is');
 create function private.sample_removal() returns void language sql security definer set search_path = '' as $$ delete from private.authenticator $$;
 grant execute on function private.sample_removal() to ct_staff;
 select is(pg_temp.staff('e1', 'select private.sample_removal()'), 'NOT_WRITTEN_DOWN', 'nobody takes it away without a line');
+update app.staff_user set status = 'off' where id = pg_temp.id('e2');
+update private.password set hash = 'argon2$argon2id$y' where staff_user_id = pg_temp.id('e2');
+select is(pg_temp.last_did('e2'), 'staff_new_password,staff_new_password', 'a new password at the moment of being turned off has a line too');
 select is_empty($$select 1 from audit.entry where row_to_json(entry)::text like '%argon2%'$$, 'no password is in it');
 
 select * from finish();
