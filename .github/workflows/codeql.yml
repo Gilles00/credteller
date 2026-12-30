@@ -54,8 +54,9 @@ jobs:
           category: /language:${{ matrix.language }}
           upload: ${{ github.event.repository.private && 'never' || 'always' }}
           output: codeql-results
-      # One finding is left out, by its rule and its file: the leak service only knows passwords by SHA-1, and what we keep
-      # is Argon2id (docs/architecture/sign-in.md). Gordon decided it. Another one is only added when Gordon says so.
+      # One finding is left out, by its rule and its file, and a second one there fails: the leak service only knows
+      # passwords by SHA-1, and what we keep is Argon2id (docs/architecture/sign-in.md). Gordon decided it. Another one is
+      # only added when Gordon says so.
       - name: Fail on CodeQL results
         if: steps.present.outputs.run == 'true'
         env:
@@ -65,9 +66,9 @@ jobs:
           files=(codeql-results/*.sarif)
           if [ "${#files[@]}" -eq 0 ]; then echo "::error::CodeQL wrote no SARIF file"; exit 1; fi
           jq -r '.runs[] as $r | $r.results[]? | select((.level // "warning") != "note")
-            | select((.ruleId == "py/weak-sensitive-data-hashing"
-              and .locations[0].physicalLocation.artifactLocation.uri == "apps/api/credteller/accounts/passwords.py") | not)
             | "::error file=\(.locations[0].physicalLocation.artifactLocation.uri // "?"),line=\(.locations[0].physicalLocation.region.startLine // 1)::\(.ruleId): \(.message.text)"' "${files[@]}" > findings.txt
+          known='file=apps/api/credteller/accounts/passwords\.py,line=[0-9]+::py/weak-sensitive-data-hashing:'
+          sed -i -E "0,\\#$known#{//d}" findings.txt
           count=$(wc -l < findings.txt | tr -d ' ')
           if [ "$PRIVATE" = "true" ]; then cat findings.txt; fi
           [ "$count" -eq 0 ] || { echo "::error::CodeQL found $count. Look in the Security tab."; exit 1; }
