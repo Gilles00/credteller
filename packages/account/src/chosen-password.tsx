@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 
 import type { Failure } from '@credteller/api-client';
 import { missingIn } from '@credteller/core/password';
@@ -29,11 +29,18 @@ export function useChosenPassword(
   const [again, setAgain] = useState('');
   const [error, setError] = useState<string>();
   const [differs, setDiffers] = useState(false);
+  const [firstId, againId] = [useId(), useId()];
+  // The field to change gets the cursor once it says what is wrong, so that a screen reader reads that out.
+  const [toChange, setToChange] = useState<{ id: string }>();
+  useEffect(() => {
+    if (toChange) document.getElementById(toChange.id)?.focus();
+  }, [toChange]);
   return {
     password,
     fields: (
       <>
         <Input
+          id={firstId}
           label={labels[0]}
           type="password"
           autoComplete="new-password"
@@ -48,6 +55,7 @@ export function useChosenPassword(
           error={error}
         />
         <Input
+          id={againId}
           label={labels[1]}
           type="password"
           autoComplete="new-password"
@@ -65,13 +73,17 @@ export function useChosenPassword(
       const missing = missingIn(password, shortest);
       setError(missing === '' ? undefined : missing);
       setDiffers(missing === '' && again !== password);
-      return missing === '' && again === password ? password : undefined;
+      if (missing === '' && again === password) return password;
+      setToChange({ id: missing === '' ? againId : firstId });
+      return undefined;
     },
     refused: (failure) => {
       const { title, text } = wordsFor(failure.code);
       const why = failure.code === 'LEAKED_PASSWORD' ? `${title}. ${text}` : failure.fields.password?.join(' ');
-      if (why !== undefined) setError(why);
-      return why !== undefined;
+      if (why === undefined) return false;
+      setError(why);
+      setToChange({ id: firstId });
+      return true;
     },
   };
 }

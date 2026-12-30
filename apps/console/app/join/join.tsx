@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import {
   TroubleBanner,
@@ -60,21 +60,41 @@ const Waiting = (): ReactNode => (
   </AccountPage>
 );
 
+function Saved(): ReactNode {
+  const signIn = useRef<HTMLAnchorElement>(null);
+  const saysId = useId();
+  // The button that was tapped is gone. Without this a screen reader says nothing.
+  useEffect(() => {
+    signIn.current?.focus();
+  }, []);
+  return (
+    <AccountPage
+      title="Your password is saved"
+      action={
+        <Link ref={signIn} href="/sign-in" aria-describedby={saysId} className={buttonClasses('primary', 'default')}>
+          Sign in
+        </Link>
+      }
+      onSubmit={nothing}
+    >
+      <p id={saysId} className="ct-body-default text-text-secondary">
+        <span className="sr-only">Your password is saved. </span>
+        Now sign in with your email address and this password. We send a code to that address.
+      </p>
+    </AccountPage>
+  );
+}
+
 function Invitation({ proof }: { proof: string }): ReactNode {
   // Looking uses nothing up, so a program that opens the links in an email does no harm.
-  const { data, error, refetch } = useRead(['invitation', proof], (signal) =>
-    api('staffInvitation', { body: { proof }, signal }),
+  const { data, error, refetch } = useRead(
+    ['invitation', proof],
+    (signal) => api('staffInvitation', { body: { proof }, signal }),
+    { keep: false }, // Another link in this tab can be someone else's.
   );
   const [ended, setEnded] = useState<Trouble>();
   const [joined, setJoined] = useState(false);
-  if (joined)
-    return (
-      <AccountPage title="Your password is saved" action={toSignIn} onSubmit={nothing}>
-        <p className="ct-body-default text-text-secondary">
-          Now sign in with your email address and this password. We send a code to that address.
-        </p>
-      </AccountPage>
-    );
+  if (joined) return <Saved />;
   // Nobody types a link, so half a one is as good as none.
   const failure = error?.failure.fields.proof
     ? { ...error.failure, code: 'INVITATION_ENDED' as const }

@@ -21,8 +21,8 @@ async function fill(page: Page): Promise<void> {
 test('who was invited reads the rules, chooses a password and goes on to sign in', async ({ page }) => {
   const looked = await answers(page, 'invitation', ISAAC);
   const joined = await answers(page, 'join', JOINED);
-  const addresses: string[] = [];
-  page.on('request', (request) => addresses.push(request.url()));
+  const told: string[] = [];
+  page.on('request', (request) => told.push(JSON.stringify([request.url().split('#')[0], request.headers()])));
   await page.goto(`/join#${PROOF}`);
   await expect(title(page, 'Welcome, Isaac')).toBeVisible();
   await expect(page.getByText('Your role at CredTeller is Support. Choose a password to start.')).toBeVisible();
@@ -39,14 +39,17 @@ test('who was invited reads the rules, chooses a password and goes on to sign in
   await fill(page);
   await save(page).click();
   await expect(title(page, 'Your password is saved')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+  const signIn = page.getByRole('link', { name: 'Sign in' });
+  await expect(signIn).toHaveAttribute('href', '/sign-in');
+  await expect(signIn).toBeFocused();
+  await expect(signIn).toHaveAccessibleDescription(/^Your password is saved\. Now sign in/);
   await expect(page.locator('input')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
   expect(looked[0]).toEqual({ proof: PROOF });
   expect(joined).toEqual([{ proof: PROOF, password: PASSWORD }]);
-  expect(
-    addresses.filter((address) => new URL(address).pathname.includes(PROOF) || address.includes(`?${PROOF}`)),
-  ).toEqual([]);
+  // What a server writes down: neither is in an address or a header.
+  expect(told.length).toBeGreaterThan(5);
+  expect(told.filter((one) => /made-up_proof|horse|battery/.test(one))).toEqual([]);
 });
 
 test('nothing is sent before the password is good, the same twice, and the rules are read', async ({ page }) => {
@@ -57,6 +60,8 @@ test('nothing is sent before the password is good, the same twice, and the rules
   await save(page).click();
   await expect(page.getByText('At least 12 characters.')).toBeVisible();
   await expect(first(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(first(page)).toBeFocused();
+  await expect(first(page)).toHaveAccessibleDescription('At least 12 characters.');
   await expect(page.getByText('Read the rules first, and then tick this box.')).toBeVisible();
   await expect(box(page)).toHaveAccessibleDescription('Read the rules first, and then tick this box.');
   expect(await axe(page)).toEqual([]);
@@ -65,6 +70,7 @@ test('nothing is sent before the password is good, the same twice, and the rules
   await box(page).check();
   await save(page).click();
   await expect(page.getByText("The two passwords aren't the same.")).toBeVisible();
+  await expect(second(page)).toBeFocused();
   await second(page).fill(PASSWORD);
   await box(page).uncheck();
   await save(page).click();
@@ -86,6 +92,7 @@ test('a password that the API refuses can be changed, and nothing else is lost',
   await fill(page);
   await save(page).click();
   await expect(page.getByText('This password is known from a leak. Choose another one.')).toBeVisible();
+  await expect(first(page)).toBeFocused();
   await save(page).click();
   await expect(page.getByText('At least one letter.')).toBeVisible();
   await save(page).click();
@@ -95,6 +102,29 @@ test('a password that the API refuses can be changed, and nothing else is lost',
   await save(page).click();
   await expect(title(page, 'Your password is saved')).toBeVisible();
   expect(joined).toHaveLength(4);
+});
+
+test('two taps send it once', async ({ page }) => {
+  await answers(page, 'invitation', ISAAC);
+  let answer = (): void => undefined;
+  const wait = new Promise<void>((resolve) => (answer = resolve));
+  let times = 0;
+  await page.route('**/api/v1/staff/join', async (route) => {
+    times += 1;
+    await wait;
+    await route.fulfill(JOINED);
+  });
+  await page.goto(`/join#${PROOF}`);
+  await fill(page);
+  await page.locator('form').evaluate((form: HTMLFormElement) => {
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect.poll(() => times).toBe(1);
+  await second(page).press('Enter');
+  answer();
+  await expect(title(page, 'Your password is saved')).toBeVisible();
+  expect(times).toBe(1);
 });
 
 test('a link that has ended says what to do, and shows nothing of anyone', async ({ page }) => {
@@ -120,6 +150,28 @@ test('a link that ends while the page is open says so', async ({ page }) => {
   await save(page).click();
   await expect(ended(page)).toBeVisible();
   await expect(page.locator('input')).toHaveCount(0);
+});
+
+test('an invitation that ends elsewhere goes from the page when someone comes back to it', async ({ page }) => {
+  await answers(page, 'invitation', ISAAC, problem(410, 'INVITATION_ENDED'));
+  await page.goto(`/join#${PROOF}`);
+  await expect(title(page, 'Welcome, Isaac')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(ended(page)).toBeVisible();
+  await expect(page.getByText('Isaac')).toHaveCount(0);
+  await expect(page.locator('input')).toHaveCount(0);
+});
+
+test('the way back shows nothing of who was here before, also without internet', async ({ page }) => {
+  await answers(page, 'invitation', ISAAC, { json: { name: 'Moses Okello', role: 'Sales rep' } });
+  await page.goto(`/join#${PROOF}`);
+  await expect(title(page, 'Welcome, Isaac')).toBeVisible();
+  await page.evaluate(() => (window.location.hash = 'newer'));
+  await expect(title(page, 'Welcome, Moses')).toBeVisible();
+  await page.route('**/api/v1/staff/invitation', () => undefined); // Never an answer.
+  await page.goBack();
+  await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
+  await expect(page.getByText(/Isaac|Moses/)).toHaveCount(0);
 });
 
 test('a newer link in the same tab starts anew', async ({ page }) => {
