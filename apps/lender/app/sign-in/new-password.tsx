@@ -3,16 +3,14 @@
 import { Check, Circle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { createApi } from '@credteller/api-client';
 import { missingIn, passwordRules } from '@credteller/core/password';
 import { wordsFor } from '@credteller/core/words';
 import { AccountPage, Button, Icon, Input } from '@credteller/ui';
 
+import { api } from '../api.ts';
 import type { GoOn } from './after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 import type { OneAtATime } from './waiting.ts';
-
-const api = createApi('/api/v1');
 
 export interface NewPasswordProps {
   goOn: GoOn;

@@ -2,14 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { createApi, type NextStep } from '@credteller/api-client';
+import type { NextStep } from '@credteller/api-client';
 import { AccountPage, Button, RadioGroup } from '@credteller/ui';
 
+import { api } from '../api.ts';
 import { NewPassword } from './new-password.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 import type { OneAtATime } from './waiting.ts';
-
-const api = createApi('/api/v1');
 
 /** Takes the step that the API names. Says `leaving` when they are in. */
 export type GoOn = (step: NextStep) => 'leaving' | undefined;

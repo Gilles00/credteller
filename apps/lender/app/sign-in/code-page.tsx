@@ -3,15 +3,14 @@
 import { Clock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { createApi, type Failure } from '@credteller/api-client';
+import type { Failure } from '@credteller/api-client';
 import { wordsFor } from '@credteller/core/words';
 import { AccountPage, Button, CODE_LENGTH, CodeField, LINK, Note } from '@credteller/ui';
 
+import { api } from '../api.ts';
 import type { GoOn } from './after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 import { clock, useSecondsLeft, type OneAtATime } from './waiting.ts';
-
-const api = createApi('/api/v1');
 
 export interface CodePageProps {
   title: string;

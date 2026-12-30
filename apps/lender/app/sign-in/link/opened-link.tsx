@@ -3,14 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
-import { createApi } from '@credteller/api-client';
 import { AccountPage, Banner, Button, Link, buttonClasses } from '@credteller/ui';
 
+import { api } from '../../api.ts';
 import { AfterCode } from '../after-code.tsx';
 import { TroubleBanner, troubleOf, type Trouble } from '../trouble.tsx';
 import { useOneAtATime } from '../waiting.ts';
-
-const api = createApi('/api/v1');
 
 /**
  * The link in the email with a code. What proves it stands after the #, which a browser never sends, and goes to the API only
