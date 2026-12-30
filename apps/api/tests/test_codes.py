@@ -32,10 +32,8 @@ def start(there: Connection, browser: str, *, old: str = "", passed: object = No
     given = [] if passed is None else [passed]
     if given:
         there.execute("select private.password_was_right('lender', %s)", (SUBJECT,))
-    statement = (
-        "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s, %s)"
-    )
-    return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old), "cd" * 32)[0]
+    statement = "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s)"
+    return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old))[0]
 
 
 def right(there: Connection, browser: str) -> object:
@@ -194,9 +192,7 @@ def app_of_sarah(has_app: None, admin_db: Connection) -> str:
         returning id
     """
     [known] = ask(admin_db, password_of_sarah, PASSWORD)
-    at_the_app = (
-        "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null, null)"
-    )
+    at_the_app = "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null)"
     assert ask(admin_db, at_the_app, SUBJECT, [known], token_hash("browser")) == ("app",)
     now = "select private.app_code(decode(%s, 'hex'), floor(extract(epoch from now()) / 30)::bigint)"
     return str(ask(admin_db, now, APP_SECRET)[0])

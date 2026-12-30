@@ -88,7 +88,7 @@ File names are random. No bucket is public.
 - **The other company comes first** for 5 minutes when one doesn't take a message, and for an hour when 3 people got nothing from it in the last 10 minutes. Only people who got an
   email from us in the last 30 days count, because anyone can type an address that doesn't work. A company comes last only when another one can take over. We are told at most once an
   hour. Three is right for the 180 emails a day of now: look at it again when that number grows.
-- **Limits** count when a worker gets a message to send: 10 an hour for one address, and for all together what the free plan takes in a day, of which notices get half. One internet address gets a quarter. No more
+- **Limits** count when a worker gets a message to send: 10 an hour for one address, and for all together what the free plan takes in a day, of which notices get half. No more
   than 500 codes wait at one time.
 - **SMS is only for borrowers,** and the lender pays for it. It isn't needed before M7.
 - Staging sends only to addresses and numbers on a list (`EMAIL_ONLY_TO`), so that a test can never reach a real person, and so that nobody else can sign in

@@ -321,8 +321,7 @@ $$;
 
 -- As before, and a main admin who has no app yet gets a code by email that once, and sets the app up after it.
 create or replace function private.start_challenge(
-  p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea,
-  p_visitor text
+  p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea
 ) returns table (state text, wait integer)
 language plpgsql security definer set search_path = ''
 as $$
@@ -358,7 +357,6 @@ begin
     v_message := private.put_message('send_code', private.words_for_code(p_kind, p_purpose),
       case when v_known then p_email else 'nobody@credteller.invalid' end,
       pg_catalog.jsonb_build_object('person', case when v_known then v_who.name else '' end), interval '15 minutes', v_id);
-    update private.message m set visitor = p_visitor where m.id = v_message;
   end if;
   delete from private.login_challenge c where c.browser_hash = p_old_browser_hash;
   insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, passed, message_id)
