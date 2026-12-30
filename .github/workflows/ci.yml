@@ -140,6 +140,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # The commit before it too, for the contract.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -149,6 +150,11 @@ jobs:
       - name: Known vulnerabilities in JavaScript packages
         run: pnpm audit --audit-level moderate
       - run: pnpm contracts:lint
+      # The first parent: the target of a pull request, or the commit before a merge.
+      - name: The contract takes nothing away within /v1
+        run: pnpm contracts:breaking HEAD^1
+      - name: The apps' types and calls are what the contract says
+        run: pnpm codegen --check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

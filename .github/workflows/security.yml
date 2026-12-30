@@ -39,3 +39,5 @@ jobs:
           package-manager-cache: false
       - name: Fails when a package is more than 45 days behind its latest stable release
         run: node scripts/versions.mjs --max-days 45
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
