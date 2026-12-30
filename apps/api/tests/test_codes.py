@@ -32,10 +32,8 @@ def start(there: Connection, browser: str, *, old: str = "", passed: object = No
     given = [] if passed is None else [passed]
     if given:
         there.execute("select private.password_was_right('lender', %s)", (SUBJECT,))
-    statement = (
-        "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s, %s)"
-    )
-    return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old), "cd" * 32)[0]
+    statement = "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s)"
+    return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old))[0]
 
 
 def right(there: Connection, browser: str) -> object:
