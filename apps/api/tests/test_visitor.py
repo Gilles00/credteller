@@ -44,7 +44,9 @@ def test_an_address_that_the_visitor_wrote_is_not_used(name: str) -> None:
     assert address_of(**{name: "203.0.113.9"}) == REAL
 
 
-def test_a_header_that_no_app_signed_is_not_believed() -> None:
+def test_a_header_that_no_app_signed_is_not_believed(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The clock stands still, or 301 seconds ahead is 300 when a second passes before the check.
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000)
     good = signed("203.0.113.9")
     seconds, _, signature = good.split(";")
     for bad in (
