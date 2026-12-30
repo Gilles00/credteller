@@ -35,6 +35,16 @@ export default tseslint.config(
       ],
     },
   },
+  // What an app asks is checked against the contract only when it goes through the client.
+  {
+    files: ['apps/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Ask the API through @credteller/api-client (docs/contracts/README.md).' },
+      ],
+    },
+  },
   // No app may use another app's code: a lender's app must never carry staff screens.
   ...apps.map((app) => ({
     files: [`apps/${app}/**/*.{ts,tsx}`],

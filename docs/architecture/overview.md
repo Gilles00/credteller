@@ -49,7 +49,8 @@ apps/api/         Python: Django, one folder for each part of the product
 apps/lender/      TypeScript: Loan management and Network only, on phones and computers, also without internet
 apps/web/         TypeScript: the website, the legal pages and the borrower's own page
 apps/console/     TypeScript: CredTeller staff and sales reps
-packages/core/    TypeScript shared by the apps: security headers, settings, money, dates, phone numbers
+packages/api-client/ TypeScript shared by the apps: the calls of the API and their types, made from docs/contracts
+packages/core/    TypeScript shared by the apps: security headers, settings, the words for errors, money, dates, phone numbers
 packages/ui/      TypeScript shared by the apps: the theme from Figma and the components (see them at /components in the console)
 supabase/         SQL: migrations, and the tests of the access rules
 docs/contracts/   the API, and the shared examples for money

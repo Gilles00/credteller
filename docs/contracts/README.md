@@ -14,10 +14,26 @@ What the parts say to each other. **Change the contract first, then the code, in
 
 - JSON, `snake_case`, UTF-8. Money as whole shillings (`"amount_ugx": 150000`). A day as `2026-12-23`, a moment in UTC as
   `2026-12-23T09:30:00Z`. Phone numbers as `+256772123456`.
-- **Within `/v1` a change only adds.** Taking away or renaming needs `/v2`.
+- **Within `/v1` a change only adds.** Taking away or renaming needs `/v2`. `pnpm contracts:breaking` compares with `develop`, and CI stops what takes
+  something away. A new value in an answer, such as a new error code, is adding: a client treats a value it doesn't know as unknown.
 - Each address says who may use it, its limit, its errors, and for one that changes something, the id that makes sending twice safe
   (`Idempotency-Key`), or why it is safe without one (`x-safe-twice`).
 - A list comes in pages, with a mark for the next page.
 - A NIN is never in an address, only in the body, and never in full in an answer unless that is the purpose of the call.
 - An answer has only what the screen needs. Never "everything we have".
-- Errors are `application/problem+json` with a code from `ErrorCode`. The app chooses the words, from Figma.
+- Errors are `application/problem+json` with a code from `ErrorCode`. The app chooses the words, from Figma, in one place: `packages/core/src/words.ts`.
+
+## How the apps use it
+
+`pnpm codegen` makes `packages/api-client/src/made.ts` from `openapi.yaml`: a type for everything that is said, and every call by its `operationId`. Run it
+after each change of the contract and commit the two together. CI makes it again and stops when it differs, so changing it by hand is no use.
+
+```ts
+const api = createApi('/api/v1'); // In a browser. It only talks to its own app.
+const answer = await api('tellProblem', { body });
+if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no internet, or nobody answered in time.
+```
+
+- A call or a field that the contract doesn't have doesn't compile, and an app can't use `fetch` by itself (ESLint).
+- A call that changes something asks for `key`: one `crypto.randomUUID()` for each thing that the person does, and the same one for each new try.
+- `scripts/codegen.mjs` knows only the parts of OpenAPI that the contract uses, and stops at any other. Teach it the new part, with a test.

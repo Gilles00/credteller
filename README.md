@@ -35,6 +35,8 @@ before they lend. A Loomatic Systems product.
 | `pnpm db:test` | The database's own tests, then the API's tests with a real database |
 | `pnpm db:start`, `pnpm db:reset` | The development database: start it with new migrations, or empty it |
 | `pnpm docs:check` | Links, and that every feature is in one milestone |
+| `pnpm codegen` | Makes the apps' types and calls from the contract. After each change of it |
+| `pnpm contracts:breaking` | Whether the contract takes something away that `develop` has |
 | `pnpm versions` | Packages that have a newer stable release |
 | `pnpm status` | Where the last person or agent stopped, and what comes next |
 | `pnpm agents:setup` | Once for each Codespace: installs the three coding agents, and lets them work without questions |

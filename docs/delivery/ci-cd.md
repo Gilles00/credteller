@@ -47,7 +47,7 @@ staging after the merge. The API has no previews of its own: a preview would nee
 |---|---|
 | docs | Links, and that every feature and screen is in a milestone |
 | api | Ruff, mypy, Bandit, `pip-audit`; a new database with every migration; the access rules; Supabase's security advisor; the API |
-| web | `pnpm audit`, the contract, ESLint, TypeScript, unit tests, the build, every app opened in Chrome |
+| web | `pnpm audit`, the contract, that it takes nothing away and that the apps' types are made from it, ESLint, TypeScript, unit tests, the build, every app opened in Chrome |
 | security | Secrets in the code or its history, known holes in every lockfile, safe workflows |
 
 `codeql.yml` reads the code for security mistakes at the same time. `security.yml` runs every morning.
