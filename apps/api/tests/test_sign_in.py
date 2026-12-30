@@ -79,7 +79,7 @@ class Browser(Client):
         super().__init__(REMOTE_ADDR=f"198.51.100.{Browser.count % 250 + 1}")
 
     def ask(self, path: str, **body: object) -> Any:
-        if self.ticket and path.endswith(("new-password", "sign-in/business", "app/new")):
+        if self.ticket and path.endswith(("new-password", "sign-in/business", "sign-in/app", "app/new")):
             body = {"ticket": self.ticket, **body}
         answer = self.post(f"/v1/{path}", body, content_type="application/json", headers=OWN)
         if answer.status_code == 200:

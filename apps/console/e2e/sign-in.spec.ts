@@ -83,7 +83,7 @@ test('a main admin gets in with the app, and is never asked for an email', async
   await expect(appCode(page)).toHaveValue('482190');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/users');
-  expect(typed).toEqual([{ code: '482190' }, { code: '482190' }, { code: '482190' }]);
+  expect(typed).toEqual(Array(3).fill({ code: '482190', ticket: TICKET }));
 });
 
 test('who lost the phone types a code that they wrote down', async ({ page }) => {
@@ -107,7 +107,7 @@ test('who lost the phone types a code that they wrote down', async ({ page }) =>
   await written.fill(' 01ab-23cd-45ef-6789-0abc ');
   await button(page, 'Sign in').click();
   await expect(page).toHaveURL('/');
-  expect(typed).toEqual([{ code: '01ab23cd45ef67890abc' }]);
+  expect(typed).toEqual([{ code: '01ab23cd45ef67890abc', ticket: TICKET }]);
 });
 
 test('the step of the app ends after 15 minutes, and nothing that was typed stays', async ({ page }) => {
@@ -126,10 +126,12 @@ test('the step of the app ends after 15 minutes, and nothing that was typed stay
 
 test('someone who goes back from the app types the password again', async ({ page }) => {
   const asked = await answers(page, 'sign-in', next('app'), next('code'));
+  const ended = await answers(page, 'sign-in/forget', { status: 204 });
   await signIn(page);
   await expect(page.getByText('Open your authenticator app')).toBeVisible();
   await page.getByRole('button', { name: 'Change email' }).filter({ visible: true }).click();
   await expect(password(page)).toHaveValue('');
+  await expect.poll(() => ended.length).toBe(1); // Nobody goes on from there with what the page had.
   await page.getByLabel('Email').fill('moses@example.com');
   await password(page).fill(PASSWORD);
   await button(page, 'Continue').click();
