@@ -96,6 +96,18 @@ Lenders' users and staff join by a link in an email (D69). It works once, for 3 
 - **The first main admin** has nobody who can invite them. Who keeps the database runs `private.invite_first_main_admin(name, email)`. It refuses as soon as a main admin has
   joined, also when that one is turned off.
 
+## Changing a user
+
+For the owner only, who is asked again first. Nobody changes the owner's row this way, so nobody changes their own role or turns themselves off.
+
+- `private.change_user` gives another role or other branches. It ends no session: the next request reads both again.
+  Who works at all branches and gets that same list keeps all of them, also one that comes later.
+- `private.turn_off_user` turns access off. It takes `private.sessions_lock` of that person and then their row, and so does `private.set_new_password`. The other way round, the two
+  could wait for each other. Who is invited is cancelled instead, and never turned off.
+- `private.sign_out_phone` ends one session of a user. Not one of the owner's own: a request shares the lock on those, and can't want it alone.
+- `private.my_user` and `private.phones_of` are what the page of a user shows. `private.session.device` says what someone signed in with, like "Chrome on Android": the
+  API picks it from a short list of its own, and what the browser says of itself is never kept.
+
 ## The second step
 
 | Who | First | Second |

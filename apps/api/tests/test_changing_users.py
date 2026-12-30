@@ -1,0 +1,114 @@
+"""An owner changes a user, at the same moment as something else. The rest is in supabase/tests/013."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+
+import psycopg
+import pytest
+
+from credteller.core.sessions import token_hash
+from tests.conftest import ADMIN_URL
+from tests.test_codes import PASSWORD, SUBJECT, Connection, alone, ask, meanwhile, signed_in, until_waiting
+from tests.test_invitations import by_owner
+
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("people")]
+
+HERS = "(select id from app.user where name = 'Patience Atuhaire')"
+TURN_OFF = f"select private.turn_off_user({HERS})"
+CHANGE = f"""
+    select private.change_user({HERS}, (select id from app.role where name = %s and company_id is null),
+      array(select id from app.branch where name = 'Mbarara'))
+"""
+LEFT = (
+    f"select status, (select count(*) from private.session s where s.user_id = u.id) from app.user u where id = {HERS}"
+)
+START = f"select private.start_session('lender', {HERS}, %s)"
+HALF_WAY = """
+    insert into private.login_challenge (browser_hash, kind, purpose, step, subject, email)
+    values (%s, %s, 'new_password', 'proven', %s, %s)
+"""
+SET_NEW = "select next_step from private.set_new_password(%s, %s, %s, %s)"
+
+
+def turn_off(there: Connection) -> object:
+    return by_owner(there, TURN_OFF)
+
+
+def test_turning_off_and_a_new_password_do_not_wait_for_each_other(admin_db: Connection) -> None:
+    """Both want the lock and the row. With one of them the other way round, the database ends one: a deadlock."""
+    admin_db.execute(HALF_WAY, (token_hash("forgot it"), "lender", SUBJECT, "patience@example.com"))
+    values = ("lender", token_hash("forgot it"), PASSWORD, token_hash("new"))
+    with ThreadPoolExecutor(2) as pool, psycopg.connect(ADMIN_URL) as working:
+        signed_in(working, "Patience Atuhaire")
+        assert ask(working, "select private.hold_session()") == (True,)
+        off = pool.submit(alone, turn_off)
+        until_waiting(admin_db, 1)
+        new = pool.submit(alone, lambda there: ask(there, SET_NEW, *values)[0])
+        until_waiting(admin_db, 2)
+        working.commit()
+        assert off.result() is True
+        assert new.result() == "ended"
+    assert ask(admin_db, LEFT) == ("off", 0)
+    admin_db.execute("delete from private.login_challenge")
+
+
+@pytest.mark.parametrize("what", ["turn off", "new password", "new password of staff"])
+def test_the_lock_comes_before_the_row(what: str, admin_db: Connection) -> None:
+    """In all of them. Who has the lock can still take the row, so nobody waits in a circle."""
+    kind, table, name, email = (
+        ("staff", "staff_user", "Peace Akello", "peace@example.com")
+        if what.endswith("staff")
+        else ("lender", "user", "Patience Atuhaire", "patience@example.com")
+    )
+    admin_db.execute(HALF_WAY, (token_hash("forgot it"), kind, SUBJECT, email))
+    values = (kind, token_hash("forgot it"), PASSWORD, token_hash("new"))
+    lock = f"select pg_advisory_xact_lock(private.sessions_lock(id)) from app.{table} where name = %s"
+    row = f"select from app.{table} where name = %s for update nowait"
+    with meanwhile(admin_db, lambda there: there.execute(lock, (name,))) as pool:  # type: ignore[arg-type]
+        work = turn_off if what == "turn off" else lambda there: ask(there, SET_NEW, *values)[0]
+        done = pool.submit(alone, work)
+        until_waiting(admin_db, 1)
+        admin_db.execute(row, (name,))  # type: ignore[arg-type]
+    assert done.result() in {True, "ended", "signed_in"}
+
+
+def test_a_phone_is_signed_out_once_its_request_is_done(admin_db: Connection) -> None:
+    phone = f"(select id from private.session where user_id = {HERS})"
+    with ThreadPoolExecutor(1) as pool, psycopg.connect(ADMIN_URL) as working:
+        signed_in(working, "Patience Atuhaire")
+        assert ask(working, "select private.hold_session()") == (True,)
+        out = pool.submit(alone, lambda there: by_owner(there, f"select private.sign_out_phone({HERS}, {phone})"))
+        until_waiting(admin_db, 1)
+        assert ask(admin_db, LEFT) == ("active", 1)
+        working.commit()
+        assert out.result() is True
+    assert ask(admin_db, LEFT) == ("active", 0)
+
+
+def test_who_gets_in_while_they_are_turned_off_is_out_too(admin_db: Connection) -> None:
+    with meanwhile(admin_db, lambda there: ask(there, START, token_hash("just now"))) as pool:
+        off = pool.submit(alone, turn_off)
+    assert off.result() is True
+    assert ask(admin_db, LEFT) == ("off", 0)
+
+
+def test_nobody_gets_in_after_they_were_turned_off(admin_db: Connection) -> None:
+    with meanwhile(admin_db, turn_off) as pool:
+        entered = pool.submit(alone, lambda there: ask(there, START, token_hash("just now"))[0])
+    assert entered.result() is False
+    assert ask(admin_db, LEFT) == ("off", 0)
+
+
+def test_of_two_changes_each_line_has_the_value_of_before(admin_db: Connection) -> None:
+    with meanwhile(admin_db, lambda there: by_owner(there, CHANGE, "Accountant")) as pool:
+        second = pool.submit(alone, lambda there: by_owner(there, CHANGE, "Loan officer"))
+    assert second.result() == "changed"
+    lines = "select old ->> 'role', new ->> 'role' from audit.entry where action = 'user_changed' order by at"
+    assert admin_db.execute(lines).fetchall() == [("Cashier", "Accountant"), ("Accountant", "Loan officer")]
+
+
+def test_who_is_being_turned_off_is_not_changed(admin_db: Connection) -> None:
+    with meanwhile(admin_db, turn_off) as pool:
+        changed = pool.submit(alone, lambda there: by_owner(there, CHANGE, "Accountant"))
+    assert changed.result() == "not_there"
