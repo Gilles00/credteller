@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(103);
+select plan(106);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -72,6 +72,14 @@ select is_empty(
   $$select r from unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r
     where has_function_privilege(r, 'private.put_entry(uuid,uuid,uuid,text,uuid,jsonb,jsonb,text,uuid)', 'execute')$$, 'and nobody in a name that they choose');
 
+-- Where it came from.
+select is((select count(ip) from audit.entry), 0::bigint, 'without an address the line is written all the same');
+select set_config('ct.visitor', a, true), pg_temp.other(pg_temp.writes('null')) from unnest(array['203.0.113.9', '2001:db8:1:2::/64']) a;
+select results_eq($$select ip from audit.entry where company_id = pg_temp.id('02') order by ip$$,
+  array['203.0.113.9', '2001:db8:1:2::/64']::inet[], 'the internet address of the request is in it');
+select set_config('ct.visitor', '', true);
+select is(pg_temp.owner('select count(ip) from audit.entry'), '0', 'and another lender doesn''t see it');
+
 -- What can't get in.
 select is(pg_temp.owner(pg_temp.writes(format('%L', bad))), 'NOT_A_NAMED_FIELD', format('not %s', bad))
 from unnest(array['{"password": "x"}', '{"name": "A", "code": "123456"}', '{"name": {"token": "x"}}', '{"branches": [{"nin": "x"}]}',
@@ -101,7 +109,7 @@ from unnest(array['UGX 1,500,000 for 12345678', '6f1e1c1e-0000-4000-8000-cf12345
 -- Reading.
 select is(pg_temp.owner('select count(*) from audit.entry'), '3', 'the owner sees what was done in their business');
 select is(pg_temp.cashier('select count(*) from audit.entry'), '0', 'a cashier nothing, not even their own');
-select is(pg_temp.other('select count(*) from audit.entry'), '0', 'another lender nothing');
+select is(pg_temp.other('select count(*) from audit.entry'), '2', 'another lender only their own');
 select is(pg_temp.as_person('ct_lender', pg_temp.id('01'), pg_temp.id('0d'), 'select count(*) from audit.entry'), '0', 'whatever the request says');
 select is(pg_temp.as_person('ct_lender', pg_temp.id('01'), null, 'select count(*) from audit.entry'), '0', 'nor who isn''t signed in');
 select is(pg_temp.staff(who, 'select count(*) from audit.entry'), sees, 'staff ' || who || ' see ' || sees)
