@@ -198,6 +198,11 @@ def test_an_invitation_sent_twice_is_one(new: dict[str, object], post: Company, 
         ("name", "  "),
         ("name", "Grace\nAinebyona"),
         ("name", "x" * 101),
+        ("name", "\u200b"),
+        ("name", "\u200d"),
+        ("name", "12 - 3"),
+        ("name", "Grace \u202eanoybeniA"),
+        ("name", "Grace \U000e0041"),
         ("email", "grace"),
         ("email", "grace@example.com, mallory@example.com"),
         ("phone", "0772"),
@@ -371,6 +376,13 @@ def test_nor_one_that_was_cancelled_or_made_up(grace: str, post: Company, admin_
     assert says(Browser().ask("staff/invitation", proof=proof)) == ENDED, "nor is it one of staff"
     assert SignedIn().send(f"users/{grace}/invitation/cancel").status_code == 204
     assert (opened(proof), asked(Browser(), proof)) == (ENDED, ENDED)
+
+
+def test_who_holds_a_link_stops_nobody_from_signing_in(grace: str, post: Company) -> None:
+    proof = link(post)
+    asks = [asked(Browser(), proof)[0] for _ in range(11)]
+    assert asks == [200] * 10 + [429]
+    assert Browser().next("sign-in", email=GRACE) == "code"
 
 
 def test_an_invited_address_gets_no_code_to_sign_in(grace: str, post: Company) -> None:
