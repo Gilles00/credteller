@@ -412,6 +412,16 @@ export interface Calls {
     readonly key: string;
     readonly answer: undefined;
   };
+  /** Turn the access of a user on again, which takes a place */
+  readonly turnOnUser: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+    };
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
   /** Sign a user out on one phone */
   readonly signOutPhone: {
     readonly path: {
@@ -578,6 +588,7 @@ export const ADDRESSES = {
   user: ['GET', '/users/{id}'],
   changeUser: ['POST', '/users/{id}/role'],
   turnOffUser: ['POST', '/users/{id}/turn-off'],
+  turnOnUser: ['POST', '/users/{id}/turn-on'],
   signOutPhone: ['POST', '/users/{id}/phones/{phone}/sign-out'],
   inviteAgain: ['POST', '/users/{id}/invitation'],
   cancelInvitation: ['POST', '/users/{id}/invitation/cancel'],

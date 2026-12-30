@@ -100,6 +100,7 @@ def test_nobody_else_reaches_a_user(patience: str, manager: dict[str, object], a
     everything = (
         (f"users/{patience}/role", manager),
         (f"users/{patience}/turn-off", None),
+        (f"users/{patience}/turn-on", None),
         (f"users/{patience}/phones/{phone}/sign-out", None),
     )
     for who, refusal in (("Patience Atuhaire", (403, "NOT_ALLOWED")), ("Sarah Nambi", (401, "NOT_SIGNED_IN"))):
@@ -108,7 +109,7 @@ def test_nobody_else_reaches_a_user(patience: str, manager: dict[str, object], a
             assert says(SignedIn(who).send(path, body)) == refusal, (who, path)
     ritah = SignedIn("Ritah Nankya")
     assert says(one(patience, "Ritah Nankya")) == (404, "NOT_FOUND")
-    assert [says(ritah.send(path, body)) for path, body in everything] == [GONE] * 3
+    assert [says(ritah.send(path, body)) for path, body in everything] == [GONE] * 4
     assert access(on_her_other_phone()) == "no", "she is still in, and still a cashier"
 
 
@@ -126,6 +127,7 @@ def test_the_owner_shows_who_they_are_first(patience: str, manager: dict[str, ob
     brian, late = SignedIn(), (403, "NOT_CONFIRMED")
     assert says(brian.send(f"users/{patience}/role", manager)) == late
     assert says(brian.send(f"users/{patience}/turn-off")) == late
+    assert says(brian.send(f"users/{patience}/turn-on")) == late
     assert says(brian.send(f"users/{patience}/phones/{phone}/sign-out")) == late
     assert len(one(patience).json()["phones"]) == 2, "the page is there, and nothing changed"
 
@@ -168,6 +170,37 @@ def test_who_is_turned_off_is_out_on_both_phones(patience: str) -> None:
     found = one(patience).json()
     assert (found["name"], found["status"], found["phones"]) == ("Patience Atuhaire", "off", [])
     assert SignedIn().users()["places"]["used"] == 1
+
+
+def test_who_is_turned_on_again_signs_in_anew(patience: str) -> None:
+    hers, path = SignedIn("Patience Atuhaire"), f"users/{patience}/turn-on"
+    assert says(SignedIn().send(path)) == GONE, "she isn't off"
+    assert says(SignedIn().send(f"users/{patience}/turn-off")) == (204, None)
+    assert says(SignedIn("Ritah Nankya").send(path)) == GONE, "not by another lender"
+    key = uuid4()
+    assert says(SignedIn().send(path, key=key)) == (204, None)
+    assert says(SignedIn().send(path, key=key)) == (204, None), "sent twice is once"
+    found = one(patience).json()
+    assert (found["status"], found["role"], found["branches"], found["phones"]) == (
+        "active",
+        "Cashier",
+        ["Mbarara"],
+        [],
+    )
+    assert access(hers) == (401, "NOT_SIGNED_IN"), "the session of before stays gone"
+    assert SignedIn().users()["places"]["used"] == 2
+
+
+def test_nobody_is_turned_on_without_a_place(patience: str, admin_db: Admin) -> None:
+    assert says(SignedIn().send(f"users/{patience}/turn-off")) == (204, None)
+    admin_db.execute(
+        "insert into app.user (company_id, role_id, status, name, email)"
+        " select u.company_id, u.role_id, 'invited', 'Someone', n || '@example.com'"
+        " from app.user u, generate_series(1, 5) n where u.id = %s",
+        (patience,),
+    )
+    assert says(SignedIn().send(f"users/{patience}/turn-on")) == (409, "NO_USERS_LEFT")
+    assert one(patience).json()["status"] == "off"
 
 
 def test_one_phone_is_signed_out_and_the_other_is_not(patience: str) -> None:
