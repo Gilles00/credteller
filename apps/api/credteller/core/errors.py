@@ -44,6 +44,8 @@ ERRORS: dict[str, tuple[int, str]] = {
     "NOT_CONFIRMED": (403, "Asked again who this is"),
     "NO_USERS_LEFT": (409, "No users left in the plan"),
     "EMAIL_IN_USE": (409, "A user of this lender has this email"),
+    "ROLE_NAME_IN_USE": (409, "A role of this lender has this name"),
+    "ROLE_IN_USE": (409, "Someone has this role"),
     "INTERNAL": (500, "Something went wrong"),
     "UNAVAILABLE": (503, "Not available right now"),
 }

@@ -61,6 +61,58 @@ export type Users = {
   }[];
 };
 
+export type Roles = {
+  /** What the plan has. A role can't get another one */
+  readonly features: readonly (
+    | 'collections'
+    | 'borrowers'
+    | 'applications'
+    | 'approve'
+    | 'loans'
+    | 'late_loans'
+    | 'checks'
+    | 'network'
+    | 'reports'
+    | 'loan_settings'
+    | 'billing'
+  )[];
+  readonly roles: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly access: LenderAccess;
+    /** The same for every lender. A change makes a copy */
+    readonly ready_made: boolean;
+    /** The name of the ready-made role that this lender changed into this one */
+    readonly made_from: string | null;
+    /** Who has it: active, invited or paused */
+    readonly users: number;
+    /** Who is off and still has it */
+    readonly users_off: number;
+  }[];
+};
+
+export type SaveRole = {
+  readonly name: string;
+  /** One that isn't there is a no */
+  readonly access: {
+    readonly collections?: 'no' | 'see' | 'change';
+    readonly borrowers?: 'no' | 'see' | 'change';
+    readonly applications?: 'no' | 'see' | 'change';
+    readonly approve?: 'no' | 'change';
+    readonly loans?: 'no' | 'see' | 'change';
+    readonly late_loans?: 'no' | 'see' | 'change';
+    readonly checks?: 'no' | 'change';
+    readonly network?: 'no' | 'see' | 'change';
+    readonly reports?: 'no' | 'see';
+    readonly loan_settings?: 'no' | 'see' | 'change';
+    readonly billing?: 'no' | 'see' | 'change';
+  };
+};
+
+export type SavedRole = {
+  readonly id: string;
+};
+
 export type User = {
   readonly id: string;
   readonly name: string;
@@ -329,6 +381,8 @@ export const ErrorCodeValues = [
   'NOT_CONFIRMED',
   'NO_USERS_LEFT',
   'EMAIL_IN_USE',
+  'ROLE_NAME_IN_USE',
+  'ROLE_IN_USE',
   'INTERNAL',
   'UNAVAILABLE',
 ] as const;
@@ -382,6 +436,38 @@ export interface Calls {
     /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
     readonly key: string;
     readonly answer: InvitedUser;
+  };
+  /** The roles of this lender, and how many users have each */
+  readonly roles: {
+    readonly answer: Roles;
+  };
+  /** Make a role */
+  readonly makeRole: {
+    readonly body: SaveRole;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: SavedRole;
+  };
+  /** Change what a role is called and what it can do */
+  readonly changeRole: {
+    readonly path: {
+      /** The one of the role */
+      readonly id: string;
+    };
+    readonly body: SaveRole;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: SavedRole;
+  };
+  /** Take away a role that nobody has */
+  readonly takeRoleAway: {
+    readonly path: {
+      /** The one of the role */
+      readonly id: string;
+    };
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
   };
   /** One user, with what they can do, where they are signed in and what they did last */
   readonly user: {
@@ -585,6 +671,10 @@ export const ADDRESSES = {
   signOut: ['POST', '/sign-out'],
   users: ['GET', '/users'],
   inviteUser: ['POST', '/users'],
+  roles: ['GET', '/roles'],
+  makeRole: ['POST', '/roles'],
+  changeRole: ['POST', '/roles/{id}'],
+  takeRoleAway: ['POST', '/roles/{id}/take-away'],
   user: ['GET', '/users/{id}'],
   changeUser: ['POST', '/users/{id}/role'],
   turnOffUser: ['POST', '/users/{id}/turn-off'],

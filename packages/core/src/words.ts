@@ -36,6 +36,8 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   NOT_CONFIRMED: { title: 'Is it still you?', text: 'Show it once more to go on.' },
   NO_USERS_LEFT: { title: "You've used all your users", text: 'Make room for one more first.' },
   EMAIL_IN_USE: { title: 'Someone here has this email already', text: 'Each person needs their own.' },
+  ROLE_NAME_IN_USE: { title: 'There is a role with this name already', text: 'Choose another name.' },
+  ROLE_IN_USE: { title: 'Someone still has this role', text: 'Give them another role first.' },
   UNAVAILABLE: OUR_SIDE,
   INTERNAL: OUR_SIDE,
   // The app asked in a wrong way. The person can't repair that, and did nothing wrong.
