@@ -56,7 +56,7 @@ def post(settings: Any) -> Company:
 
 
 @pytest.fixture
-def with_password(admin_db: Admin) -> None:
+def with_password(people: None, admin_db: Admin) -> None:
     for table, column in (("app.user", "user_id"), ("app.staff_user", "staff_user_id")):
         who = "is_owner" if table == "app.user" else "true"
         admin_db.execute(
@@ -344,7 +344,10 @@ def test_every_address_gets_the_same_answer_for_the_same_work(
         admin_db.execute("truncate private.message, private.login_challenge, private.sign_in_try")
         return (answer.status_code, answer.content, headers, cookies), tuple(done), left, worker, alarm.content, code
 
+    hashes = admin_db.execute("select count(*) from private.password").fetchone()
+    assert hashes == (5,), "two owners and three of the staff"
     first, *others = [everything(email) for email in emails]
+    assert done.count("hash") == len(body)
     for email, found in zip(emails[1:], others, strict=True):
         assert found == first, email
 
