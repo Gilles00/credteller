@@ -27,7 +27,9 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
 # Only for a security fix that can't wait: an exact version, with the link to the advisory. Remove it at the next bump.
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  - minimatch@11.0.25 # https://github.com/advisories/GHSA-p9q2-3w37-w9wr
+  - '@isaacs/nonrecursive-glob-match@1.1.13' # minimatch 11.0.25 needs it
 
 # Refuse a release that is published in a less trusted way than the ones before it.
 trustPolicy: no-downgrade
