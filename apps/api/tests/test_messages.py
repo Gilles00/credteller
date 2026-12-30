@@ -71,8 +71,10 @@ def test_a_visitor_who_asks_for_a_code_has_the_api_called_at_once(admin_db: Admi
     assert admin_db.execute(calls).fetchall() == [], "nothing leaves when the request fails"
     as_visitor(ask)
     assert admin_db.execute(calls).fetchall() == [("https://api.credteller.example/internal/jobs/codes",)]
-    with pytest.raises(DatabaseError, match="ONLY_THE_CLOCK_CALLS"):
+    with pytest.raises(DatabaseError) as refusal:
         as_visitor(ask, "select net.http_post('https://example.com')")
+    # By our trigger here. On Supabase a visitor may not even run http_post.
+    assert getattr(refusal.value.__cause__, "sqlstate", None) == "42501"
 
 
 @pytest.mark.parametrize(("job", "queue"), [("send_code", "codes"), ("send_notice", "notices")])
