@@ -36,7 +36,7 @@ if (!answer.ok) show(wordsFor(answer.code)); // It never throws. NO_ANSWER: no i
 // answer.wait: after how many seconds to try again, when the API said so (LOCKED, TOO_MANY_REQUESTS).
 ```
 
-A page of the lender app reads through one place, `apps/lender/app/data.tsx`:
+A page of the lender app or the console reads through one place, `packages/account/src/data.tsx`:
 
 ```ts
 const { data, error, refetch } = useRead(['me'], (signal) => api('me', { signal }));

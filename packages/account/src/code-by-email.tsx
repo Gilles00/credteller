@@ -34,7 +34,11 @@ export interface CodeByEmail {
 const NOTHING_SENT = { to: '', withPassword: false, againFrom: 0, until: 0 };
 
 /** Asks for a code by email: to sign in (Figma, Lender sign-up 15) or for a new password (17). */
-export function useCodeByEmail(ask: (email: string) => Promise<Answer<NextStep>>, withPassword = false): CodeByEmail {
+export function useCodeByEmail(
+  label: string,
+  ask: (email: string) => Promise<Answer<NextStep>>,
+  withPassword = false,
+): CodeByEmail {
   const [email, setEmail] = useState('');
   const [noEmail, setNoEmail] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
@@ -70,7 +74,7 @@ export function useCodeByEmail(ask: (email: string) => Promise<Answer<NextStep>>
   return {
     emailField: (
       <Input
-        label="Your email"
+        label={label}
         type="email"
         autoComplete="username"
         readOnly={busy} // What was asked for is what the next page says.

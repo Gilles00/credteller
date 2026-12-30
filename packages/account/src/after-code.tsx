@@ -1,0 +1,74 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+
+import type { NextStep } from '@credteller/api-client';
+
+import type { Kind } from './kind.ts';
+import { NewPassword } from './new-password.tsx';
+import type { Trouble } from './trouble.tsx';
+import { useWhenOver, type OneAtATime } from './waiting.ts';
+
+// How long the API waits for the step after the code.
+const STEP_WORKS = 15 * 60 * 1000;
+
+/** Takes the step that the API names. Says `leaving` when they are in. */
+export type GoOn = (step: NextStep) => 'leaving' | undefined;
+
+/** What every step after the code needs. */
+export interface StepProps {
+  goOn: GoOn;
+  /** It took too long, so back to the start. */
+  onRestart: (trouble: Trouble) => void;
+  /** Someone wants to go back. */
+  onBack: () => void;
+  oneAtATime: OneAtATime;
+}
+
+export interface AfterCodeProps {
+  kind: Kind;
+  /** The page to open once they are in. */
+  to: string;
+  /** Back to the start: for another email, or because it took too long. */
+  onRestart: (trouble?: Trouble) => void;
+  /** The same for every step, so that two of them never ask at once. */
+  oneAtATime: OneAtATime;
+  /** The page of a step that only this app has. */
+  ownStep?: ((step: NextStep, props: StepProps) => ReactNode) | undefined;
+  /** Where the code is typed, or the link is opened. */
+  children: (goOn: GoOn) => ReactNode;
+}
+
+/** What comes after a right code: in, or first a new password, or a step of the app's own. */
+export function AfterCode({ kind, to, onRestart, oneAtATime, ownStep, children }: AfterCodeProps): ReactNode {
+  const [step, setStep] = useState<NextStep & { until: number }>();
+  const [busy] = oneAtATime;
+  const goOn: GoOn = (next) => {
+    if (next.next === 'signed_in') {
+      // Loads the app anew, so that nothing that was typed here, and nothing of who was in before, stays in memory.
+      window.location.replace(to);
+      return 'leaving';
+    }
+    // The step is in the memory of this page only, and so is what the API needs to go on from it.
+    setStep({ ...next, until: Date.now() + STEP_WORKS });
+    return undefined;
+  };
+  const restart = (trouble?: Trouble): void => {
+    setStep(undefined);
+    onRestart(trouble);
+  };
+  // What was typed doesn't stay on a page that nobody uses any more.
+  useWhenOver(busy ? undefined : step?.until, () => {
+    restart({ code: 'CODE_ENDED', until: undefined });
+  });
+  const same: StepProps = {
+    goOn,
+    onRestart: restart,
+    onBack: () => {
+      if (!busy) restart();
+    },
+    oneAtATime,
+  };
+  if (step?.next === 'new_password') return <NewPassword kind={kind} ticket={step.ticket} {...same} />;
+  return (step && ownStep?.(step, same)) ?? children(goOn);
+}

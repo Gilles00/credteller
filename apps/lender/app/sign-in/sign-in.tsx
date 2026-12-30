@@ -3,14 +3,19 @@
 import { ShieldCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
+import {
+  AfterCode,
+  CodePage,
+  TroubleBanner,
+  api,
+  useCodeByEmail,
+  useWhenOver,
+  type Trouble,
+} from '@credteller/account';
 import { AccountPage, Button, Input, LINK, Link, Note } from '@credteller/ui';
 
-import { api } from '../api.ts';
-import { AfterCode } from './after-code.tsx';
-import { useCodeByEmail } from './code-by-email.tsx';
-import { CodePage } from './code-page.tsx';
-import { TroubleBanner, type Trouble } from './trouble.tsx';
-import { useWhenOver } from './waiting.ts';
+import { LENDER } from '../lender.ts';
+import { ownStep } from './own-step.tsx';
 
 /**
  * Figma, Lender sign-up 15 and 16. Another email needs the password again, so it stays in the memory of this page, and nowhere
@@ -19,6 +24,7 @@ import { useWhenOver } from './waiting.ts';
 export function SignIn({ to }: { to: string }): ReactNode {
   const [password, setPassword] = useState('');
   const { emailField, trouble, submit, asked, sent, resend, restart, restartWithoutCode, oneAtATime } = useCodeByEmail(
+    LENDER.emailLabel,
     (email) => api('signIn', { body: { email, ...(password === '' ? {} : { password }) } }),
     password !== '',
   );
@@ -34,9 +40,10 @@ export function SignIn({ to }: { to: string }): ReactNode {
 
   if (asked) {
     return (
-      <AfterCode to={to} onRestart={restartWithoutCode} oneAtATime={oneAtATime}>
+      <AfterCode kind={LENDER} to={to} onRestart={restartWithoutCode} oneAtATime={oneAtATime} ownStep={ownStep}>
         {(goOn) => (
           <CodePage
+            kind={LENDER}
             title="Enter your sign-in code"
             button="Sign in"
             email={sent.to}

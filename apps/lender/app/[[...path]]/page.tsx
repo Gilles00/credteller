@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { onlySignedIn, type Search } from '@credteller/account/signed-in';
+
 import { pageAt } from '../pages.ts';
-import { onlySignedIn, type Search } from '../signed-in.ts';
 import { NotBuiltYet } from './not-built-yet.tsx';
 
 interface Props {

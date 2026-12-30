@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { ownAddress } from '@credteller/core/own-address';
 
-import { ForgotPassword } from './forgot-password.tsx';
+import { Forgot } from './forgot.tsx';
 
 interface Props {
   searchParams: Promise<{ back?: string | string[] }>;
@@ -10,5 +10,5 @@ interface Props {
 
 export default async function Page({ searchParams }: Props): Promise<ReactNode> {
   const { back } = await searchParams;
-  return <ForgotPassword to={ownAddress(typeof back === 'string' ? back : undefined)} />;
+  return <Forgot to={ownAddress(typeof back === 'string' ? back : undefined)} />;
 }

@@ -5,22 +5,23 @@ import type { ReactNode } from 'react';
 
 import { AccountPage, Button, LINK, Link, Note } from '@credteller/ui';
 
-import { api } from '../api.ts';
-import { AfterCode } from '../sign-in/after-code.tsx';
-import { useCodeByEmail } from '../sign-in/code-by-email.tsx';
-import { CodePage } from '../sign-in/code-page.tsx';
-import { TroubleBanner } from '../sign-in/trouble.tsx';
+import { AfterCode, type AfterCodeProps } from './after-code.tsx';
+import { useCodeByEmail } from './code-by-email.tsx';
+import { CodePage } from './code-page.tsx';
+import { TroubleBanner } from './trouble.tsx';
 
 /** Figma, Lender sign-up 17 to 19. */
-export function ForgotPassword({ to }: { to: string }): ReactNode {
+export function ForgotPassword({ kind, to, ownStep }: Pick<AfterCodeProps, 'kind' | 'to' | 'ownStep'>): ReactNode {
   const { emailField, trouble, submit, asked, sent, resend, restart, restartWithoutCode, oneAtATime } = useCodeByEmail(
-    (email) => api('forgotPassword', { body: { email } }),
+    kind.emailLabel,
+    kind.calls.forgotPassword,
   );
   if (asked) {
     return (
-      <AfterCode to={to} onRestart={restartWithoutCode} oneAtATime={oneAtATime}>
+      <AfterCode kind={kind} to={to} onRestart={restartWithoutCode} oneAtATime={oneAtATime} ownStep={ownStep}>
         {(goOn) => (
           <CodePage
+            kind={kind}
             title="Enter the reset code"
             button="Continue"
             email={sent.to}
@@ -61,7 +62,7 @@ export function ForgotPassword({ to }: { to: string }): ReactNode {
       <p className="ct-body-default text-text-secondary">We&apos;ll send a code to your email.</p>
       {trouble ? <TroubleBanner trouble={trouble} /> : null}
       {emailField}
-      <Note icon={ShieldCheck}>Only owners have a password. Other users sign in with a code.</Note>
+      {kind.whoHasPassword ? <Note icon={ShieldCheck}>{kind.whoHasPassword}</Note> : null}
     </AccountPage>
   );
 }

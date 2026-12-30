@@ -329,6 +329,9 @@ importers:
 
   apps/lender:
     dependencies:
+      '@credteller/account':
+        specifier: workspace:*
+        version: link:../../packages/account
       '@credteller/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -338,9 +341,6 @@ importers:
       '@credteller/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@tanstack/react-query':
-        specifier: 'catalog:'
-        version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
       lucide-react:
         specifier: 'catalog:'
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -424,6 +424,40 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+
+  packages/account:
+    dependencies:
+      '@credteller/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@credteller/core':
+        specifier: workspace:*
+        version: link:../core
+      '@credteller/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      next:
+        specifier: 'catalog:'
+        version: 16.5.3(@playwright/test@1.66.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

@@ -1,7 +1,5 @@
+import { api, useRead, type Read } from '@credteller/account';
 import type { LenderAccess, Me as SignedIn } from '@credteller/api-client';
-
-import { api } from './api.ts';
-import { useRead, type Read } from './data.tsx';
 
 /** The features of a lender's roles (docs/mvp-spec/02-users-and-roles.md), as the contract names them. */
 export type Feature = keyof LenderAccess;

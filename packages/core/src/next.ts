@@ -19,7 +19,7 @@ export function apiRewrites(environment: Readonly<Record<string, string | undefi
 }
 
 export const sharedConfig = {
-  transpilePackages: ['@credteller/api-client', '@credteller/core', '@credteller/ui'],
+  transpilePackages: ['@credteller/account', '@credteller/api-client', '@credteller/core', '@credteller/ui'],
   poweredByHeader: false,
   // Next fetches the pictures that it makes smaller by itself. Only the app's own files, never an address of the API.
   images: { localPatterns: [{ pathname: '/_next/static/**' }] },

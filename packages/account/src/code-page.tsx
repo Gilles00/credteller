@@ -7,12 +7,13 @@ import type { Failure } from '@credteller/api-client';
 import { wordsFor } from '@credteller/core/words';
 import { AccountPage, Button, CODE_LENGTH, CodeField, LINK, Note } from '@credteller/ui';
 
-import { api } from '../api.ts';
 import type { GoOn } from './after-code.tsx';
+import type { Kind } from './kind.ts';
 import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
 import { clock, useSecondsLeft, type OneAtATime } from './waiting.ts';
 
 export interface CodePageProps {
+  kind: Kind;
   title: string;
   /** "Sign in", or "Continue" when something comes after it. */
   button: string;
@@ -28,6 +29,7 @@ export interface CodePageProps {
 
 /** Figma, Lender sign-up 16 and 18, with the wrong code of 2a. */
 export function CodePage({
+  kind: { calls, code: words },
   title,
   button,
   email,
@@ -58,7 +60,7 @@ export function CodePage({
     run(async () => {
       setWrong(undefined);
       setTrouble(undefined);
-      const answer = await api('signInCode', { body: { code } });
+      const answer = await calls.code(code);
       if (answer.ok) return goOn(answer.data);
       fail(answer);
       return undefined;
@@ -96,12 +98,10 @@ export function CodePage({
         send();
       }}
     >
-      <p className="ct-body-default wrap-break-word text-text-secondary">
-        Enter the 6-digit code we sent to {email}, or tap the link in the email.
-      </p>
+      <p className="ct-body-default wrap-break-word text-text-secondary">{words.sentTo(email)}</p>
       {trouble ? <TroubleBanner trouble={trouble} /> : null}
       <CodeField
-        label="The 6-digit code from the email"
+        label={words.label}
         autoFocus
         value={code}
         onChange={(digits) => {
@@ -120,27 +120,26 @@ export function CodePage({
           </button>
         )}
       </p>
-      <div className="flex flex-col items-start">
-        <button
-          type="button"
-          aria-expanded={lost}
-          onClick={() => {
-            setLost(true);
-          }}
-          className={LINK}
-        >
-          I can&apos;t get my codes
-        </button>
-        {/* The page for it, Figma 20, comes with M1.9. */}
-        {lost ? (
-          <p role="status" className="ct-body-default mt-4 text-text-secondary">
-            Call CredTeller. We help you to get back in.
-          </p>
-        ) : null}
-      </div>
-      <Note icon={Clock}>
-        The code and the link work once, for 15 minutes. Can&apos;t find it? Check your spam folder.
-      </Note>
+      {words.lost ? (
+        <div className="flex flex-col items-start">
+          <button
+            type="button"
+            aria-expanded={lost}
+            onClick={() => {
+              setLost(true);
+            }}
+            className={LINK}
+          >
+            I can&apos;t get my codes
+          </button>
+          {lost ? (
+            <p role="status" className="ct-body-default mt-4 text-text-secondary">
+              {words.lost}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <Note icon={Clock}>{words.note}</Note>
     </AccountPage>
   );
 }
