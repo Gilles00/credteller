@@ -9,9 +9,11 @@ const RULES: readonly { title: string; rules: readonly string[] }[] = [
   {
     title: "Borrowers' private lives",
     rules: [
-      'Open what we have about a borrower only when your work needs it. CredTeller keeps who opened it, and when.',
+      "Open a borrower's record only when the borrower calls us, or when there is a dispute. Write down why.",
+      'When a borrower calls, ask the two questions first. Say nothing about the record until both answers are right.',
+      'CredTeller keeps a list of who opened a record, and when.',
       'Never look up your family, friends or neighbours, or yourself.',
-      "Don't tell anyone what you saw here: not at home, and not after you have left CredTeller.",
+      'Talk about a record only with the borrower, and with colleagues who need it for their work. Not at home, and not after you have left CredTeller.',
       "Don't take photos or screenshots of it, and don't send it on with WhatsApp or your own email.",
       'Never tell a lender anything about another lender, not even a name.',
     ],
@@ -21,7 +23,8 @@ const RULES: readonly { title: string; rules: readonly string[] }[] = [
     rules: [
       'Never take money from a lender or a borrower, in cash or on your phone. Lenders pay inside CredTeller.',
       "Don't take gifts or favours from them.",
-      "Don't decide about someone you are close to, or do business with. Ask a colleague to do it.",
+      "Don't check or decide anything for family, friends or people you do business with. Ask a colleague to do it.",
+      "Are you a lender's sales rep? Then don't check or decide anything about that lender. Ask a colleague to do it.",
     ],
   },
   {
@@ -46,7 +49,7 @@ const RULES: readonly { title: string; rules: readonly string[] }[] = [
     rules: [
       'Is your phone lost, does someone know your password, or did something go to the wrong person? Tell a Main admin at once, also when you are not sure.',
       'Did you see someone break these rules? Tell a Main admin that too.',
-      'Who breaks these rules can lose their access to CredTeller.',
+      'If you break these rules, CredTeller can stop your access.',
     ],
   },
 ];
