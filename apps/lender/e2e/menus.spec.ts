@@ -160,8 +160,10 @@ const listed = (app: string, key: 'label' | 'href'): string[] =>
   [...readFileSync(path.resolve('..', app, 'app/pages.ts'), 'utf8').matchAll(new RegExp(`${key}: '([^']+)'`, 'g'))].map(
     ([, value]) => value ?? '',
   );
+// A tab of this app has the name of a page there (Users and roles 9). The address of that page is still looked for.
+const ALSO_HERE = ['Users'];
 const onlyConsole = (key: 'label' | 'href'): string[] =>
-  listed('console', key).filter((value) => !listed('lender', key).includes(value));
+  listed('console', key).filter((value) => !listed('lender', key).includes(value) && !ALSO_HERE.includes(value));
 
 test('no page of the console is in the scripts that this app sends', () => {
   const labels = onlyConsole('label');
