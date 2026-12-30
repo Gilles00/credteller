@@ -26,7 +26,7 @@ file, where a reviewer sees both.
 | `ct_staff` | CredTeller staff and sales reps | What their role allows; never a lender's private papers |
 | `ct_worker` | Background work and payment notices | Only the functions of that work |
 
-`credteller/core/db.py` is the only code that switches. It sets `ct.actor_id`, `ct.company_id` and `ct.session_id` for the
+`credteller/core/db.py` is the only code that switches. It sets `ct.actor_id`, `ct.company_id`, `ct.session_id` and `ct.visitor` for the
 transaction; `private.actor_id()`, `private.company_id()` and `private.session_id()` read them.
 
 ## Every new table
@@ -77,7 +77,7 @@ create constraint trigger must_be_written_down after insert or update or delete 
 
 ## The record
 
-`audit.entry` says what was done: who, when, what, the old and the new value, and why. It only grows: a trigger refuses every
+`audit.entry` says what was done: who, when, from which internet address, what, the old and the new value, and why. It only grows: a trigger refuses every
 change, also to whoever keeps the database.
 
 - **A command writes a line for each thing it changes,** in the same transaction, with `private.write_down`. Who it was and at
