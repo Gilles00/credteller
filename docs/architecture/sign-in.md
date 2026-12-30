@@ -63,8 +63,8 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
   `private.message_to_send` stops it, it doesn't count for the day, and what was typed is not kept.
 - A code can only be right when its email went out. So nobody can guess at codes without using up the emails that one address and one day may have.
 - Limits also count for each internet address, for each email address, and for the whole system in one day. One internet address can ask
-  for 45 codes in 6 hours. This stops someone from filling a person's inbox, and makes it hard to use up the day's emails so that nobody can sign in: we hear it when half
-  of them are gone. Everything that is asked counts, and not only what is sent, because otherwise the count would tell who is known.
+  for 45 codes in a day, a quarter of what we can send, and for 45 more by who typed a right password. This stops someone from filling a person's inbox, and from using up
+  the day's emails alone. We hear it when half of them are gone. Everything that is asked counts, and not only what is sent, because otherwise the count would tell who is known.
 - The request for an email address is taken back once someone gets in with it. Who asked and didn't get in yet, or typed something wrong, stays in the count for an hour.
   That shows that somebody asked, and not whether anybody has the address.
 - Links in emails need one tap on **Continue**, so that a mail scanner that opens the link doesn't use it up.

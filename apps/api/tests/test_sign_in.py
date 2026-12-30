@@ -565,8 +565,7 @@ def test_what_was_asked_for_an_address_does_not_show_who_got_in(post: Company, a
 def test_one_internet_address_asks_for_only_so_many_codes_whoever_has_them(
     path: str, email: str, with_password: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert (sign_in.CODES.per_address * 4, sign_in.CODES.seconds * 4) == (send.MOST_A_DAY, 24 * 3600)
-    monkeypatch.setattr(sign_in, "CODES", Limit("sign_in_codes", per_address=3, seconds=6 * 3600))
+    monkeypatch.setattr(sign_in, "CODES", Limit("sign_in_codes", per_address=3, seconds=24 * 3600))
     browser = Browser()
     for _ in range(2):
         assert browser.next(path, email=email) in {"code", (429, "TOO_MANY_REQUESTS")}
@@ -576,5 +575,27 @@ def test_one_internet_address_asks_for_only_so_many_codes_whoever_has_them(
     assert browser.next(path, email=email) == "code", "wrong passwords ask for no code"
     refused = browser.ask(path, email=email)
     assert (refused.status_code, refused.json()["code"]) == (429, "TOO_MANY_REQUESTS")
-    assert 21500 < int(refused.headers["Retry-After"]) <= 21600
+    assert 86300 < int(refused.headers["Retry-After"]) <= 86400
     assert Browser().next(path, email=email) == "code"
+    browser.cookies.clear()
+    assert browser.next("sign-in", email="brian@example.com", password=PASSWORD) == "code", "who has a password goes on"
+
+
+def test_right_passwords_have_a_count_of_their_own(with_password: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    for limit in (sign_in.CODES, sign_in.CODES_WITH_PASSWORD):
+        assert (limit.per_address * 4, limit.seconds) == (send.MOST_A_DAY, 24 * 3600), "a quarter of a day"
+    monkeypatch.setattr(sign_in, "CODES_WITH_PASSWORD", Limit("sign_in_codes_with_password", per_address=1))
+    browser = Browser()
+    assert browser.next("sign-in", email="brian@example.com", password=PASSWORD) == "code"
+    assert browser.next("staff/sign-in", email="peace@example.com", password=PASSWORD) == (429, "TOO_MANY_REQUESTS")
+    assert browser.next("staff/sign-in", email="peace@example.com", password="not this 1") == (422, "WRONG_PASSWORD")
+    assert browser.next("sign-in", email="patience@example.com") == "code"
+
+
+def test_a_full_internet_address_uses_up_nothing_of_an_email_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sign_in, "CODES", Limit("sign_in_codes", per_address=1, seconds=24 * 3600))
+    browser = Browser()
+    browser.ask("sign-in", email=NOBODY)
+    for _ in range(12):
+        assert browser.next("sign-in", email="patience@example.com") == (429, "TOO_MANY_REQUESTS")
+    assert Browser().next("sign-in", email="patience@example.com") == "code"

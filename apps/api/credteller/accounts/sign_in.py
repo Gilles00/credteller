@@ -36,9 +36,11 @@ _SESSION_SECONDS = 30 * 24 * 3600  # The server ends it earlier.
 START = Limit("sign_in", per_address=30)
 TRY = Limit("sign_in_try", per_address=60)
 NEW_PASSWORD = Limit("new_password", per_address=20)
-# The codes that one internet address asks for. Four times this is what all of CredTeller can send in a day. What is
-# asked counts, and not what is sent: that would tell which addresses somebody has.
-CODES = Limit("sign_in_codes", per_address=45, seconds=6 * 3600)
+# The codes that one internet address asks for in a day, a quarter of what all of CredTeller can send. What is asked
+# counts, and not what is sent: that would tell which addresses somebody has. Whoever typed a right password has a count
+# apart, so that a stranger behind the same phone company can't keep owners and staff out.
+CODES = Limit("sign_in_codes", per_address=45, seconds=24 * 3600)
+CODES_WITH_PASSWORD = Limit("sign_in_codes_with_password", per_address=45, seconds=24 * 3600)
 # For one email address, whoever asks and from wherever. Counted under its name in the list of addresses.
 FOR_ONE = Limit("sign_in_for_one", per_address=MOST_TO_ONE_AN_HOUR, seconds=3600)
 
@@ -136,13 +138,17 @@ def _passed(kind: str, address: str, subject: str, password: str) -> list[UUID]:
 
 
 def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: str | None = None) -> Response:
-    address = email.lower()
+    address, visitor = email.lower(), visitor_address(request)
+    if password is None:
+        count_visitor(CODES, visitor)
     count_visitor(FOR_ONE, address)
     subject = address_code(address)
-    passed = [] if password is None else _passed(kind, address, subject, password)
+    passed: list[UUID] = []
+    if password is not None:
+        passed = _passed(kind, address, subject, password)
+        count_visitor(CODES_WITH_PASSWORD, visitor)
     browser, old = secrets.token_urlsafe(32), token_in(request, BROWSER)
     before = token_hash(old) if old else None
-    count_visitor(CODES, visitor_address(request))
     with request_transaction(Caller()):
         [(state, wait)] = execute(_START, (kind, purpose, address, subject, passed, token_hash(browser), before))
     if wait:
