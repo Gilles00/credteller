@@ -303,14 +303,13 @@ test('an owner makes a role, changes it and takes it away, and a changed Account
   await takeAway();
   await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 
-  // Nobody has this one, so the copy can go again.
+  // Someone has this one. They get the copy, which then has to stay.
   await open('Accountant');
+  await expect(page.getByText('Give them another role first.')).toHaveCount(0);
   await level('Borrowers and consent forms', 'See').click();
   await press('Save role');
   await expect(page).toHaveURL('/settings/roles');
   await open('Accountant');
   await expect(level('Borrowers and consent forms', 'See')).toBeChecked();
-  await takeAway();
-  await open('Accountant');
-  await expect(level('Borrowers and consent forms', 'No')).toBeChecked();
+  await expect(page.getByText('1 user. Give them another role first.')).toBeVisible();
 });
