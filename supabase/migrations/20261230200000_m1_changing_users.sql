@@ -56,8 +56,8 @@ declare
   v_company pg_catalog.uuid := private.company_id();
   v_before record;
   v_role pg_catalog.text;
-  v_old pg_catalog.jsonb := '{}';
-  v_new pg_catalog.jsonb := '{}';
+  v_old pg_catalog.jsonb := '{}'::pg_catalog.jsonb;
+  v_new pg_catalog.jsonb := '{}'::pg_catalog.jsonb;
 begin
   if not private.is_owner() then
     raise exception using errcode = '42501', message = 'ONLY_THE_OWNER';
