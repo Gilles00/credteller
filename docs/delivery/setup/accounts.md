@@ -257,6 +257,8 @@ its documentation names no switch for either. In its settings, take what there i
 
    **Give the agent the DNS records that both pages show** (names and values: they are public, and no secret). It puts them in Cloudflare, together with one SPF and one DMARC record
    for both. Then press the button to check on both pages.
+
+   **Done on 30 December 2026.** Email Routing is on too: what people send to `staging@credteller.com` goes to Gordon.
 4. **Vercel**, project `credteller-api-staging`, for Production:
 
    | Name | Value |
