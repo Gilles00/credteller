@@ -22,6 +22,7 @@ test('only stable releases that are 7 days old count', () => {
 test('the registry address encodes every slash of a package name', () => {
   assert.equal(registryUrl('npm @s/b'), 'https://registry.npmjs.org/@s%2Fb');
   assert.equal(registryUrl('npm next'), 'https://registry.npmjs.org/next');
+  assert.equal(registryUrl('github a/b'), 'https://api.github.com/repos/a/b/releases?per_page=100');
   assert.equal(registryUrl('pypi django'), 'https://pypi.org/pypi/django/json');
 });
 

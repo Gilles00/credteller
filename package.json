@@ -19,6 +19,7 @@
     "api:test": "cd apps/api && uv run --locked pytest",
     "api:lint": "cd apps/api && uv run --locked ruff check . && uv run --locked ruff format --check . && uv run --locked mypy credteller && uv run --locked bandit -q -r credteller -c pyproject.toml",
     "contracts:lint": "redocly lint credteller",
+    "contracts:breaking": "node scripts/contract-breaking.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "status": "node scripts/status.mjs",
     "agents:setup": "node scripts/agents-setup.mjs",
