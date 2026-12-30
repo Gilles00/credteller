@@ -96,6 +96,7 @@ jobs:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars[format('VERCEL_PROJECT_ID_{0}', matrix.app)] }}
       APP: ${{ matrix.app }}
+      ORIGINS: ${{ vars.APP_ORIGINS }} # the web, lender and console addresses, with a space between them
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,7 +118,8 @@ jobs:
           [ -n "$VERCEL_PROJECT_ID" ] || { echo "::error::The Vercel project's id is missing"; exit 1; }
           before="$(node scripts/live.mjs now)"
           # Vercel can put a version live and still end with an error, when the connection is lost. So `check` looks either way.
-          made="$(.github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod --env APP_VERSION="$GITHUB_SHA")" ||
+          made="$(.github/deploy-tools/node_modules/.bin/vercel deploy --yes --prod \
+            --env APP_VERSION="$GITHUB_SHA" --env APP_ORIGINS="$ORIGINS" --build-env APP_ORIGINS="$ORIGINS")" ||
             echo "::warning::Vercel ended with an error"
           node scripts/live.mjs check "$made" "$before"
 

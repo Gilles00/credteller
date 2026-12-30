@@ -52,11 +52,12 @@ attacks on systems like this come from people who have an account, so the rules 
 | Secret | Lives in | Changed |
 |---|---|---|
 | Password of `credteller_api` | Vercel, for each environment (Sensitive). Made with `pnpm db:role-password`, so that Supabase never sees it | Every 6 months, or when someone leaves |
-| `DJANGO_SECRET_KEY`, keys for codes | Vercel (Sensitive) | Every year; two work at the same time during the change |
+| `DJANGO_SECRET_KEY`, from which codes and links in emails are worked out too | Vercel (Sensitive) | Every year; the old one stands in `DJANGO_SECRET_KEY_OLD` for an hour |
 | `VISITOR_SIGNING_KEYS` of the API, `VISITOR_SIGNING_KEY` of the apps | Vercel (Sensitive), the same value | Every year; two work at the same time during the change |
 | `JOB_SIGNING_KEYS` of the API, `job_signing_key` of the clock | Vercel (Sensitive) and Supabase's vault, the same value | Every year; two work at the same time during the change |
 | `SENTRY_DSN` of the API. It can only send errors, never read them | Vercel (Sensitive) | When someone misuses it |
-| Pesapal, SMS and email keys | Vercel (Sensitive) | Every year |
+| `EMAIL_KEY_BREVO`, `EMAIL_KEY_MAILJET`. Who has one can send in our name | Vercel (Sensitive) | Every year |
+| Pesapal and SMS keys | Vercel (Sensitive) | Every year |
 | Key for NINs | Supabase's vault | Only with a plan: every NIN's code must be made again |
 | The coding agents' keys for GitHub, Supabase and Vercel | Gordon's Codespaces secrets, until launch | Every 90 days, with an end date |
 | Database addresses for migrations, and the Vercel token | GitHub Environments, one set for each | Every 90 days, with an end date |

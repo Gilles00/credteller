@@ -6,6 +6,7 @@ files in supabase/migrations own the database (docs/architecture/database.md).
 
 from pathlib import Path
 
+from credteller.messages.carriers import Carrier
 from credteller.settings.env import Sentry
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -86,6 +87,10 @@ JOB_SIGNING_KEYS: list[str] = []
 # Where errors are told (credteller/core/problems.py). None: only in the log.
 SENTRY: Sentry | None = None
 
+# The companies that carry our email, the first one first. Without any, a message says that it wasn't sent.
+EMAIL_CARRIERS: list[Carrier] = []
+# On staging: the only addresses that get an email. None: everyone.
+EMAIL_ONLY_TO: frozenset[str] | None = None
 # Where the button in an email leads: the address of each app. On this machine they have these ports.
 APP_ORIGINS = {"web": "http://localhost:3000", "lender": "http://localhost:3001", "console": "http://localhost:3002"}
 

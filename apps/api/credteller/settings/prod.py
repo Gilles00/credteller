@@ -1,9 +1,10 @@
 """Settings on Vercel: staging and production, each its own Vercel project. Values come only from Vercel's variables."""
 
 from credteller.settings.base import *  # noqa: F403
-from credteller.settings.env import Env, database_from_url, sentry_from_url
+from credteller.settings.env import Env, carriers_from, database_from_url, origins_from, sentry_from_url
 
 MIN_KEY_LENGTH = 32
+MIN_SECRET_LENGTH = 50
 
 env = Env()
 
@@ -12,7 +13,11 @@ if APP_ENV not in {"staging", "production"}:
     env.problem("APP_ENV must be staging or production")
 APP_VERSION = env.optional("APP_VERSION", "unknown")  # The commit, from the deploy workflow.
 
-SECRET_KEY = env.required("DJANGO_SECRET_KEY", min_length=50)
+SECRET_KEY = env.required("DJANGO_SECRET_KEY", min_length=MIN_SECRET_LENGTH)
+# The one before, while the key is being changed, so that a code that is on its way still works.
+SECRET_KEY_FALLBACKS = env.items("DJANGO_SECRET_KEY_OLD")
+if any(len(key) < MIN_SECRET_LENGTH for key in SECRET_KEY_FALLBACKS):
+    env.problem(f"DJANGO_SECRET_KEY_OLD must be at least {MIN_SECRET_LENGTH} characters")
 DATABASES = {"default": database_from_url(env, "DATABASE_URL", pool_max_size=4)}
 
 # Exact host names only.
@@ -41,5 +46,17 @@ if set(JOB_SIGNING_KEYS) & set(VISITOR_SIGNING_KEYS):
 SENTRY = sentry_from_url(env, "SENTRY_DSN")
 if SENTRY is None and APP_ENV == "production":
     env.problem("SENTRY_DSN is not set")
+
+# Where the buttons in emails lead. The deployment hands it on from GitHub, like APP_VERSION.
+APP_ORIGINS = origins_from(env, "APP_ORIGINS")
+# Staging works without a company, for the same reason. Real people need two: a code has to arrive when one is down.
+EMAIL_CARRIERS = carriers_from(env)
+EMAIL_ONLY_TO = frozenset(env.items("EMAIL_ONLY_TO")) if APP_ENV != "production" else None
+if APP_ENV == "production" and len(EMAIL_CARRIERS) < 2:  # noqa: PLR2004
+    env.problem("EMAIL_CARRIERS must name two companies")
+if APP_ENV == "production" and env.items("EMAIL_ONLY_TO"):
+    env.problem("EMAIL_ONLY_TO is for staging")
+if any(address != address.lower() or "+" in address for address in EMAIL_ONLY_TO or ()):
+    env.problem("EMAIL_ONLY_TO must have addresses in small letters, without a +")
 
 env.check()
