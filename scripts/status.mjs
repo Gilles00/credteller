@@ -133,7 +133,12 @@ if (!existsSync(`${SPEC}/README.md`)) {
   show('Not saved in the specification, which is its own repository', git('-C', SPEC, 'status', '--short', '--branch'));
 }
 
-const keys = { GitHub: 'GH_TOKEN', Supabase: 'SUPABASE_ACCESS_TOKEN', Vercel: 'VERCEL_TOKEN' };
+const keys = {
+  GitHub: 'GH_TOKEN',
+  Supabase: 'SUPABASE_ACCESS_TOKEN',
+  Vercel: 'VERCEL_TOKEN',
+  Cloudflare: 'CLOUDFLARE_TOKEN',
+};
 show(
   'Keys on this computer',
   Object.entries(keys)

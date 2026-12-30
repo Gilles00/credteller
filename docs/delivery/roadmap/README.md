@@ -61,7 +61,7 @@ Nothing below stops the building. Each open question has a default in the specif
 | The free plan of an email company, for staging | M1 |
 | Pesapal's demo account, and an SMS company | M7 |
 | Gordon's answer to Q46: a borrower with no email | M11 |
-| The lawyer, the accountant, the authorities, real prices, the domain and the paid plans | M14 |
+| The lawyer, the accountant, the authorities, real prices, the addresses on our domain and the paid plans | M14 |
 
 ## How a milestone goes
 

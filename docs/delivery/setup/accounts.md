@@ -70,7 +70,7 @@ Then, in the **Settings** of `credteller` (the agent does this in M0.1):
 
 **Check:** the Actions page is green for `develop`. Staging says "isn't set up yet"; that is right.
 
-## 2. Four keys for the agents, and your cloud computer
+## 2. The keys for the agents, and your cloud computer
 
 Claude Code, Codex and OpenCode share these keys, so each can work on GitHub, Supabase, Vercel and Figma without asking you. Make each on its own
 website, with an end date of 90 days. Put it in GitHub → your **Settings → Codespaces → New secret**, for the repository `credteller` only, and
@@ -83,6 +83,9 @@ nowhere else.
 | `VERCEL_TOKEN` | Vercel → Account Settings → Tokens | Your team. It reaches **every** project in that team, because the four projects don't exist yet |
 | `FIGMA_TOKEN` | Figma → Settings → Security → Personal access tokens | Reading files is enough. It is sent as the header `X-Figma-Token` |
 | `SENTRY_TOKEN` | Sentry → Loomatic Systems → Settings → Developer Settings → Custom Integrations → `credteller-agent` → Tokens | Project and Team: Read & Write. Issue & Event and Organization: Read. It reaches every project there, so touch only `credteller-api` |
+| `CLOUDFLARE_TOKEN` | Cloudflare → My Profile → API Tokens → Create Custom Token | The zone `credteller.com` **only**. Zone → DNS: Edit. Zone → Zone: Read. For the domain's records (M1.1) |
+
+A new secret reaches the Codespace when it starts again: stop it on [your list](https://github.com/codespaces) and open it.
 
 Those for Supabase and Vercel can wait until M0.10. **A key that got out:** delete it on the same page, and make a new one.
 
@@ -221,7 +224,7 @@ Not now. When the first real lender is near:
 1. **Pay first:** [Supabase Pro](https://supabase.com/pricing), and [Vercel Pro](https://vercel.com/pricing) for a team.
 2. Do steps 3 to 5 again with `production` in place of `staging`: a Supabase project `credteller-production` in an organisation of its own,
    four Vercel projects, and the environment `production` in GitHub. Its own passwords, and nothing copied from staging.
-3. The domain: `credteller…` for the website, `app.` for lenders, `console.` for staff, `api.`. Email from that domain.
+3. The domain is `credteller.com`, at Cloudflare since 30 December 2026: that name for the website, `app.` for lenders, `console.` for staff, `api.`. Email from that domain.
    Each project has one address, and the others redirect to it: with two, the pipeline stops before it deploys (`scripts/live.mjs`).
 4. The questions for the lawyer and the accountant, in the specification under "Before launch". The hosting can still change at this
    point: [overview.md](../../architecture/overview.md) says how.
@@ -242,19 +245,24 @@ Two companies, both free, so that a code still arrives when one is down. [Mailje
 email alone. [Brevo](https://www.brevo.com/features/email-api/) is the reserve: each link leads past Brevo first, it can add an invisible picture that says who opened the email, and
 its documentation names no switch for either. In its settings, take what there is to track less.
 
-1. **The sender.** One address that you can read, and that isn't used for anything else. Until there is a domain a free mailbox will do. Emails from it can land in the spam folder,
-   and it is public, because everyone who gets an email sees it.
-2. **Mailjet:** make an account. **Account settings → Sender addresses**: add the sender, and open the link that Mailjet sends to it. **API key management**: the public and the
-   private key.
-3. **Brevo:** make an account. **Senders**: add the same sender, and confirm it. **SMTP & API → API keys**: make one with the name `credteller-staging`. **Security → Authorized IPs**:
+1. **The sender** is `staging@credteller.com`. The whole domain is confirmed at both companies, with records in Cloudflare, so it needs no mailbox.
+   Does Brevo still want to send a code to that address? Then turn on **Email Routing** for the domain in Cloudflare, and let `staging@credteller.com` go to a mailbox of yours. The
+   agent's key can't do that. Tell the agent, because Cloudflare adds a line to the one SPF record.
+2. **Mailjet:** make an account. **Account settings → Sender domains**: add `credteller.com`, and choose the way with DNS records. **API key management**: the public and the private key. A
+   domain counts only for the key with which it was confirmed.
+3. **Brevo:** make an account. **Senders & domains → Domains**: add `credteller.com`, and choose the way by hand, so that Brevo gets no access to Cloudflare. **SMTP & API → API keys**: make
+   one with the name `credteller-staging`. **Security → Authorized IPs**:
    [switch the blocking off for API keys](https://help.brevo.com/hc/en-us/articles/5740111683858-Authorize-and-block-IP-addresses-for-API-and-SMTP-security). Vercel calls from another address each time, and Brevo would refuse it after a
    while.
+
+   **Give the agent the DNS records that both pages show** (names and values: they are public, and no secret). It puts them in Cloudflare, together with one SPF and one DMARC record
+   for both. Then press the button to check on both pages.
 4. **Vercel**, project `credteller-api-staging`, for Production:
 
    | Name | Value |
    |---|---|
    | `EMAIL_CARRIERS` | `mailjet,brevo` |
-   | `EMAIL_FROM` | The sender |
+   | `EMAIL_FROM` | `staging@credteller.com` |
    | `EMAIL_KEY_MAILJET` (Sensitive) | The public and the private key, with a colon between them |
    | `EMAIL_KEY_BREVO` (Sensitive) | The key |
    | `EMAIL_ONLY_TO` (Sensitive) | Who may get email from staging: your own addresses in small letters, with commas between them. `name+anything@…` counts as `name@…`, so one mailbox can play many people |
