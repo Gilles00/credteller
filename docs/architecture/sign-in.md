@@ -37,7 +37,7 @@ Together with `SameSite` this replaces Django's form token. A browser that sends
 
 ## Codes and links
 
-- 6 digits, from `secrets`, stored as an HMAC with a key that isn't in the database. One use, 15 minutes, a new one after 45
+- 6 digits, stored nowhere: the API works them out from a random id, with a key that isn't in the database (`credteller/messages/codes.py`). One use, 15 minutes, a new one after 45
   seconds, and it only works in the browser that asked for it.
 - 5 wrong tries lock that account for 15 minutes, counted in the database, so that many computers at once don't help. The count
   goes up **before** the code is compared.

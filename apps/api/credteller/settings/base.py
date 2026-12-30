@@ -86,4 +86,7 @@ JOB_SIGNING_KEYS: list[str] = []
 # Where errors are told (credteller/core/problems.py). None: only in the log.
 SENTRY: Sentry | None = None
 
+# Where the button in an email leads: the address of each app. On this machine they have these ports.
+APP_ORIGINS = {"web": "http://localhost:3000", "lender": "http://localhost:3001", "console": "http://localhost:3002"}
+
 LOGGING_CONFIG = None  # credteller.core.logging sets logging up once.
