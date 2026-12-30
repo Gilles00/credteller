@@ -42,6 +42,8 @@ ERRORS: dict[str, tuple[int, str]] = {
     "INVITATION_ENDED": (410, "This invitation has ended"),
     "LEAKED_PASSWORD": (422, "This password is known from a leak"),
     "NOT_CONFIRMED": (403, "Asked again who this is"),
+    "NO_USERS_LEFT": (409, "No users left in the plan"),
+    "EMAIL_IN_USE": (409, "A user of this lender has this email"),
     "INTERNAL": (500, "Something went wrong"),
     "UNAVAILABLE": (503, "Not available right now"),
 }

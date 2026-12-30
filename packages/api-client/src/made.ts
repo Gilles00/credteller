@@ -43,6 +43,86 @@ export type OpenedLink = {
   readonly proof: string;
 };
 
+export type Users = {
+  readonly places: {
+    /** Who is active or invited. The owner is one of them */
+    readonly used: number;
+    readonly most: number;
+    /** How many the plan gives for each branch */
+    readonly each_branch: number;
+    readonly branches: number;
+  };
+  readonly users: readonly User[];
+  /** The ones that the owner can give */
+  readonly roles: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly access: LenderAccess;
+  }[];
+};
+
+export type User = {
+  readonly id: string;
+  readonly name: string;
+  /** With the middle hidden, such as 0772 ••• 318 */
+  readonly phone: string | null;
+  readonly is_owner: boolean;
+  /** The name of the role */
+  readonly role: string;
+  /** The names of the branches. Null: all of them */
+  readonly branches: readonly string[] | null;
+  /** paused: over the number of users in the plan. A client shows one that it does not know as off */
+  readonly status: 'invited' | 'active' | 'off' | 'paused';
+  readonly last_sign_in_at: string | null;
+  /** Only of who is invited */
+  readonly invitation: {
+    readonly email: string;
+    readonly sent_at: string;
+    /** waiting: we are sending it. sent: we did. arrived: the email company says so. did_not_arrive: it says that too, and `reason` why. not_sent: it didn't leave, and we don't say why. ended: the 3 days are over */
+    readonly delivery: 'waiting' | 'sent' | 'arrived' | 'did_not_arrive' | 'not_sent' | 'ended';
+    /** Such as no_such_address or bounced. A client has words for one that it doesn't know */
+    readonly reason: string | null;
+  } | null;
+};
+
+export type NewUser = {
+  readonly name: string;
+  readonly email: string;
+  /** To call them. As people write it: 0772 640 318, or with + and the country */
+  readonly phone?: string;
+  /** One of `roles` */
+  readonly role: string;
+  /** Where they work */
+  readonly branches: readonly string[];
+};
+
+export type InvitedUser = {
+  readonly id: string;
+};
+
+export type InviteAgain = {
+  /** The same one, or the corrected one */
+  readonly email: string;
+};
+
+export type Invitation = {
+  readonly name: string;
+  /** Where the code goes */
+  readonly email: string;
+  readonly business: string;
+  /** The name of the role */
+  readonly role: string;
+  /** The names of the branches. Null: all of them */
+  readonly branches: readonly string[] | null;
+  /** The name of the owner */
+  readonly added_by: string;
+};
+
+export type CodeSent = {
+  /** After how many seconds another one can be asked for */
+  readonly wait: number;
+};
+
 export type StaffInvitation = {
   readonly name: string;
   /** The name of the role */
@@ -207,6 +287,8 @@ export const ErrorCodeValues = [
   'INVITATION_ENDED',
   'LEAKED_PASSWORD',
   'NOT_CONFIRMED',
+  'NO_USERS_LEFT',
+  'EMAIL_IN_USE',
   'INTERNAL',
   'UNAVAILABLE',
 ] as const;
@@ -250,6 +332,38 @@ export interface Calls {
   readonly signOut: {
     readonly answer: undefined;
   };
+  /** Everyone who can sign in at this lender, and how many more can be added */
+  readonly users: {
+    readonly answer: Users;
+  };
+  /** Add a user, who gets an invitation by email */
+  readonly inviteUser: {
+    readonly body: NewUser;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: InvitedUser;
+  };
+  /** Send the invitation again, perhaps to another address */
+  readonly inviteAgain: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+    };
+    readonly body: InviteAgain;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Take an invitation back, which frees the place */
+  readonly cancelInvitation: {
+    readonly path: {
+      /** The one of the user */
+      readonly id: string;
+    };
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
   /** Who of CredTeller's staff is signed in, and what they may do */
   readonly staffMe: {
     readonly answer: StaffMe;
@@ -291,6 +405,16 @@ export interface Calls {
   readonly newPassword: {
     readonly body: NewPassword;
     readonly answer: NextStep;
+  };
+  /** Whom this invitation is for */
+  readonly invitation: {
+    readonly body: OpenedLink;
+    readonly answer: Invitation;
+  };
+  /** Send the code for joining to the address that was invited */
+  readonly invitationCode: {
+    readonly body: OpenedLink;
+    readonly answer: CodeSent;
   };
   /** Someone of CredTeller's staff wants to get in */
   readonly staffSignIn: {
@@ -368,6 +492,10 @@ export const ADDRESSES = {
   tellProblem: ['POST', '/problems'],
   me: ['GET', '/me'],
   signOut: ['POST', '/sign-out'],
+  users: ['GET', '/users'],
+  inviteUser: ['POST', '/users'],
+  inviteAgain: ['POST', '/users/{id}/invitation'],
+  cancelInvitation: ['POST', '/users/{id}/invitation/cancel'],
   staffMe: ['GET', '/staff/me'],
   staffSignOut: ['POST', '/staff/sign-out'],
   signIn: ['POST', '/sign-in'],
@@ -377,6 +505,8 @@ export const ADDRESSES = {
   signInForget: ['POST', '/sign-in/forget'],
   forgotPassword: ['POST', '/forgot-password'],
   newPassword: ['POST', '/new-password'],
+  invitation: ['POST', '/invitation'],
+  invitationCode: ['POST', '/invitation/code'],
   staffSignIn: ['POST', '/staff/sign-in'],
   staffSignInCode: ['POST', '/staff/sign-in/code'],
   staffSignInLink: ['POST', '/staff/sign-in/link'],

@@ -20,7 +20,7 @@ from credteller.messages.codes import code_of, token_of
 
 LONGEST_NAME = 40
 _SIGNS = frozenset("'\u2019-.,&()")
-_UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0]")
+UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0]")
 _PHONE_NUMBER = re.compile(r"\d(?:[^\w]*\d){4,}")
 _PILE_OF_MARKS = re.compile(r"([\u0300-\u036f]{2})[\u0300-\u036f]+")
 _STOP = re.compile(r"\.(?=\S)")
@@ -56,7 +56,7 @@ class Email:
 def _name(names: Mapping[str, str], which: str, longest: int = LONGEST_NAME) -> str:
     """A name as someone typed it, without what could mislead whoever reads the email: a link, a phone number, a new
     sentence, a template's signs, and what can't be seen."""
-    typed = _UNSEEN.sub("", unicodedata.normalize("NFKC", names[which]))
+    typed = UNSEEN.sub("", unicodedata.normalize("NFKC", names[which]))
     kept = "".join(
         char if char in _SIGNS or char.isdecimal() or unicodedata.category(char)[0] in "LM" else " "
         for char in typed
@@ -140,6 +140,64 @@ def _staff_invitation(names: Mapping[str, str]) -> Words:
     )
 
 
+def _invitation(names: Mapping[str, str]) -> Words:
+    owner, business = _name(names, "owner") or "The owner", _name(names, "business") or "a business"
+    branch = _name(names, "branch")
+    return Words(
+        subject=f"{owner} invited you to {business}",
+        title=f"Join {business}",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, {owner} added you to {business} on CredTeller. Your role is"
+            f" {_name(names, 'role')}{f' at {branch}' if branch else ''}. Check your name and role, then type the code"
+            " we send you:"
+        ),
+        button="Join",
+        small=(
+            f"The button works once, for 3 days. If you don't know {owner} or {business}, ignore this email. Nobody can"
+            " join without the code. CredTeller will never ask you for it by phone."
+        ),
+        why=f"You get this email because {owner} typed this address to add you as a user.",
+        app="lender",
+        page="/join",
+    )
+
+
+def _join_code(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your code for CredTeller",
+        title=f"Join {_name(names, 'business') or 'CredTeller'}",
+        text=f"Hello {_name(names, 'person') or 'there'}, type this code on the page where you are joining:",
+        button="Open CredTeller",
+        small=(
+            "The code works once, for 15 minutes, in the browser where you opened the invitation. If you didn't open"
+            " one, ignore this email. CredTeller will never ask you for the code by phone."
+        ),
+        why="You get this email because someone opened the invitation that was sent to this address.",
+        app="lender",
+        page="/",
+        has_code=True,
+        has_link=False,
+    )
+
+
+def _invitation_came_back(names: Mapping[str, str]) -> Words:
+    invited = _name(names, "invited") or "someone"
+    return Words(
+        subject="An invitation did not arrive",
+        title="The email did not arrive",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, your invitation to {invited} did not arrive. Check the"
+            " address, then send it again:"
+        ),
+        button="Open users and roles",
+        small="Until then nobody can join with it, and it takes one of your users. You can also cancel it there.",
+        why="You get this email because you are the owner of a business on CredTeller.",
+        app="lender",
+        page="/settings/users",
+        has_link=False,
+    )
+
+
 # One for each kind of message that a database function puts in. A code is good for its own kind and for no other, so
 # staff and lenders each have theirs (private.words_for_code).
 KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
@@ -150,6 +208,9 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "confirm_code": partial(_confirm_code, "lender"),
     "staff_confirm_code": partial(_confirm_code, "console"),
     "staff_invitation": _staff_invitation,  # private.send_invitation
+    "invitation": _invitation,
+    "invitation_came_back": _invitation_came_back,  # private.tell_owner_it_came_back
+    "join_code": _join_code,  # private.start_join
 }
 
 _TEXT = """{title}

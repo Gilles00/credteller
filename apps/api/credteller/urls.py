@@ -1,7 +1,7 @@
 from django.urls import path
 
 from credteller.accounts.confirm import ConfirmView, StaffConfirmView, StaffStartConfirmView, StartConfirmView
-from credteller.accounts.invitations import StaffInvitationView, StaffJoinView
+from credteller.accounts.invitations import InvitationCodeView, InvitationView, StaffInvitationView, StaffJoinView
 from credteller.accounts.sign_in import (
     ForgotPasswordView,
     NewPasswordView,
@@ -19,6 +19,7 @@ from credteller.accounts.sign_in import (
     StaffSignInLinkView,
     StaffSignInView,
 )
+from credteller.accounts.users import CancelInvitationView, InviteAgainView, UsersView
 from credteller.accounts.views import MeView, SignOutView, StaffMeView, StaffSignOutView
 from credteller.core.app_problems import AppProblemView
 from credteller.core.errors import outside_a_view
@@ -53,6 +54,11 @@ urlpatterns = [
     path("v1/staff/confirm", StaffConfirmView.as_view(), name="staff-confirm"),
     path("v1/me", MeView.as_view(), name="me"),
     path("v1/sign-out", SignOutView.as_view(), name="sign-out"),
+    path("v1/users", UsersView.as_view(), name="users"),
+    path("v1/users/<uuid:id>/invitation", InviteAgainView.as_view(), name="invite-again"),
+    path("v1/users/<uuid:id>/invitation/cancel", CancelInvitationView.as_view(), name="cancel-invitation"),
+    path("v1/invitation", InvitationView.as_view(), name="invitation"),
+    path("v1/invitation/code", InvitationCodeView.as_view(), name="invitation-code"),
     path("v1/staff/me", StaffMeView.as_view(), name="staff-me"),
     path("v1/staff/sign-out", StaffSignOutView.as_view(), name="staff-sign-out"),
     # Outside v1, which is all that the apps pass on: only the clock calls this.

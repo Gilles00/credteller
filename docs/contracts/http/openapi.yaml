@@ -14,6 +14,8 @@ tags:
     description: Is it working?
   - name: account
     description: Who is signed in
+  - name: users
+    description: Who else works for the lender
   - name: sign-in
     description: Getting in, for who isn't signed in yet
 paths:
@@ -147,6 +149,127 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /users:
+    get:
+      operationId: users
+      tags: [users]
+      summary: Everyone who can sign in at this lender, and how many more can be added
+      description: For the owner only. Who is invited comes first, and then the owner.
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: The users, the places in the plan, and the roles to choose from
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Users' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      operationId: inviteUser
+      tags: [users]
+      summary: Add a user, who gets an invitation by email
+      description: >-
+        For the owner only, who is asked again first: NOT_CONFIRMED. The user takes a place at once. One person gets at most 5 of these emails
+        in a day, and one lender sends at most 45.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewUser' }
+      responses:
+        '201':
+          description: Invited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitedUser' }
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: NO_USERS_LEFT or EMAIL_IN_USE. Or CONFLICT, for the Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown. Also a role or a branch that this lender does not have
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /users/{id}/invitation:
+    post:
+      operationId: inviteAgain
+      tags: [users]
+      summary: Send the invitation again, perhaps to another address
+      description: >-
+        For the owner only, who is asked again first: NOT_CONFIRMED. The old link stops. One person gets at most 5 of these emails in a day, and one lender sends 45.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteAgain' }
+      responses:
+        '204':
+          description: Sent
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: EMAIL_IN_USE. Or CONFLICT when this user joined meanwhile, or is not there any more
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /users/{id}/invitation/cancel:
+    post:
+      operationId: cancelInvitation
+      tags: [users]
+      summary: Take an invitation back, which frees the place
+      description: 'For the owner only, who is asked again first: NOT_CONFIRMED. The link stops, and the user is not in the list any more.'
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of the user, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: Cancelled
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. This user joined meanwhile, or is not there any more
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /staff/me:
     get:
       operationId: staffMe
@@ -383,6 +506,76 @@ paths:
         '410': { $ref: '#/components/responses/CodeEnded' }
         '422':
           description: LEAKED_PASSWORD, or the password doesn't follow the rules
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /invitation:
+    post:
+      operationId: invitation
+      tags: [sign-in]
+      summary: Whom this invitation is for
+      description: >-
+        For the page that the link in the email opens. The proof is what stands after the # in the link, and works in any browser, as often as
+        one likes, until they have joined.
+      security: []
+      x-safe-twice: It only looks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenedLink' }
+      responses:
+        '200':
+          description: Someone who hasn't joined yet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invitation' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/InvitationEnded' }
+        '422':
+          description: A field is wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /invitation/code:
+    post:
+      operationId: invitationCode
+      tags: [sign-in]
+      summary: Send the code for joining to the address that was invited
+      description: >-
+        What they type goes to /sign-in/code. With the right code they have joined, and are signed in. CODE_ENDED there can also mean that the
+        invitation ended meanwhile.
+      security: []
+      x-safe-twice: The second within 45 seconds sends nothing, and the code of the first is still good. After that the older code stops.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenedLink' }
+      responses:
+        '200':
+          description: The code is on its way, or was sent a moment ago
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeSent' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '410': { $ref: '#/components/responses/InvitationEnded' }
+        '422':
+          description: A field is wrong or unknown
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -945,6 +1138,109 @@ components:
       required: [proof]
       properties:
         proof: { type: string, minLength: 1, maxLength: 200 }
+    Users:
+      type: object
+      required: [places, users, roles]
+      properties:
+        places:
+          type: object
+          required: [used, most, each_branch, branches]
+          properties:
+            used: { type: integer, description: Who is active or invited. The owner is one of them }
+            most: { type: integer }
+            each_branch: { type: integer, description: How many the plan gives for each branch }
+            branches: { type: integer }
+        users:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        roles:
+          type: array
+          description: The ones that the owner can give
+          items:
+            type: object
+            required: [id, name, access]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              access: { $ref: '#/components/schemas/LenderAccess' }
+    User:
+      type: object
+      required: [id, name, phone, is_owner, role, branches, status, last_sign_in_at, invitation]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        phone: { type: [string, 'null'], description: 'With the middle hidden, such as 0772 ••• 318' }
+        is_owner: { type: boolean }
+        role: { type: string, description: The name of the role }
+        branches:
+          type: [array, 'null']
+          description: 'The names of the branches. Null: all of them'
+          items: { type: string }
+        status:
+          type: string
+          description: 'paused: over the number of users in the plan. A client shows one that it does not know as off'
+          enum: [invited, active, off, paused]
+        last_sign_in_at: { type: [string, 'null'], format: date-time }
+        invitation:
+          type: [object, 'null']
+          description: Only of who is invited
+          required: [email, sent_at, delivery, reason]
+          properties:
+            email: { type: string }
+            sent_at: { type: string, format: date-time }
+            delivery:
+              type: string
+              description: >-
+                waiting: we are sending it. sent: we did. arrived: the email company says so. did_not_arrive: it says that too, and
+                `reason` why. not_sent: it didn't leave, and we don't say why. ended: the 3 days are over
+              enum: [waiting, sent, arrived, did_not_arrive, not_sent, ended]
+            reason:
+              type: [string, 'null']
+              description: Such as no_such_address or bounced. A client has words for one that it doesn't know
+    NewUser:
+      type: object
+      additionalProperties: false
+      required: [name, email, role, branches]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, maxLength: 254 }
+        phone: { type: string, maxLength: 30, description: 'To call them. As people write it: 0772 640 318, or with + and the country' }
+        role: { type: string, format: uuid, description: One of `roles` }
+        branches:
+          type: array
+          description: Where they work
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+    InvitedUser:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    InviteAgain:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, maxLength: 254, description: 'The same one, or the corrected one' }
+    Invitation:
+      type: object
+      required: [name, email, business, role, branches, added_by]
+      properties:
+        name: { type: string }
+        email: { type: string, description: Where the code goes }
+        business: { type: string }
+        role: { type: string, description: The name of the role }
+        branches:
+          type: [array, 'null']
+          description: 'The names of the branches. Null: all of them'
+          items: { type: string }
+        added_by: { type: string, description: The name of the owner }
+    CodeSent:
+      type: object
+      required: [wait]
+      properties:
+        wait: { type: integer, description: After how many seconds another one can be asked for }
     StaffInvitation:
       type: object
       required: [name, role]
@@ -1182,6 +1478,8 @@ components:
         - INVITATION_ENDED
         - LEAKED_PASSWORD
         - NOT_CONFIRMED
+        - NO_USERS_LEFT
+        - EMAIL_IN_USE
         - INTERNAL
         - UNAVAILABLE
     Problem:

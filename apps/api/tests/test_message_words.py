@@ -126,7 +126,7 @@ def test_a_code_belongs_to_one_kind_of_message() -> None:
 @pytest.mark.parametrize("kind", KINDS)
 def test_no_email_fetches_anything_or_leads_anywhere_else(kind: str) -> None:
     """A picture or a font from outside would tell someone that the email was opened."""
-    names = dict.fromkeys(("person", "business", "role", "branch", "inviter"), "Nakato")
+    names = dict.fromkeys(("person", "business", "role", "branch", "owner", "invited"), "Nakato")
     email = write(kind, names, ID)
     app = "http://localhost:3002" if kind.startswith("staff_") else "http://localhost:3001"
     assert set(re.findall(r"https?://[^/\"\s]+", email.html + email.text)) == {app}
