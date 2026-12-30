@@ -1,5 +1,6 @@
 from django.urls import path
 
+from credteller.accounts.confirm import ConfirmView, StaffConfirmView, StaffStartConfirmView, StartConfirmView
 from credteller.accounts.sign_in import (
     ForgotPasswordView,
     NewPasswordView,
@@ -8,7 +9,9 @@ from credteller.accounts.sign_in import (
     SignInLinkView,
     SignInView,
     StaffForgotPasswordView,
+    StaffNewAppView,
     StaffNewPasswordView,
+    StaffSignInAppView,
     StaffSignInCodeView,
     StaffSignInLinkView,
     StaffSignInView,
@@ -33,8 +36,14 @@ urlpatterns = [
     path("v1/staff/sign-in", StaffSignInView.as_view(), name="staff-sign-in"),
     path("v1/staff/sign-in/code", StaffSignInCodeView.as_view(), name="staff-sign-in-code"),
     path("v1/staff/sign-in/link", StaffSignInLinkView.as_view(), name="staff-sign-in-link"),
+    path("v1/staff/sign-in/app", StaffSignInAppView.as_view(), name="staff-sign-in-app"),
+    path("v1/staff/sign-in/app/new", StaffNewAppView.as_view(), name="staff-new-app"),
     path("v1/staff/forgot-password", StaffForgotPasswordView.as_view(), name="staff-forgot-password"),
     path("v1/staff/new-password", StaffNewPasswordView.as_view(), name="staff-new-password"),
+    path("v1/confirm/start", StartConfirmView.as_view(), name="start-confirm"),
+    path("v1/confirm", ConfirmView.as_view(), name="confirm"),
+    path("v1/staff/confirm/start", StaffStartConfirmView.as_view(), name="staff-start-confirm"),
+    path("v1/staff/confirm", StaffConfirmView.as_view(), name="staff-confirm"),
     path("v1/me", MeView.as_view(), name="me"),
     path("v1/sign-out", SignOutView.as_view(), name="sign-out"),
     path("v1/staff/me", StaffMeView.as_view(), name="staff-me"),

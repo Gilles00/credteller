@@ -24,6 +24,7 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   WRONG_CODE: { title: 'That code is wrong', text: 'Check the email and try again.' },
   CODE_ENDED: { title: 'That code has ended', text: 'Ask for a new one, and use it in this browser.' },
   LEAKED_PASSWORD: { title: 'This password is known from a leak', text: 'Choose another one.' },
+  NOT_CONFIRMED: { title: 'Is it still you?', text: 'Show it once more to go on.' },
   UNAVAILABLE: OUR_SIDE,
   INTERNAL: OUR_SIDE,
   // The app asked in a wrong way. The person can't repair that, and did nothing wrong.

@@ -16,6 +16,7 @@ COOKIE = "__Host-ct"
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")  # 256 bits, as Python's secrets.token_urlsafe(32) writes them.
 _WHO_IS_IT = "select session_id, actor_id, company_id, in_charge, levels, rights from private.who_is_it(%s, %s)"
 _HOLD_SESSION = "select private.hold_session()"
+_IS_CONFIRMED = "select private.is_confirmed()"
 _KINDS = {Role.LENDER: "lender", Role.STAFF: "staff"}
 
 
@@ -38,6 +39,11 @@ def token_in(request: HttpRequest, cookie: str = COOKIE) -> str | None:
 def hold_session() -> bool:
     """Is this person still signed in? If so, signing out and turning them off wait until this transaction ends."""
     return bool(execute(_HOLD_SESSION)[0][0])
+
+
+def is_confirmed() -> bool:
+    """Did this person prove who they are in the last 10 minutes, by signing in or when they were asked again?"""
+    return bool(execute(_IS_CONFIRMED)[0][0])
 
 
 def who_is_it(request: HttpRequest, role: Role) -> Person | None:

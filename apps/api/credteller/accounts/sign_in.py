@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import secrets
+from base64 import b32encode
 from typing import Any, ClassVar
+from urllib.parse import quote
 from uuid import UUID
 
 from django.http import HttpRequest
@@ -45,6 +47,8 @@ _WAS_RIGHT = "select next_step, businesses::text from private.code_was_right(%s,
 _CHOOSE = "select private.choose_business(%s, %s, %s), null"
 _NEW_PASSWORD = "select next_step, businesses::text from private.set_new_password(%s, %s, %s, %s)"  # noqa: S105 # nosec B105
 _END_OLD_SESSION = "select private.end_old_session(%s)"
+_TRY_APP = "select state, wait, spare_codes from private.try_app(%s, %s, %s)"
+_NEW_APP = "select secret, email from private.set_up_app(%s)"
 
 SEPARATE = "a try is saved before it is looked at, and hashing a password keeps no connection from others"
 
@@ -81,8 +85,22 @@ class BusinessSerializer(serializers.Serializer[object]):
 
 
 class NextStepSerializer(serializers.Serializer[object]):
-    next = serializers.ChoiceField(choices=["code", "app", "choose", "new_password", "signed_in"])
+    next = serializers.ChoiceField(choices=["code", "app", "set_up_app", "choose", "new_password", "signed_in"])
     businesses = BusinessSerializer(many=True)
+
+
+class AppCodeSerializer(OnlyTheseFields):
+    code = serializers.CharField(min_length=6, max_length=40)
+
+
+class SignedInWithAppSerializer(serializers.Serializer[object]):
+    next = serializers.ChoiceField(choices=["signed_in"])
+    write_down = serializers.ListField(child=serializers.CharField())
+
+
+class NewAppSerializer(serializers.Serializer[object]):
+    address = serializers.CharField()
+    secret = serializers.CharField()
 
 
 UNAVAILABLE = OpenApiResponse(description="The database can't be reached, or the list of leaked passwords")
@@ -134,19 +152,25 @@ def _start(request: HttpRequest, kind: str, purpose: str, email: str, password: 
     return response
 
 
+def _signed_in(request: HttpRequest, token: str, body: dict[str, Any]) -> Response:
+    """Called inside the transaction of the step, so that the session that this browser had ends together with it."""
+    before = token_in(request)
+    if before:
+        execute(_END_OLD_SESSION, (token_hash(before),))
+    response = Response({"next": "signed_in", **body})
+    _set_cookie(response, COOKIE, token, _SESSION_SECONDS)
+    response.delete_cookie(BROWSER, samesite="Lax")
+    return response
+
+
 def _next(request: HttpRequest, token: str, found: list[tuple[Any, ...]]) -> Response:
-    """The answer to a step. Called inside its transaction, so that the session before this one ends with it."""
+    """The answer to a step, inside its transaction."""
     [(step, businesses)] = found
     if step == "ended":
         raise ApiError("CODE_ENDED")
-    response = Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
     if step == "signed_in":
-        before = token_in(request)
-        if before:
-            execute(_END_OLD_SESSION, (token_hash(before),))
-        _set_cookie(response, COOKIE, token, _SESSION_SECONDS)
-        response.delete_cookie(BROWSER, samesite="Lax")
-    return response
+        return _signed_in(request, token, {"businesses": []})
+    return Response({"next": step, "businesses": json.loads(businesses) if businesses else []})
 
 
 def _try(request: HttpRequest, kind: str, *, code: str | None = None, proof: str | None = None) -> Response:
@@ -284,3 +308,54 @@ class StaffForgotPasswordView(ForgotPasswordView):
 class StaffNewPasswordView(NewPasswordView):
     access = Access.PUBLIC
     kind = "staff"
+
+
+# Only for a main admin.
+
+
+class StaffSignInAppView(ApiView):
+    access = Access.PUBLIC
+    limit = TRY
+    most_bytes = 2048
+    own_transactions = SEPARATE
+    safe_twice = "a code of the app works once"
+
+    @extend_schema(
+        operation_id="staffSignInApp",
+        request=AppCodeSerializer,
+        responses={**GOES_ON, 200: SignedInWithAppSerializer},
+        auth=[],
+    )
+    def post(self, request: Request) -> Response:
+        code, browser = _read(AppCodeSerializer, request)["code"], _browser(request._request)
+        token = secrets.token_urlsafe(32)
+        with request_transaction(Caller()):
+            [(state, wait, spare_codes)] = execute(_TRY_APP, (browser, code, token_hash(token)))
+            if state == "right":
+                return _signed_in(request._request, token, {"write_down": spare_codes or []})
+        if state == "locked":
+            raise ApiError("LOCKED", wait=wait)
+        raise ApiError("WRONG_CODE" if state == "wrong" else "CODE_ENDED")
+
+
+class StaffNewAppView(ApiView):
+    access = Access.PUBLIC
+    limit = TRY
+    most_bytes = 2048
+    safe_twice = "the second gives the same"
+
+    @extend_schema(
+        operation_id="staffNewApp",
+        request=None,
+        responses={200: NewAppSerializer, 400: NOT_JSON, 403: NOT_ALLOWED, 410: ENDED, 429: TOO_MANY, 503: UNAVAILABLE},
+        auth=[],
+    )
+    def post(self, request: Request) -> Response:
+        found = execute(_NEW_APP, (_browser(request._request),))
+        if not found:
+            raise ApiError("CODE_ENDED")
+        [(raw, email)] = found
+        secret = b32encode(raw).decode()
+        # https://github.com/google/google-authenticator/wiki/Key-Uri-Format
+        address = f"otpauth://totp/CredTeller:{quote(email)}?secret={secret}&issuer=CredTeller"
+        return Response({"address": address, "secret": secret})

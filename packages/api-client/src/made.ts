@@ -53,13 +53,40 @@ export type NewPassword = {
 };
 
 export type NextStep = {
-  /** code: type the one from the email. app: the one of the authenticator app. choose: one of the businesses. new_password: set it now. signed_in: done */
-  readonly next: 'code' | 'app' | 'choose' | 'new_password' | 'signed_in';
+  /** code: type the one from the email. app: the one of the authenticator app. set_up_app: a main admin has none yet. choose: one of the businesses. new_password: set it now. signed_in: done */
+  readonly next: 'code' | 'app' | 'set_up_app' | 'choose' | 'new_password' | 'signed_in';
   /** Only with `choose` */
   readonly businesses: readonly {
     readonly id: string;
     readonly name: string;
   }[];
+};
+
+export type AppCode = {
+  /** Six digits, or one that was written down */
+  readonly code: string;
+};
+
+export type SignedInWithApp = {
+  readonly next: 'signed_in';
+  /** Codes for a lost phone, each good for once. Only after the first code of a new app */
+  readonly write_down: readonly string[];
+};
+
+export type NewApp = {
+  /** For the picture to scan */
+  readonly address: string;
+  /** The same to type by hand */
+  readonly secret: string;
+};
+
+export type HowToConfirm = {
+  /** password: their own. code: the one from the email. app: the one of the authenticator app */
+  readonly how: 'password' | 'code' | 'app';
+};
+
+export type Typed = {
+  readonly typed: string;
 };
 
 export const LevelValues = ['no', 'see', 'change'] as const;
@@ -147,6 +174,7 @@ export const ErrorCodeValues = [
   'WRONG_CODE',
   'CODE_ENDED',
   'LEAKED_PASSWORD',
+  'NOT_CONFIRMED',
   'INTERNAL',
   'UNAVAILABLE',
 ] as const;
@@ -253,6 +281,33 @@ export interface Calls {
     readonly body: NewPassword;
     readonly answer: NextStep;
   };
+  /** The code of a main admin's authenticator app */
+  readonly staffSignInApp: {
+    readonly body: AppCode;
+    readonly answer: SignedInWithApp;
+  };
+  /** What the authenticator app of a main admin has to scan */
+  readonly staffNewApp: {
+    readonly answer: NewApp;
+  };
+  /** A lender's user is asked again, before something important */
+  readonly startConfirm: {
+    readonly answer: HowToConfirm;
+  };
+  /** What they typed */
+  readonly confirm: {
+    readonly body: Typed;
+    readonly answer: undefined;
+  };
+  /** Someone of CredTeller's staff is asked again, before something important */
+  readonly staffStartConfirm: {
+    readonly answer: HowToConfirm;
+  };
+  /** What they typed */
+  readonly staffConfirm: {
+    readonly body: Typed;
+    readonly answer: undefined;
+  };
 }
 
 export const ADDRESSES = {
@@ -275,4 +330,10 @@ export const ADDRESSES = {
   staffSignInLink: ['POST', '/staff/sign-in/link'],
   staffForgotPassword: ['POST', '/staff/forgot-password'],
   staffNewPassword: ['POST', '/staff/new-password'],
+  staffSignInApp: ['POST', '/staff/sign-in/app'],
+  staffNewApp: ['POST', '/staff/sign-in/app/new'],
+  startConfirm: ['POST', '/confirm/start'],
+  confirm: ['POST', '/confirm'],
+  staffStartConfirm: ['POST', '/staff/confirm/start'],
+  staffConfirm: ['POST', '/staff/confirm'],
 } as const satisfies Record<keyof Calls, readonly [string, string]>;

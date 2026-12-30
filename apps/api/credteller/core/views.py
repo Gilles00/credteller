@@ -25,7 +25,7 @@ from credteller.core.idempotency import once
 from credteller.core.limits import Limit, count_person, count_visitor
 from credteller.core.origin import comes_from
 from credteller.core.permissions import DenyAll
-from credteller.core.sessions import hold_session, who_is_it
+from credteller.core.sessions import hold_session, is_confirmed, who_is_it
 from credteller.core.visitor import visitor_address
 
 CHANGES = frozenset({"post", "put", "patch", "delete"})
@@ -70,6 +70,10 @@ class ApiView(APIView):
     # A change is only taken from a page of our own app. Where that can't be, say here why another site can do no harm.
     from_anywhere: ClassVar[str | None] = None
 
+    # For something important (docs/architecture/sign-in.md, The second step): who didn't prove who they are in the last
+    # 10 minutes hears NOT_CONFIRMED, and does that first.
+    asks_again: ClassVar[bool] = False
+
     # Only for signing out: it takes away the session that every other request holds on to.
     ends_session: ClassVar[bool] = False
 
@@ -87,6 +91,8 @@ class ApiView(APIView):
             raise TypeError(f"{cls.__name__} must count each user too, and each lender when lenders open it")
         if cls.access is not Access.PUBLIC and not cls.uses_database:
             raise TypeError(f"{cls.__name__} needs the database: without it nobody knows who asks")
+        if cls.asks_again and not signed_in:
+            raise TypeError(f"{cls.__name__} can't ask again who someone is: nobody is signed in")
         if cls.own_transactions and cls.access is not Access.PUBLIC:
             raise TypeError(f"{cls.__name__} works for someone who is signed in, and holds their session while it does")
         changes = any(hasattr(cls, method) for method in CHANGES)
@@ -150,6 +156,8 @@ class ApiView(APIView):
             # Again, and now for as long as the work takes: they can be signed out since `caller` looked.
             if self.access is not Access.PUBLIC and not self.ends_session and not hold_session():
                 raise ApiError("NOT_SIGNED_IN")
+            if self.asks_again and not is_confirmed():
+                raise ApiError("NOT_CONFIRMED")
             if method in CHANGES and not self.safe_twice:
                 return once(request._request, lambda: handler(request, *self.args, **self.kwargs))
             return handler(request, *self.args, **self.kwargs)

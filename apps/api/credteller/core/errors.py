@@ -38,6 +38,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "WRONG_CODE": (422, "Wrong code"),
     "CODE_ENDED": (410, "This code has ended"),
     "LEAKED_PASSWORD": (422, "This password is known from a leak"),
+    "NOT_CONFIRMED": (403, "Asked again who this is"),
     "INTERNAL": (500, "Something went wrong"),
     "UNAVAILABLE": (503, "Not available right now"),
 }
@@ -118,7 +119,11 @@ def _as_api_error(exc: Exception, route: str | None = None) -> ApiError:
 
 def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
     match = getattr(context.get("request"), "resolver_match", None)
-    error = _as_api_error(exc, match.route if match else None)
+    return refused(_as_api_error(exc, match.route if match else None))
+
+
+def refused(error: ApiError) -> Response:
+    """For a handler that says no and has something to save, like a try that counts: raising the error undoes it."""
     return Response(
         error.body, status=error.status_code, headers=error.headers, content_type="application/problem+json"
     )

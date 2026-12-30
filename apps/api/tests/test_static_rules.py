@@ -110,6 +110,7 @@ def test_every_endpoint_says_who_may_open_it() -> None:
     for kind in ("v1/", "v1/staff/"):
         steps = ("sign-in", "sign-in/code", "sign-in/link", "forgot-password", "new-password")
         public |= {kind + step for step in steps}
+    public |= {"v1/staff/sign-in/app", "v1/staff/sign-in/app/new"}
     assert {route for route, view in views if view.access is Access.PUBLIC} == public
     # Nothing under v1, because the apps pass that on.
     assert {route for route, view in views if view.access is Access.CLOCK} == {"internal/jobs/<slug:queue>"}
