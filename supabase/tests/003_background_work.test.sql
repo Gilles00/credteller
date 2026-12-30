@@ -107,7 +107,7 @@ select is_empty(
 select results_eq(
   $$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'private'::regnamespace
     and has_function_privilege('ct_worker', p.oid, 'execute') order by 1$$,
-  array['carrier_last', 'carriers_last', 'carriers_to_ask', 'clean_up', 'fail_work', 'finish_work', 'late_jobs',
+  array['carrier_last', 'carriers_last', 'carriers_to_ask', 'clean_up', 'emails_today', 'fail_work', 'finish_work', 'late_jobs',
     'message_news', 'message_not_sent', 'message_sent', 'message_to_send', 'put_work', 'take_work', 'use_call',
     'weigh_carriers'],
   'what the worker can do in this schema');

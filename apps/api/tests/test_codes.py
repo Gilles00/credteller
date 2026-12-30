@@ -30,8 +30,12 @@ def ask(there: Connection, statement: str, *values: object) -> tuple[object, ...
 
 def start(there: Connection, browser: str, *, old: str = "", passed: object = None, purpose: str = "sign_in") -> object:
     given = [] if passed is None else [passed]
-    statement = "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s)"
-    return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old))[0]
+    if given:
+        there.execute("select private.password_was_right('lender', %s)", (SUBJECT,))
+    statement = (
+        "select state from private.start_challenge('lender', %s, 'brian@example.com', %s, %s::uuid[], %s, %s, %s)"
+    )
+    return ask(there, statement, purpose, SUBJECT, given, token_hash(browser), token_hash(old), "cd" * 32)[0]
 
 
 def right(there: Connection, browser: str) -> object:
@@ -194,7 +198,7 @@ def app_of_sarah(admin_db: Connection) -> str:
     [known] = ask(
         admin_db, "insert into private.password (staff_user_id, hash) values (%s, %s) returning id", sarah, PASSWORD
     )
-    at_the_app = "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null)"
+    at_the_app = "select state from private.start_challenge('staff', 'sign_in', 'sarah@example.com', %s, %s, %s, null, null)"
     assert ask(admin_db, at_the_app, SUBJECT, [known], token_hash("browser")) == ("app",)
     now = "select private.app_code(decode(%s, 'hex'), floor(extract(epoch from now()) / 30)::bigint)"
     return str(ask(admin_db, now, "ab" * 20)[0])

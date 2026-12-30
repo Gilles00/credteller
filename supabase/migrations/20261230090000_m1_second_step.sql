@@ -179,6 +179,7 @@ begin
   else
     state := 'right';
     perform private.take_back_try('staff', v_challenge.subject);
+    perform private.take_back_request(v_challenge.subject);
     if v_new then
       update private.authenticator a set proven_at = pg_catalog.now() where a.staff_user_id = v_staff;
       spare_codes := private.new_spare_codes(v_staff);
@@ -320,7 +321,8 @@ $$;
 
 -- As before, and a main admin who has no app yet gets a code by email that once, and sets the app up after it.
 create or replace function private.start_challenge(
-  p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea
+  p_kind text, p_purpose text, p_email text, p_subject text, p_passed uuid[], p_browser_hash bytea, p_old_browser_hash bytea,
+  p_visitor text
 ) returns table (state text, wait integer)
 language plpgsql security definer set search_path = ''
 as $$
@@ -332,9 +334,6 @@ declare
 begin
   -- First the challenge and then the count, as code_was_right does.
   perform from private.login_challenge c where c.browser_hash = p_old_browser_hash for update;
-  if p_passed <> '{}' then
-    perform private.take_back_try(p_kind, p_subject);
-  end if;
   wait := private.locked_for(p_kind, p_subject);
   if wait > 0 then
     return query select 'locked'::pg_catalog.text, wait;
@@ -359,6 +358,7 @@ begin
     v_message := private.put_message('send_code', private.words_for_code(p_kind, p_purpose),
       case when v_known then p_email else 'nobody@credteller.invalid' end,
       pg_catalog.jsonb_build_object('person', case when v_known then v_who.name else '' end), interval '15 minutes', v_id);
+    update private.message m set visitor = p_visitor where m.id = v_message;
   end if;
   delete from private.login_challenge c where c.browser_hash = p_old_browser_hash;
   insert into private.login_challenge (id, browser_hash, kind, purpose, step, subject, email, passed, message_id)
