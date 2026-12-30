@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 
 import { Card, List } from '@credteller/ui';
 
-import { ApiProof } from '../api-proof.tsx';
 import { LenderFrame } from '../lender-frame.tsx';
 import { whoIsIt } from '../me.ts';
 import { PAGES, canOpen, firstPage, menusFor, pageAt, type PageId } from '../pages.ts';
@@ -37,7 +36,6 @@ export default async function Page({ params }: Readonly<{ params: Promise<{ path
           />
         </>
       ) : null}
-      <ApiProof />
       <p className="ct-body-default text-text-secondary">This page is being built.</p>
     </LenderFrame>
   );
