@@ -198,7 +198,8 @@ end;
 $$;
 
 -- As before, but not for a main admin whose app is gone. And only what was held at the beginning is deleted at the end: whoever
--- starts meanwhile isn't waited for with the person in hand, and has to know the new password.
+-- starts meanwhile isn't waited for with the person in hand. It is worth nothing after this: signing in needs the new password,
+-- and a new password can only be chosen by who asked for it after the last one was.
 create or replace function private.set_new_password(p_kind text, p_browser_hash bytea, p_hash text, p_token_hash bytea)
 returns table (next_step text, businesses jsonb)
 language plpgsql security definer set search_path = ''
@@ -231,6 +232,9 @@ begin
     end if;
     delete from private.session s where coalesce(s.user_id, s.staff_user_id) = v_who.id;
     continue when not v_who.by_password;
+    -- Asked for before the password that they have now, such as by someone else at the same moment.
+    continue when exists (select 1 from private.password p
+      where coalesce(p.user_id, p.staff_user_id) = v_who.id and p.set_at > v_challenge.created_at);
     -- Their app was taken away. Whoever reads their email would get in with that alone.
     continue when v_who.by_app and not private.has_app(v_who.id)
       and exists (select 1 from private.app_gone g where g.staff_user_id = v_who.id
