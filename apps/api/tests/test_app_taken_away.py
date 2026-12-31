@@ -128,6 +128,42 @@ def test_another_phone_stops_when_the_session_ends_meanwhile(admin_db: Connectio
     assert ask(admin_db, "select count(*) from private.password") == (1,)
 
 
+@pytest.mark.parametrize(
+    ("kind", "name", "email", "table"),
+    [
+        ("staff", GLORIA, "gloria@example.com", "staff_user"),
+        ("staff", "Peace Akello", "peace@example.com", "staff_user"),
+        ("lender", "Brian Kato", "brian@example.com", "user"),
+    ],
+)
+def test_who_asked_before_the_last_password_was_chosen_chooses_none(
+    kind: str, name: str, email: str, table: str, admin_db: Connection
+) -> None:
+    """Also when they asked while it was being chosen, and typed the code from the email."""
+    asked = """
+        insert into private.login_challenge (browser_hash, kind, purpose, step, subject, email)
+        values (%s, %s, 'new_password', 'proven', repeat('a', 64), %s)
+    """
+    who = f"(select id from app.{table} where name = %s)"
+    admin_db.execute(f"insert into private.password ({table}_id, hash) values ({who}, 'argon2$argon2id$old')", (name,))
+    admin_db.execute(asked, (token_hash("first"), kind, email))
+    choose = "select next_step from private.set_new_password(%s, %s, %s, %s)"
+    lock = f"select pg_advisory_xact_lock_shared(private.sessions_lock({who}))"
+    with ThreadPoolExecutor(1) as pool, psycopg.connect(ADMIN_URL) as request:
+        request.execute(lock, (name,))
+        done = pool.submit(
+            alone, lambda there: ask(there, choose, kind, token_hash("first"), "argon2$argon2id$new", b"x" * 32)
+        )
+        until_waiting(admin_db, 1)
+        admin_db.execute(asked, (token_hash("meanwhile"), kind, email))
+        request.commit()
+        assert done.result(timeout=4) != ("ended",)
+    assert ask(admin_db, choose, kind, token_hash("meanwhile"), "argon2$argon2id$other", b"y" * 32) == ("ended",)
+    assert ask(admin_db, "select hash from private.password") == ("argon2$argon2id$new",)
+    admin_db.execute(asked, (token_hash("later"), kind, email))
+    assert ask(admin_db, choose, kind, token_hash("later"), "argon2$argon2id$later", b"z" * 32) != ("ended",)
+
+
 def test_allowing_a_new_password_waits_with_empty_hands(admin_db: Connection) -> None:
     admin_db.execute(f"insert into private.app_gone (staff_user_id) values ({WHO})", (GLORIA,))
     admin_db.execute(f"delete from private.authenticator where staff_user_id = {WHO}", (GLORIA,))
