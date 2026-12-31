@@ -339,6 +339,90 @@ export type StaffMe = {
   readonly rights: readonly StaffRight[];
 };
 
+export type StaffUsers = {
+  readonly users: readonly StaffUser[];
+  readonly roles: readonly StaffRole[];
+};
+
+export type StaffRole = {
+  readonly id: string;
+  readonly name: string;
+  /** Which of the ready-made roles it is, whatever its name is by now: main_admin, verification_officer, disputes_and_consent_officer, finance_officer, support, sales_rep or viewer. Null: a main admin made it */
+  readonly ready_made: string | null;
+  /** Has everything. Nobody can change it */
+  readonly is_main_admin: boolean;
+  readonly access: StaffAccess;
+  readonly rights: readonly StaffRight[];
+  /** Who has it: active or invited */
+  readonly users: number;
+  /** Who is off and still has it */
+  readonly users_off: number;
+};
+
+export type StaffUser = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  /** With the middle hidden, such as 0772 ••• 318 */
+  readonly phone: string | null;
+  /** The one who asks */
+  readonly is_me: boolean;
+  /** One of `roles` */
+  readonly role_id: string;
+  readonly status: 'invited' | 'active' | 'off';
+  readonly last_sign_in_at: string | null;
+  /** Only of who is invited. The same as in User */
+  readonly invitation: {
+    readonly email: string;
+    readonly sent_at: string;
+    readonly delivery: 'waiting' | 'sent' | 'arrived' | 'did_not_arrive' | 'not_sent' | 'ended';
+    readonly reason: string | null;
+  } | null;
+};
+
+export type OneStaffUser = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  /** With the middle hidden, such as 0772 ••• 318 */
+  readonly phone: string | null;
+  /** The one who asks. They can't change themselves */
+  readonly is_me: boolean;
+  /** One of `roles` */
+  readonly role_id: string;
+  readonly status: 'active' | 'off';
+  readonly added_at: string;
+  /** The name of who invited them. Null: the first main admin */
+  readonly added_by: string | null;
+  readonly last_sign_in_at: string | null;
+  /** The last three things that they did */
+  readonly latest: readonly {
+    /** A client has words for one that it doesn't know */
+    readonly action: string;
+    readonly at: string;
+  }[];
+  readonly roles: readonly StaffRole[];
+};
+
+export type NewStaff = {
+  readonly name: string;
+  readonly email: string;
+  /** To call them, never to sign in with. As people write it */
+  readonly phone?: string;
+  readonly role: string;
+};
+
+export type Reason = {
+  /** For the record. The person doesn't get to see it */
+  readonly reason: string;
+};
+
+export type ChangeStaffRole = {
+  readonly role: string;
+  /** For the record. The person doesn't get to see it */
+  readonly reason: string;
+};
+
 /** The role's level for each feature */
 export type StaffAccess = {
   readonly lenders: Level;
@@ -546,6 +630,79 @@ export interface Calls {
   readonly staffMe: {
     readonly answer: StaffMe;
   };
+  /** CredTeller's staff, and the roles */
+  readonly staffUsers: {
+    readonly answer: StaffUsers;
+  };
+  /** Add someone to the staff, who gets an invitation by email */
+  readonly inviteStaff: {
+    readonly body: NewStaff;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: InvitedUser;
+  };
+  /** One member of staff, with what they did last */
+  readonly staffUser: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    readonly answer: OneStaffUser;
+  };
+  /** Give a member of staff another role */
+  readonly changeStaffRole: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    readonly body: ChangeStaffRole;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Turn off the access of a member of staff */
+  readonly turnOffStaff: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    readonly body: Reason;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Turn the access of a member of staff on again */
+  readonly turnOnStaff: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    readonly body: Reason;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Send the invitation again, perhaps to another address */
+  readonly inviteStaffAgain: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    readonly body: InviteAgain;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Take an invitation back */
+  readonly cancelStaffInvitation: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
   /** Staff sign out on this computer */
   readonly staffSignOut: {
     readonly answer: undefined;
@@ -684,6 +841,14 @@ export const ADDRESSES = {
   inviteAgain: ['POST', '/users/{id}/invitation'],
   cancelInvitation: ['POST', '/users/{id}/invitation/cancel'],
   staffMe: ['GET', '/staff/me'],
+  staffUsers: ['GET', '/staff/users'],
+  inviteStaff: ['POST', '/staff/users'],
+  staffUser: ['GET', '/staff/users/{id}'],
+  changeStaffRole: ['POST', '/staff/users/{id}/role'],
+  turnOffStaff: ['POST', '/staff/users/{id}/turn-off'],
+  turnOnStaff: ['POST', '/staff/users/{id}/turn-on'],
+  inviteStaffAgain: ['POST', '/staff/users/{id}/invitation'],
+  cancelStaffInvitation: ['POST', '/staff/users/{id}/invitation/cancel'],
   staffSignOut: ['POST', '/staff/sign-out'],
   signIn: ['POST', '/sign-in'],
   signInCode: ['POST', '/sign-in/code'],

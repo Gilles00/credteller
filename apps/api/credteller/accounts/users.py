@@ -26,6 +26,7 @@ from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields, ShortList
 from credteller.core.limits import Limit, count_with_the_work
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, NOT_SIGNED_IN, TOO_MANY, Access, ApiView
+from credteller.messages.send import inbox_of
 from credteller.messages.words import UNSEEN
 
 USERS = Limit("users", per_address=600, per_user=120, per_lender=1200)
@@ -105,10 +106,20 @@ _JOINERS = {"\u200c", "\u200d"}
 
 def can_be_read(name: str) -> None:
     """On one line, with a letter, and without the signs that turn a text around or hide in it."""
-    kinds = [unicodedata.category(char) for char in name if char not in _JOINERS]
-    hides = UNSEEN.search(name) or {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"} & set(kinds)
-    if hides or not any(kind.startswith("L") for kind in kinds):
+    if not _is_plain(name, "L"):
         raise serializers.ValidationError("Not a name on one line.")
+
+
+def text_can_be_read(text: str) -> None:
+    """The same for a text of more lines, which may also be only figures."""
+    if not _is_plain(re.sub(r"[\r\n\t]", " ", text), "LN"):
+        raise serializers.ValidationError("Not a text that can be read.")
+
+
+def _is_plain(text: str, needs: str) -> bool:
+    kinds = [unicodedata.category(char) for char in text if char not in _JOINERS]
+    hides = UNSEEN.search(text) or {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"} & set(kinds)
+    return not hides and any(kind[0] in needs for kind in kinds)
 
 
 def phone_number(typed: str) -> str:
@@ -244,7 +255,7 @@ class UsersView(ApiView):
                 raise ApiError("VALIDATION_FAILED", fields={"role": ["Not one of the choices."]})
             case "no_such_branch":
                 raise ApiError("VALIDATION_FAILED", fields={"branches": ["Not one of the choices."]})
-        _count_email(self, user, given["email"])
+        _count_email(self, user, inbox_of(given["email"]))
         return Response({"id": user}, status=201)
 
 
@@ -278,7 +289,7 @@ class InviteAgainView(ApiView):
             raise ApiError("EMAIL_IN_USE")
         if state != "sent":
             raise ApiError("CONFLICT")
-        _count_email(self, id, email)
+        _count_email(self, id, inbox_of(email))
         return Response(status=204)
 
 

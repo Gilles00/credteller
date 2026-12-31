@@ -47,16 +47,19 @@ def _nothing() -> None:
     """The message was sent before, or the database wrote down why it isn't sent."""
 
 
+def inbox_of(address: str) -> str:
+    """name+anything@… is the same inbox as name@…, at the companies where it works. So it counts as the same one."""
+    name, _, domain = address.lower().rpartition("@")
+    return f"{name.partition('+')[0]}@{domain}"
+
+
 def may_go_to(address: str) -> bool:
     """On staging only the addresses on a list get an email: name@…, and name+anything@… which is the same inbox."""
     # No address ends in .invalid (RFC 2606). A code for an email address that nobody has goes there, so that it takes
     # the same way and the same time (private.start_challenge).
     if not ADDRESS.fullmatch(address) or address.endswith(".invalid"):
         return False
-    if settings.EMAIL_ONLY_TO is None:
-        return True
-    name, _, domain = address.lower().rpartition("@")
-    return f"{name.partition('+')[0]}@{domain}" in settings.EMAIL_ONLY_TO
+    return settings.EMAIL_ONLY_TO is None or inbox_of(address) in settings.EMAIL_ONLY_TO
 
 
 class ManyEmailsError(Exception):
