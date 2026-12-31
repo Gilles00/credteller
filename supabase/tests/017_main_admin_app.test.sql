@@ -70,7 +70,7 @@ declare
   v_browser bytea := sha256(convert_to(p_browser, 'UTF8'));
 begin
   perform pg_temp.visitor(format('select state from private.start_challenge(''staff'', ''new_password'', %L, repeat(''b'', 64), ''{}'', %L, null)', p_email, v_browser));
-  update private.login_challenge set step = 'proven' where browser_hash = v_browser; -- the code was right
+  update private.login_challenge set step = 'proven', created_at = clock_timestamp() where browser_hash = v_browser; -- the code was right
   return pg_temp.visitor(format('select next_step from private.set_new_password(''staff'', %L, ''argon2$argon2id$new'', %L)', v_browser, sha256(convert_to('new ' || p_browser, 'UTF8'))));
 end;
 $$;
