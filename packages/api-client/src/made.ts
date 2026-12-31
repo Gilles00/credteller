@@ -342,6 +342,8 @@ export type StaffMe = {
 export type MyApp = {
   /** Written-down codes that still work */
   readonly codes_left: number;
+  /** They said that they have these codes on paper */
+  readonly codes_seen: boolean;
   /** Main admins whose access is on, with the one who asks */
   readonly main_admins: number;
 };
@@ -698,6 +700,12 @@ export interface Calls {
   readonly newSpareCodes: {
     readonly answer: NewSpareCodes;
   };
+  /** I have the codes on paper */
+  readonly sawSpareCodes: {
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
   /** CredTeller's staff, and the roles */
   readonly staffUsers: {
     readonly answer: StaffUsers;
@@ -956,6 +964,7 @@ export const ADDRESSES = {
   myApp: ['GET', '/staff/me/app'],
   otherPhone: ['POST', '/staff/me/app/other-phone'],
   newSpareCodes: ['POST', '/staff/me/app/codes'],
+  sawSpareCodes: ['POST', '/staff/me/app/codes/seen'],
   staffUsers: ['GET', '/staff/users'],
   inviteStaff: ['POST', '/staff/users'],
   staffUser: ['GET', '/staff/users/{id}'],

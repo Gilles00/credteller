@@ -563,7 +563,7 @@ paths:
       operationId: myApp
       tags: [staff]
       summary: What a main admin has to know about their own authenticator app
-      description: For a main admin only. The console warns when no written-down code is left, and while nobody else could help.
+      description: For a main admin only. The console warns when no written-down code is left, when nobody said that they have them, and while nobody else could help.
       security: [{ session: [] }]
       responses:
         '200':
@@ -618,6 +618,32 @@ paths:
               schema: { $ref: '#/components/schemas/NewSpareCodes' }
         '400':
           description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. There is no app
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/me/app/codes/seen:
+    post:
+      operationId: sawSpareCodes
+      tags: [staff]
+      summary: I have the codes on paper
+      description: For a main admin only. Until then the console asks for new codes, because the answer with them may have got lost.
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: It is kept
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2301,9 +2327,10 @@ components:
           items: { $ref: '#/components/schemas/StaffRight' }
     MyApp:
       type: object
-      required: [codes_left, main_admins]
+      required: [codes_left, codes_seen, main_admins]
       properties:
         codes_left: { type: integer, description: Written-down codes that still work }
+        codes_seen: { type: boolean, description: They said that they have these codes on paper }
         main_admins: { type: integer, description: 'Main admins whose access is on, with the one who asks' }
     NewSpareCodes:
       type: object

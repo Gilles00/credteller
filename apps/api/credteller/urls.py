@@ -29,7 +29,13 @@ from credteller.accounts.staff import (
     TurnOffStaffView,
     TurnOnStaffView,
 )
-from credteller.accounts.staff_app import MyAppView, NewSpareCodesView, OtherPhoneView, TakeAppAwayView
+from credteller.accounts.staff_app import (
+    MyAppView,
+    NewSpareCodesView,
+    OtherPhoneView,
+    SawSpareCodesView,
+    TakeAppAwayView,
+)
 from credteller.accounts.staff_roles import SaveStaffRoleView, StaffRolesView, TakeStaffRoleAwayView
 from credteller.accounts.users import (
     CancelInvitationView,
@@ -92,6 +98,7 @@ urlpatterns = [
     path("v1/staff/me/app", MyAppView.as_view(), name="my-app"),
     path("v1/staff/me/app/other-phone", OtherPhoneView.as_view(), name="other-phone"),
     path("v1/staff/me/app/codes", NewSpareCodesView.as_view(), name="new-spare-codes"),
+    path("v1/staff/me/app/codes/seen", SawSpareCodesView.as_view(), name="saw-spare-codes"),
     path("v1/staff/users", StaffUsersView.as_view(), name="staff-users"),
     path("v1/staff/users/<uuid:id>", StaffUserView.as_view(), name="staff-user"),
     path("v1/staff/users/<uuid:id>/role", ChangeStaffRoleView.as_view(), name="change-staff-role"),

@@ -100,6 +100,7 @@ export const one = (more: Partial<OneStaffUser> = {}): OneStaffUser => ({
   added_at: '2025-11-03T08:00:00Z',
   added_by: ADMIN.name,
   last_sign_in_at: JAMES.last_sign_in_at,
+  has_app: false,
   latest: [
     { action: 'staff_joined', at: '2025-11-03T09:00:00Z' },
     { action: 'something_new', at: '2025-11-02T09:00:00Z' },

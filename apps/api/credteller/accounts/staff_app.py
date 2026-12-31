@@ -27,11 +27,13 @@ NEW_CODES = Limit("new_spare_codes", per_address=60, per_user=10)
 _TAKE = "select private.take_app_away(%s, %s)"
 _OTHER_PHONE = "select private.other_phone()"
 _NEW_CODES = "select private.my_new_codes()"
-_MINE = "select codes_left, main_admins from private.my_app()"
+_MINE = "select codes_left, codes_seen, main_admins from private.my_app()"
+_SEEN = "select private.saw_my_codes()"
 
 
 class MyAppSerializer(serializers.Serializer[object]):
     codes_left = serializers.IntegerField()
+    codes_seen = serializers.BooleanField()
     main_admins = serializers.IntegerField()
 
 
@@ -60,8 +62,8 @@ class MyAppView(ApiView):
 
     @extend_schema(operation_id="myApp", responses={200: MyAppSerializer, **COMMON})
     def get(self, _request: Request) -> Response:
-        [(codes_left, main_admins)] = execute(_MINE)
-        return Response({"codes_left": codes_left, "main_admins": main_admins})
+        [(codes_left, codes_seen, main_admins)] = execute(_MINE)
+        return Response({"codes_left": codes_left, "codes_seen": codes_seen, "main_admins": main_admins})
 
 
 class OtherPhoneView(ApiView):
@@ -71,6 +73,7 @@ class OtherPhoneView(ApiView):
     most_bytes = 2048
     asks_again = frozenset({"post"})
     safe_twice = GONE
+    ends_session = True  # As signing out. Holding it here, it and a new password would wait for each other.
 
     @extend_schema(operation_id="otherPhone", request=None, responses={204: None, **CHANGED})
     def post(self, _request: Request) -> Response:
@@ -96,3 +99,17 @@ class NewSpareCodesView(ApiView):
         if codes is None:
             raise ApiError("CONFLICT")
         return Response({"write_down": codes})
+
+
+class SawSpareCodesView(ApiView):
+    access = Access.STAFF
+    limit = CHANGE_STAFF
+    needs = by_method(post=Only.IN_CHARGE)
+    most_bytes = 2048
+
+    @extend_schema(operation_id="sawSpareCodes", request=None, responses={204: None, **CHANGED})
+    def post(self, _request: Request) -> Response:
+        [(seen,)] = execute(_SEEN)
+        if not seen:
+            raise ApiError("CONFLICT")
+        return Response(status=204)
