@@ -57,7 +57,9 @@ export function ChangeRole({ user, role: now, ...common }: ChangeProps): ReactNo
           <Select
             label="New role"
             placeholder="Choose"
-            options={user.roles.filter(({ id }) => id !== now.id || id === chosen).map(({ id, name }) => ({ value: id, label: name }))}
+            options={user.roles
+              .filter(({ id }) => id !== now.id || id === chosen)
+              .map(({ id, name }) => ({ value: id, label: name }))}
             disabled={busy}
             value={chosen}
             onChange={(event) => {
