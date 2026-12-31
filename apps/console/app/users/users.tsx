@@ -28,6 +28,7 @@ import { PAGES } from '../pages.ts';
 import { AddUser } from './add-user.tsx';
 import { useStaffConfirm } from './confirm.ts';
 import { isFound, statusOf, worksOn } from './staff-words.ts';
+import { UsersAndRoles } from './tabs.tsx';
 
 /** Figma, Admin 28 and 30, with the pop-up 29. For a main admin only. */
 export function UsersPage(): ReactNode {
@@ -49,7 +50,12 @@ export function UsersPage(): ReactNode {
         ),
       })}
     >
-      {() => <Everyone adding={adding} setAdding={setAdding} />}
+      {() => (
+        <>
+          <UsersAndRoles current="users" />
+          <Everyone adding={adding} setAdding={setAdding} />
+        </>
+      )}
     </ConsoleFrame>
   );
 }
