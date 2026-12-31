@@ -12,6 +12,7 @@ import {
   Dialog,
   DidNotLoad,
   EmptyList,
+  Filters,
   FirstDay,
   IconButton,
   Input,
@@ -19,7 +20,6 @@ import {
   LOAN_STATUS,
   Loading,
   Menu,
-  Filters,
   MessageProvider,
   NotSaved,
   NotYourRole,
@@ -132,6 +132,22 @@ function Actions(): ReactNode {
 function Code({ start, error }: { start: string; error?: string }): ReactNode {
   const [code, setCode] = useState(start);
   return <CodeField label="The 6-digit code" value={code} onChange={setCode} error={error} />;
+}
+
+function WhichUsers(): ReactNode {
+  const [which, setWhich] = useState<'all' | 'active' | 'off'>('all');
+  return (
+    <Filters
+      legend="Which users"
+      options={[
+        { value: 'all', label: 'All 11' },
+        { value: 'active', label: 'Active 10' },
+        { value: 'off', label: 'Access off 1' },
+      ]}
+      value={which}
+      onChange={setWhich}
+    />
+  );
 }
 
 function Forms(): ReactNode {

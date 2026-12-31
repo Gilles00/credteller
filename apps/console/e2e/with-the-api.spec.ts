@@ -106,4 +106,26 @@ test('a main admin gets in with the authenticator app, and never with a code by 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Overview' })).toBeVisible();
   expect(await me(page)).toMatchObject({ name: 'Sarah Nambi', is_main_admin: true });
+
+  // Adds someone, gives them another role, and turns their access off: they are in the list with it.
+  await page.goto('/users');
+  await page.getByRole('button', { name: 'Add a user' }).filter({ visible: true }).click();
+  await page.getByLabel('Full name').fill('Ruth Nabirye');
+  await page.getByLabel('Email', { exact: true }).fill('ruth@example.com');
+  await page.getByLabel('Role', { exact: true }).selectOption('Support');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText('Invitation sent to Ruth Nabirye')).toBeVisible();
+  expect(await emailTo(page, 'ruth@example.com', /\/join#/)).toMatch(/\/join#/);
+  await page.goto('/users');
+  await page.getByRole('link', { name: 'Open Peace Akello' }).click();
+  await page.getByRole('button', { name: 'Change role' }).click();
+  await page.getByLabel('New role').selectOption('Viewer');
+  await page.getByLabel('Reason (kept in the audit log)').fill('Another job.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Change role' }).click();
+  await expect(page.getByText(/^Viewer · added/)).toBeVisible();
+  await page.getByRole('button', { name: 'Turn off access' }).click();
+  await page.getByLabel('Reason (kept in the audit log)').fill('Left us.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn off access' }).click();
+  await expect(page.getByRole('heading', { name: 'What Peace could do' })).toBeVisible();
+  await emailTo(page, 'peace@example.com', /turned off your access/);
 });
