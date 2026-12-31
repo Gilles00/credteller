@@ -68,6 +68,7 @@ def test_who_is_half_way_in_is_waited_for_first(admin_db: Connection) -> None:
 def test_who_starts_meanwhile_is_not_waited_for_and_gets_nowhere(admin_db: Connection) -> None:
     """Waiting for them with the person in hand would be a circle."""
     admin_db.execute(PASSWORD, (GLORIA,))
+    ask(admin_db, START, GLORIA, token_hash("with it"))  # so that her password stays
     [code] = ask(admin_db, f"select (private.new_spare_codes({WHO}))[1]", GLORIA)
     lock = f"select pg_advisory_xact_lock_shared(private.sessions_lock({WHO}))"
     with (
@@ -86,6 +87,43 @@ def test_who_starts_meanwhile_is_not_waited_for_and_gets_nowhere(admin_db: Conne
         assert tried == ("wrong",)
         starts.commit()
     assert ask(admin_db, LEFT, GLORIA, GLORIA, GLORIA) == (0, 0, 0)
+
+
+def test_a_new_password_waits_for_nobody_who_starts_meanwhile(admin_db: Connection) -> None:
+    """As above. Otherwise two of them wait in a circle, or one of them with who takes the app away."""
+    admin_db.execute(PASSWORD, (GLORIA,))
+    admin_db.execute(HALF_WAY, (token_hash("new"),))
+    admin_db.execute("update private.login_challenge set purpose = 'new_password', step = 'proven'")
+    choose = "select next_step from private.set_new_password('staff', %s, 'argon2$argon2id$new', %s)"
+    lock = f"select pg_advisory_xact_lock_shared(private.sessions_lock({WHO}))"
+    with (
+        ThreadPoolExecutor(1) as pool,
+        psycopg.connect(ADMIN_URL) as request,
+        psycopg.connect(ADMIN_URL) as starts,
+    ):
+        request.execute(lock, (GLORIA,))
+        done = pool.submit(alone, lambda there: ask(there, choose, token_hash("new"), b"x" * 32))
+        until_waiting(admin_db, 1)
+        admin_db.execute(HALF_WAY, (token_hash("meanwhile"),))
+        held = "select from private.login_challenge where browser_hash = %s for update"
+        starts.execute(held, (token_hash("meanwhile"),))
+        request.commit()
+        assert done.result(timeout=4) == ("app",)
+        tried = ask(starts, "select state from private.try_app(%s, 'x', %s)", token_hash("meanwhile"), b"y" * 32)
+        assert tried == ("ended",), "the password that they gave isn't hers any more"
+
+
+def test_allowing_a_new_password_waits_with_empty_hands(admin_db: Connection) -> None:
+    admin_db.execute(f"insert into private.app_gone (staff_user_id) values ({WHO})", (GLORIA,))
+    admin_db.execute(f"delete from private.authenticator where staff_user_id = {WHO}", (GLORIA,))
+    allow = "select private.may_choose_password('gloria@example.com', 'Forgot it too.')"
+    with meanwhile(
+        admin_db, lambda there: ask(there, "select pg_advisory_xact_lock(hashtextextended('staff', 0))")
+    ) as pool:
+        done = pool.submit(alone, lambda there: ask(there, allow))
+        until_waiting(admin_db, 1)
+        admin_db.execute("select from private.app_gone for update nowait")
+    assert done.result() == (True,)
 
 
 @pytest.mark.parametrize("statement", ["for no key update", "for share"])
