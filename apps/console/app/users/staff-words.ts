@@ -129,6 +129,23 @@ export function whatChanges(first: string, before: Role, after: Role): string {
   return said.length > 0 ? said.join(' ') : `The role has another name. ${first} can do the same as before.`;
 }
 
+/** The rights that are given one by one, for the page of a user (31). Only those of the role: 31 draws none for a role without. */
+export const rightsOf = ({ rights }: Pick<StaffRole, 'rights'>): string[] =>
+  ALL_RIGHTS.filter((right) => rights.includes(right)).map((right) => capital(RIGHTS[right]));
+
+// What someone did, by the name in the record. M1.7b brings the words for all of them, with who or what it was about.
+export const DID: Readonly<Record<string, string>> = {
+  staff_joined: 'Joined',
+  staff_new_password: 'Chose a new password',
+  staff_new_app: 'Set up an authenticator app',
+  staff_invited: 'Added a user',
+  staff_invited_again: 'Sent an invitation again',
+  staff_invitation_cancelled: 'Cancelled an invitation',
+  staff_role_changed: "Changed a user's role",
+  staff_turned_off: "Turned off a user's access",
+  staff_turned_on: "Turned on a user's access",
+};
+
 /** The tag of a member of staff. */
 export function statusOf({ status, invitation }: Pick<StaffUser, 'status' | 'invitation'>): Status {
   if (status === 'active') return { tone: 'success', label: 'Active' };

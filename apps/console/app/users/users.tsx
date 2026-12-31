@@ -15,13 +15,16 @@ import {
   DidNotLoad,
   EmptyList,
   Filters,
+  Link,
   Loading,
   SearchField,
   Tag,
+  buttonClasses,
   type Column,
 } from '@credteller/ui';
 
 import { ConsoleFrame } from '../console-frame.tsx';
+import { PAGES } from '../pages.ts';
 import { AddUser } from './add-user.tsx';
 import { useStaffConfirm } from './confirm.ts';
 import { isFound, statusOf, worksOn } from './staff-words.ts';
@@ -152,6 +155,9 @@ function StaffList({ users, roles, onOpen }: StaffUsers & { onOpen: (user: Staff
     return role ? worksOn(role) : '';
   };
   const nameOf = ({ is_me: me, name }: StaffUser): string => (me ? `${name} (you)` : name);
+  // Who is invited has a pop-up here, and who joined a page.
+  const pageOf = ({ id, status }: StaffUser): string | undefined =>
+    status === 'invited' ? undefined : `${PAGES.users.href}/${id}`;
   const tagOf = (user: StaffUser): ReactNode => {
     const { tone, label } = statusOf(user);
     return <Tag tone={tone}>{label}</Tag>;
@@ -184,7 +190,11 @@ function StaffList({ users, roles, onOpen }: StaffUsers & { onOpen: (user: Staff
       header: 'Open',
       quiet: true,
       cell: (user) =>
-        user.invitation ? (
+        pageOf(user) ? (
+          <Link href={pageOf(user) ?? ''} aria-label={`Open ${user.name}`} className={buttonClasses('secondary')}>
+            Open
+          </Link>
+        ) : user.invitation ? (
           <Button
             variant="secondary"
             aria-label={`Open ${user.name}`}
@@ -230,6 +240,7 @@ function StaffList({ users, roles, onOpen }: StaffUsers & { onOpen: (user: Staff
           title: nameOf(user),
           detail: [roleName(user), statusOf(user).more ?? works(user)].filter(Boolean).join(' · '),
           end: tagOf(user),
+          href: pageOf(user),
           ...(user.invitation
             ? {
                 onSelect: () => {

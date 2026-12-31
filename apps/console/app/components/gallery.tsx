@@ -19,6 +19,7 @@ import {
   LOAN_STATUS,
   Loading,
   Menu,
+  Filters,
   MessageProvider,
   NotSaved,
   NotYourRole,
@@ -152,6 +153,7 @@ function Forms(): ReactNode {
         <DateField label="Disbursed on" defaultValue="2026-12-14" />
         <SearchField label="Name, phone, NIN or email" />
         <SearchField label="Search borrowers" defaultValue="Nakato" />
+        <WhichUsers />
         <Code start="48219" />
         <Code start="482197" error="That code is wrong. Check the email and try again." />
         <div>
