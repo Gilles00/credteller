@@ -28,7 +28,9 @@ NOT_CONFIRMED = (403, "NOT_CONFIRMED")
 NOT_SIGNED_IN = (401, "NOT_SIGNED_IN")
 REASON = {"reason": "The phone was stolen."}
 ASKED = ("staff/me/app/other-phone", "staff/me/app/codes")
-MINE = (*ASKED, "staff/me/app/codes/seen")
+SEEN = "staff/me/app/codes/seen"
+MINE = (*ASKED, SEEN)
+BODY = {SEEN: {"code": "x"}}
 
 
 @pytest.fixture
@@ -128,17 +130,21 @@ def test_another_phone_does_not_hold_the_session(sarah: str, post: Company, admi
         assert free.result() == (True,)
 
 
-def test_new_codes_to_write_down(ruth: str, post: Company, admin_db: Admin) -> None:
+def test_new_codes_to_write_down(ruth: str, post: Company, admin_db: Admin, capfd: pytest.CaptureFixture[str]) -> None:
     browser, _, old = with_app(post)
     page = page_of(browser)
     assert page.get("/v1/staff/me/app").json() == {"codes_left": 8, "codes_seen": False, "main_admins": 2}
-    assert says(page.send("staff/me/app/codes/seen")) == (204, None)
+    assert says(page.send(SEEN, {"code": old[0]})) == (204, None)
     assert page.get("/v1/staff/me/app").json()["codes_seen"] is True
     key = uuid4()
     first, second = (page.send("staff/me/app/codes", key=key) for _ in range(2))
     assert (first.status_code, first.headers["Cache-Control"]) == (200, "no-store")
     codes = second.json()["write_down"]
     assert len({*old, *first.json()["write_down"], *codes}) == 24
+    # Of the ones that came first, on another page, or of nothing at all.
+    for wrong in (old[0], first.json()["write_down"][0], "", "123456", "horse battery 99"):
+        assert says(page.send(SEEN, {"code": wrong}))[0] in {409, 422}
+    assert page.get("/v1/staff/me/app").json()["codes_seen"] is False
     kept = admin_db.execute("select count(*) from private.idempotency_key where key = %s", (key,)).fetchone()
     assert kept == (0,), "the codes are only in the answer"
     for code, works in ((old[0], WRONG_APP), (first.json()["write_down"][0], WRONG_APP), (codes[0], "signed_in")):
@@ -147,13 +153,17 @@ def test_new_codes_to_write_down(ruth: str, post: Company, admin_db: Admin) -> N
         assert lost.next("staff/sign-in/app", code=code) == works
     assert page.get("/v1/staff/me/app").json() == {"codes_left": 7, "codes_seen": False, "main_admins": 2}
     work()
-    assert [sent.subject for _, sent in post.got[-2:]] == ["You have new codes for a lost phone"] * 2
+    told = [sent for _, sent in post.got if sent.subject == "You have new codes for a lost phone"]
+    assert len(told) == 1, "one in an hour, so that they never take the place of another email"
+    record = str(admin_db.execute("select old, new, reason from audit.entry").fetchall())
+    everywhere = str(post.got) + record + "".join(capfd.readouterr())
+    assert [code for code in (*first.json()["write_down"], *codes) if code in everywhere] == []
 
 
 def test_without_an_app_there_are_no_codes(people: None) -> None:
     page = SignedIn("Sarah Nambi")
     assert page.get("/v1/staff/me/app").json() == {"codes_left": 0, "codes_seen": False, "main_admins": 1}
-    assert [says(page.send(path)) for path in MINE] == [CONFLICT] * 3
+    assert [says(page.send(path, BODY.get(path))) for path in MINE] == [CONFLICT] * 3
     assert says(page.get("/v1/staff/me"))[0] == 200, "still signed in"
 
 
@@ -162,7 +172,7 @@ def test_only_a_main_admin_and_never_their_own_with_a_reason(ruth: str, sarah: s
     take = f"staff/users/{sarah}/take-app-away"
     for who, refused in (("Peace Akello", NOT_ALLOWED), ("Brian Kato", NOT_SIGNED_IN)):
         page = SignedIn(who)
-        assert [says(page.send(path)) for path in MINE] == [refused] * 3
+        assert [says(page.send(path, BODY.get(path))) for path in MINE] == [refused] * 3
         assert says(page.send(take, REASON)) == refused
         assert says(page.get("/v1/staff/me/app")) == refused
     assert [says(Browser().ask(path)) for path in (*MINE, take)] == [NOT_SIGNED_IN] * 4

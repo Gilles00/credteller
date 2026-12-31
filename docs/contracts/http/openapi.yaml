@@ -583,7 +583,7 @@ paths:
       description: >-
         For a main admin only, who is asked again first: NOT_CONFIRMED. The old app and the written-down codes stop, and they are signed out everywhere, here too. They sign in with their password and a code by email, and set up the app on the other phone.
       security: [{ session: [] }]
-      x-safe-twice: The session is gone after the first. The second finds nobody signed in.
+      x-safe-twice: The session is gone after the first. The second finds nobody signed in, or is a CONFLICT when it comes at the same moment.
       responses:
         '204':
           description: Stopped, and signed out. The cookie is taken away too
@@ -639,6 +639,11 @@ paths:
       security: [{ session: [] }]
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SeenSpareCodes' }
       responses:
         '204':
           description: It is kept
@@ -650,7 +655,12 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '409':
-          description: CONFLICT. There is no app
+          description: CONFLICT. This code doesn't work, such as when other codes were made since. Then only new codes help
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2332,6 +2342,11 @@ components:
         codes_left: { type: integer, description: Written-down codes that still work }
         codes_seen: { type: boolean, description: They said that they have these codes on paper }
         main_admins: { type: integer, description: 'Main admins whose access is on, with the one who asks' }
+    SeenSpareCodes:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 40, description: 'One of the codes that were on the page, to say which ones. It is not used up' }
     NewSpareCodes:
       type: object
       required: [write_down]

@@ -12,12 +12,13 @@ from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from credteller.accounts.sign_in import REFUSED, read
+from credteller.accounts.sign_in import REFUSED, app_code, read
 from credteller.accounts.staff import CHANGE_STAFF, CHANGED, COMMON, STAFF, ReasonSerializer, done
 from credteller.accounts.views import GONE
 from credteller.core.access import Only, by_method
 from credteller.core.db import execute
 from credteller.core.errors import ApiError
+from credteller.core.fields import OnlyTheseFields
 from credteller.core.limits import Limit
 from credteller.core.sessions import COOKIE
 from credteller.core.views import Access, ApiView
@@ -28,7 +29,7 @@ _TAKE = "select private.take_app_away(%s, %s)"
 _OTHER_PHONE = "select private.other_phone()"
 _NEW_CODES = "select private.my_new_codes()"
 _MINE = "select codes_left, codes_seen, main_admins from private.my_app()"
-_SEEN = "select private.saw_my_codes()"
+_SEEN = "select private.saw_my_codes(%s)"
 
 
 class MyAppSerializer(serializers.Serializer[object]):
@@ -39,6 +40,10 @@ class MyAppSerializer(serializers.Serializer[object]):
 
 class NewCodesSerializer(serializers.Serializer[object]):
     write_down = serializers.ListField(child=serializers.CharField())
+
+
+class SeenCodesSerializer(OnlyTheseFields):
+    code = serializers.CharField(max_length=40)
 
 
 class TakeAppAwayView(ApiView):
@@ -107,9 +112,12 @@ class SawSpareCodesView(ApiView):
     needs = by_method(post=Only.IN_CHARGE)
     most_bytes = 2048
 
-    @extend_schema(operation_id="sawSpareCodes", request=None, responses={204: None, **CHANGED})
-    def post(self, _request: Request) -> Response:
-        [(seen,)] = execute(_SEEN)
+    @extend_schema(
+        operation_id="sawSpareCodes", request=SeenCodesSerializer, responses={204: None, 422: REFUSED, **CHANGED}
+    )
+    def post(self, request: Request) -> Response:
+        """With one of them, because others may have been made since they were on the page."""
+        [(seen,)] = execute(_SEEN, (app_code(read(SeenCodesSerializer, request)["code"]),))
         if not seen:
             raise ApiError("CONFLICT")
         return Response(status=204)
