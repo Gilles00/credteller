@@ -22,10 +22,10 @@ begin
   end if;
   delete from private.login_challenge c
   where c.kind = 'staff' and c.email = (select u.email from app.staff_user u where u.id = p_staff);
-  -- Before the app: asking again holds the session first (private.try_again).
+  -- Before the app: asking again holds the session first (private.try_again). And the app before its codes, as private.use_app_code.
   delete from private.session s where s.staff_user_id = p_staff;
-  delete from private.spare_code c where c.staff_user_id = p_staff;
   delete from private.authenticator a where a.staff_user_id = p_staff returning a.secret_id into v_secret;
+  delete from private.spare_code c where c.staff_user_id = p_staff;
   delete from vault.secrets s where s.id = v_secret;
   return true;
 end;

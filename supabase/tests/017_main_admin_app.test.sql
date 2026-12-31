@@ -55,7 +55,8 @@ create function pg_temp.has(p_who text) returns text language sql as $$
 create function pg_temp.taking(p_who text, p_reason text default 'The phone was stolen.') returns text language sql as $$
   select format('select private.take_app_away(%L, %L)', pg_temp.id(p_who), p_reason) $$;
 create function pg_temp.told() returns text language sql as $$ select string_agg(kind || ' ' || sent_to, ', ' order by kind, sent_to) from private.message $$;
-create function pg_temp.lines() returns bigint language sql as $$ select count(*) from audit.entry where action <> 'staff_new_password' $; -- that one is of the made-up password
+-- Without the line of the made-up password.
+create function pg_temp.lines() returns bigint language sql as $$ select count(*) from audit.entry where action <> 'staff_new_password' $$;
 create function pg_temp.start(p_browser text) returns text language sql as $$
   select pg_temp.visitor(format('select state from private.start_challenge(''staff'', ''sign_in'', ''gloria@example.com'', repeat(''a'', 64), array[%L]::uuid[], %L, null)', pg_temp.id('f2'),
     sha256(convert_to(p_browser, 'UTF8')))) $$;
@@ -90,7 +91,7 @@ select is(pg_temp.has('a1'), '1 8 2 1', 'and nothing of anyone else');
 select is(pg_temp.typing('b1', (select code from written)), 'ended', 'who was half way in starts again');
 select is(pg_temp.start('b2'), 'code', 'from now on there is a code by email after the password');
 select is(pg_temp.typing('b2', c), 'ended', 'and no code of an app or from paper gets anyone in') from (select code from written union all select '123456') v (c);
-select results_eq('select staff_user_id, about_id, action, reason from audit.entry where action <> ''staff_new_password''', $values (pg_temp.id('a1'), pg_temp.id('a2'), 'staff_app_taken_away', 'The phone was stolen.')$$, 'it is written down');
+select results_eq('select staff_user_id, about_id, action, reason from audit.entry where action <> ''staff_new_password''', $$values (pg_temp.id('a1'), pg_temp.id('a2'), 'staff_app_taken_away', 'The phone was stolen.')$$, 'it is written down');
 select results_eq($$select kind, sent_to, names from private.message where kind <> 'staff_sign_in_code'$$,
   $$values ('staff_app_taken_away', 'gloria@example.com', '{"person": "Gloria Atim", "role": "Main admin"}'::jsonb)$$, 'she gets an email, without the reason');
 select is(pg_temp.staff('a1', pg_temp.taking('a2')), 'not_there', 'a second time there is none');
