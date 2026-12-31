@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(83);
+select plan(85);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -108,6 +108,9 @@ select is((select ready_made from app.staff_role where name = 'Support'), 'suppo
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Support'), 'Help desk')), 'saved 0', 'a second change in the hour sends none');
 select is(pg_temp.can('ruth'), 'no {}', 'but works at once');
 select is(pg_temp.lines(), 3::bigint, 'and is written down');
+update private.message set state = 'not_sent', reason = 'gave_up';
+select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Help desk'), 'The help desk')), 'saved 1', 'unless the first never left');
+select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('The help desk'), 'Help desk')), 'saved 0', 'then this one counts');
 update private.message set created_at = now() - interval '61 minutes';
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Help desk'), 'help desk')), 'saved 1', 'an hour later there is one again');
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('help desk'), 'regional SUPPORT')), 'name_taken 0', 'two never have the same name');
