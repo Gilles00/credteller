@@ -362,7 +362,7 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
 const whoHears = ({ users, users_off: off }: StaffRole): string =>
   users + off === 0
     ? 'Nobody has this role yet.'
-    : `${whoHasIt({ users, users_off: off })}. The change works at once. Everyone who has this role and can sign in gets an email.`;
+    : `${whoHasIt({ users, users_off: off })}. The change works at once. Everyone who can sign in with this role hears it by email, at most once an hour.`;
 
 // A card on a desktop, and nothing around it on a phone.
 const CARD = 'lg:rounded-lg lg:border lg:border-border-default lg:bg-surface-card lg:p-6';
