@@ -38,7 +38,8 @@ begin
   delete from private.login_challenge c using held where c.id = held.id;
   perform pg_catalog.pg_advisory_xact_lock(private.sessions_lock(p_staff));
   perform from app.staff_user u where u.id = p_staff for update;
-  if not private.has_app(p_staff) then
+  -- For oneself no session is held: it may have ended while this waited, such as by a new password.
+  if not private.has_app(p_staff) or (p_staff = private.actor_id() and not private.is_confirmed()) then
     return false;
   end if;
   -- Before the app: asking again holds the session first (private.try_again). And the app before its codes, as
@@ -110,18 +111,29 @@ begin
     return null;
   end if;
   perform private.write_down('staff_new_codes', private.actor_id());
-  perform private.tell_staff(private.actor_id(), 'staff_new_codes');
+  -- At most one an hour, so that these never take the place of an email that says more.
+  if not exists (select 1 from private.message m join app.staff_user u on u.id = private.actor_id()
+      where m.kind = 'staff_new_codes' and pg_catalog.lower(m.sent_to) = u.email
+        and m.state <> 'not_sent' and m.created_at > pg_catalog.now() - interval '1 hour') then
+    perform private.tell_staff(private.actor_id(), 'staff_new_codes');
+  end if;
   return private.new_spare_codes(private.actor_id());
 end;
 $$;
 
--- They have the codes on paper. False: there is no app.
-create function private.saw_my_codes() returns boolean
+-- They have the codes on paper, and show one of them. False: it isn't one of those that work, such as when other codes were made
+-- since. It isn't used up.
+create function private.saw_my_codes(p_code text) returns boolean
 language plpgsql security definer set search_path = ''
 as $$
 begin
   if not private.is_main_admin() then
     raise exception using errcode = '42501', message = 'ONLY_A_MAIN_ADMIN';
+  end if;
+  perform from private.authenticator a where a.staff_user_id = private.actor_id() and a.proven_at is not null for update;
+  if not exists (select 1 from private.spare_code c where c.staff_user_id = private.actor_id()
+      and c.code_hash = pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.replace(p_code, '-', ''), 'UTF8'))) then
+    return false;
   end if;
   update private.authenticator a set codes_seen_at = pg_catalog.now()
   where a.staff_user_id = private.actor_id() and a.proven_at is not null;
@@ -255,4 +267,4 @@ as $$
 $$;
 
 grant execute on function private.staff_member(uuid), private.take_app_away(uuid, text), private.other_phone(), private.my_new_codes(),
-  private.saw_my_codes(), private.my_app() to ct_staff;
+  private.saw_my_codes(text), private.my_app() to ct_staff;

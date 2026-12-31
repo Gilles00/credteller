@@ -140,7 +140,7 @@ For a main admin only, who is asked again first. A lender's owner has none of th
 - When a main admin lost the phone and the written-down codes, another main admin takes the app away (`private.take_app_away`), with a reason. The codes, every session and what was half done
   go with it. Then only the password with a code by email lets them in, and they set up an app before anything else, as the first time. Until they have, a forgotten password can't be changed (`private.app_gone`), and a password that was never used with the app goes with it: whoever only reads their email would get in with that.
   `private.may_choose_password` gives them an hour for a new one. Call someone before you make them a main admin again, too. `private.other_phone` does the same for oneself, after
-  asking again, and `private.my_new_codes` makes eight new codes. `private.saw_my_codes` says that they have them on paper, and until then the console asks for it, because the answer with the codes can get lost. When there is nobody else: [the runbook](../delivery/runbook.md).
+  asking again, and `private.my_new_codes` makes eight new codes. `private.saw_my_codes` says that they have them on paper, with one of them to show which, and until then the console asks for it, because the answer with the codes can get lost. When there is nobody else: [the runbook](../delivery/runbook.md).
 - The endpoints are below `/staff/users` and `/staff/roles`, and the code is in `credteller/accounts/staff.py` and `staff_roles.py`. `busy` is CONFLICT there, and trying again helps.
 - `app.staff_role.ready_made` says which of the seven ready-made roles it is, also when it has another name.
 
