@@ -1,0 +1,44 @@
+'use client';
+
+import type { ReactNode } from 'react';
+
+import { api, useRead } from '@credteller/account';
+import { Banner, Link, buttonClasses } from '@credteller/ui';
+
+import type { Me } from './me.ts';
+
+export const MY_APP = 'my-app';
+
+/**
+ * What would lock a main admin out if they lost their phone now: no written-down codes, or nobody else who could help. Not
+ * drawn in Figma. When it can't be read, nothing is said here: the page itself says what is wrong.
+ */
+export function MyAppNotice({ me }: { me: Me }): ReactNode {
+  const { data } = useRead([MY_APP], (signal) => api('myApp', { signal }));
+  if (!data) return null;
+  const { codes_left: left, codes_seen: seen, main_admins: admins } = data;
+  return (
+    <>
+      {left === 0 || !seen ? (
+        <Banner
+          tone="warning"
+          title={left === 0 ? 'You have no codes for a lost phone' : 'Did you write down your codes for a lost phone?'}
+          action={
+            <Link href={`/users/${me.id}`} className={buttonClasses({ variant: 'secondary', size: 'small' })}>
+              Go to my page
+            </Link>
+          }
+        >
+          {left === 0
+            ? 'If you lose your phone now, you can’t get in. Make new codes on your own page.'
+            : 'We don’t know whether you have them. Make new ones on your own page, and write them down.'}
+        </Banner>
+      ) : null}
+      {admins === 1 ? (
+        <Banner tone="warning" title="You are the only main admin">
+          If you lose your phone and your codes, nobody here can let you in. Give someone else the role Main admin too.
+        </Banner>
+      ) : null}
+    </>
+  );
+}

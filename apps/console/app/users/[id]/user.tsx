@@ -14,7 +14,8 @@ import { useMe } from '../../me.ts';
 import { PAGES } from '../../pages.ts';
 import { useStaffConfirm } from '../confirm.ts';
 import { DID, FEATURES, levelOf, rightsOf, statusOf } from '../staff-words.ts';
-import { ChangeRole, TurnOff, TurnOn } from './changes.tsx';
+import { ChangeRole, TakeAppAway, TurnOff, TurnOn } from './changes.tsx';
+import { MyApp } from './my-app.tsx';
 
 /** Figma, Admin 31, with the pop-ups 32 and 33. For a main admin only: nothing is asked for anyone else. */
 export function UserPage({ id }: { id: string }): ReactNode {
@@ -30,7 +31,7 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
     refetch,
   } = useRead(['staff-user', id], (signal) => api('staffUser', { path: { id }, signal }), { keep: false });
   const forget = useForget();
-  const [opened, setOpened] = useState<'role' | 'off' | 'on'>();
+  const [opened, setOpened] = useState<'role' | 'off' | 'on' | 'app'>();
   const [changed, setChanged] = useState(false);
   const say = useMessage();
   const confirm = useStaffConfirm();
@@ -96,10 +97,27 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
         };
         return (
           <>
-            <About user={user} role={role} changed={changed} />
+            <About
+              user={user}
+              role={role}
+              changed={changed}
+              app={
+                user.is_me ? (
+                  <MyApp confirm={confirm} />
+                ) : user.has_app ? (
+                  <TheirApp
+                    first={first}
+                    onTake={() => {
+                      setOpened('app');
+                    }}
+                  />
+                ) : null
+              }
+            />
             {opened === 'role' ? <ChangeRole {...common} onDone={done(`${first}'s role is changed`)} /> : null}
             {opened === 'off' ? <TurnOff {...common} onDone={done(`${first}'s access is off`)} /> : null}
             {opened === 'on' ? <TurnOn {...common} onDone={done(`${first}'s access is on`)} /> : null}
+            {opened === 'app' ? <TakeAppAway {...common} onDone={done(`${first}'s app is taken away`)} /> : null}
             {confirm.dialog}
           </>
         );
@@ -108,14 +126,34 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
   );
 }
 
+/** Not drawn. The phone is lost, and so are the written-down codes. */
+function TheirApp({ first, onTake }: { first: string; onTake: () => void }): ReactNode {
+  return (
+    <Card>
+      <h2 className="ct-heading-h4 mb-4">Authenticator app</h2>
+      <div className="flex flex-col gap-4">
+        <p className="ct-body-default text-text-secondary">
+          When {first} loses the phone and has no written-down codes either, take the app away. Then {first} can set it
+          up on another phone.
+        </p>
+        <Button variant="secondary" onClick={onTake}>
+          Take the app away
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 interface AboutProps {
+  /** The card about the authenticator app. */
+  app: ReactNode;
   user: OneStaffUser;
   role: StaffRole;
   /** It is here again after a change. The button that had the focus is gone, so the title of what changed gets it. */
   changed: boolean;
 }
 
-function About({ user, role, changed }: AboutProps): ReactNode {
+function About({ user, role, changed, app }: AboutProps): ReactNode {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (changed) heading.current?.focus();
@@ -147,6 +185,7 @@ function About({ user, role, changed }: AboutProps): ReactNode {
             ]}
           />
         </Card>
+        {app}
         {did.length > 0 ? (
           <Card className="max-lg:order-1">
             <h2 className="ct-heading-h4 mb-4">Latest actions</h2>

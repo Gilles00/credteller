@@ -110,3 +110,28 @@ export function TurnOn({ user, role, ...common }: ChangeProps): ReactNode {
     </WithReason>
   );
 }
+
+/** Not drawn. It follows 33. */
+export function TakeAppAway({ user, ...common }: Omit<ChangeProps, 'role'>): ReactNode {
+  const first = firstName(user.name);
+  return (
+    <WithReason
+      {...common}
+      title={`Take ${user.name}'s app away?`}
+      does="Take the app away"
+      send={(reason, key) => api('takeAppAway', { path: { id: user.id }, body: { reason }, key })}
+    >
+      {() => (
+        <>
+          <Banner tone="warning" title={`Call ${first} first`}>
+            Be sure that it is {first} who asks, on a number that you know. An email or a message isn&apos;t enough.
+          </Banner>
+          <p className="ct-body-default text-text-secondary">
+            The app and the written-down codes stop working at once, and {first} is signed out everywhere. {first} then
+            gets in with the password and a code by email, and sets up the app again.
+          </p>
+        </>
+      )}
+    </WithReason>
+  );
+}
