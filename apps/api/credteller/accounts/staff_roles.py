@@ -1,4 +1,4 @@
-"""The roles of CredTeller's staff, for a main admin: which there are, making or changing one, taking one away (F29, R19).
+"""The roles of the staff, for a main admin: which there are, making or changing one, taking one away (F29, R19).
 
 What makes a role is in the database, with the lines of the record and the emails: private.save_staff_role and
 private.take_staff_role_away. No role made here can be the one of a main admin.
@@ -82,8 +82,8 @@ def _save(view: ApiView, role: UUID | None, given: dict[str, Any]) -> UUID:
     [(state, saved, told)] = execute(_SAVE, values)
     match state:
         case "saved":
-            # Everyone who has the role gets an email. A role that more people have than one main admin can write to in a
-            # day can still be changed, once.
+            # Each of these is an email. A role that more people have than one main admin can write to in a day can
+            # still be changed, once.
             for _ in range(min(told, EMAILS.per_user or told)):
                 count_with_the_work(EMAILS, view.person.caller)
             return UUID(str(saved))

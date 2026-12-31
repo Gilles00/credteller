@@ -241,8 +241,8 @@ def _staff_role_edited(names: Mapping[str, str]) -> Words:
         subject="What your role at CredTeller can do changed",
         title="Your role was changed",
         text=(
-            f"Hello {_name(names, 'person') or 'there'}, a main admin changed the role {_name(names, 'role')}, which you"
-            " have. What you can see and change may be different now. You don't have to do anything."
+            f"Hello {_name(names, 'person') or 'there'}, a main admin changed the role {_name(names, 'role')},"
+            " which you have. What you can see and change may be different now. You don't have to do anything."
         ),
         button="Open CredTeller",
         small=_ASK_A_MAIN_ADMIN,
