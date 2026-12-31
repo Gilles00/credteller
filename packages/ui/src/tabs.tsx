@@ -20,7 +20,7 @@ export interface TabsProps {
   className?: string | undefined;
 }
 
-function Chip({ open, children }: { open: boolean; children: ReactNode }): ReactNode {
+export function Chip({ open, children }: { open: boolean; children: ReactNode }): ReactNode {
   return (
     <span
       className={cn(

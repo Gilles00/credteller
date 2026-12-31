@@ -12,6 +12,7 @@
     "./password": "./src/password.ts",
     "./problems": "./src/problems.ts",
     "./request-errors": "./src/request-errors.ts",
+    "./text": "./src/text.ts",
     "./visitor": "./src/visitor.ts",
     "./when": "./src/when.ts",
     "./words": "./src/words.ts"

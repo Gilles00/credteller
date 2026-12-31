@@ -1,5 +1,7 @@
 // The words for a lender's users: what a role can do, where someone works, and what became of an invitation.
+import { invitedStatus, type Status } from '@credteller/account';
 import type { User, Users } from '@credteller/api-client';
+import { capital, inARow } from '@credteller/core/text';
 import type { TagTone } from '@credteller/ui';
 
 import type { Me } from '../../me.ts';
@@ -47,12 +49,6 @@ const ORDER: readonly Feature[] = [
   'loan_settings',
   'billing',
 ];
-
-export function inARow(words: readonly string[]): string {
-  const last = words.at(-1) ?? '';
-  return words.length < 2 ? last : `${words.slice(0, -1).join(', ')} and ${last}`;
-}
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "What a cashier can do" */
 export function roleTitle(role: string): string {
@@ -138,52 +134,9 @@ export const everyBranchInside = (me: Pick<Me, 'branches'>): string =>
 export const branchesInside = (user: Pick<User, 'branches'>, me: Pick<Me, 'branches'>): string =>
   user.branches === null ? everyBranchInside(me) : user.branches.join(', ');
 
-export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
-
-type Sent = NonNullable<User['invitation']>;
-const BACK: Readonly<Record<string, string>> = {
-  no_such_address: 'No such address',
-  bounced: 'The mailbox refused it',
-};
-
-/** What happened to the invitation, for the row "What happened". */
-export function whatHappened({ delivery, reason }: Pick<Sent, 'delivery' | 'reason'>): string {
-  switch (delivery) {
-    case 'waiting':
-      return 'On its way';
-    case 'sent':
-      return 'Sent';
-    case 'arrived':
-      return 'Arrived';
-    case 'ended':
-      return 'The 3 days are over';
-    case 'not_sent':
-      return "We couldn't send it";
-    default:
-      return (reason !== null && Object.hasOwn(BACK, reason) ? BACK[reason] : undefined) ?? 'It came back';
-  }
-}
-
-/** The tag of a user, and for a phone what is worth a word more. */
-export function statusOf({ status, invitation }: Pick<User, 'status' | 'invitation'>): {
-  tone: TagTone;
-  label: string;
-  more?: string;
-} {
+/** The tag of a user. */
+export function statusOf({ status, invitation }: Pick<User, 'status' | 'invitation'>): Status {
   if (status === 'active') return { tone: 'success', label: 'Active' };
   if (status === 'paused') return { tone: 'neutral', label: 'Paused' };
-  if (status !== 'invited') return { tone: 'neutral', label: 'Off' };
-  if (invitation === null) return { tone: 'info', label: 'Invited' };
-  switch (invitation.delivery) {
-    case 'did_not_arrive':
-      return { tone: 'error', label: 'Did not arrive', more: whatHappened(invitation).toLowerCase() };
-    case 'not_sent':
-      return { tone: 'error', label: 'Not sent' };
-    case 'ended':
-      return { tone: 'warning', label: 'Invited', more: 'the link has ended' };
-    case 'waiting':
-      return { tone: 'info', label: 'Invited', more: 'email on its way' };
-    default:
-      return { tone: 'info', label: 'Invited', more: 'email sent' };
-  }
+  return status === 'invited' ? invitedStatus(invitation) : { tone: 'neutral', label: 'Off' };
 }

@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { api, useConfirm, useRead, type Confirm } from '@credteller/account';
+import { SendAgain, api, useConfirm, useRead, type Confirm } from '@credteller/account';
 import type { User, Users } from '@credteller/api-client';
+import { firstName } from '@credteller/core/text';
 import { dayAndTime } from '@credteller/core/when';
 import { wordsFor } from '@credteller/core/words';
 import {
@@ -24,8 +25,7 @@ import type { Me } from '../../me.ts';
 import { PAGES } from '../../pages.ts';
 import { UsersAndRoles } from '../users-and-roles.tsx';
 import { AddUser } from './add-user.tsx';
-import { SendAgain } from './send-again.tsx';
-import { branchesInside, branchesOf, firstName, statusOf } from './user-words.ts';
+import { branchesInside, branchesOf, statusOf } from './user-words.ts';
 
 /** Figma, Users and roles 1, 3 and 11, with the pop-ups 2, 2a and 3a. For the owner only. */
 export function UsersPage(): ReactNode {
@@ -117,9 +117,13 @@ function Everyone({ me, adding, setAdding }: EveryoneProps): ReactNode {
       ) : null}
       {opened?.invitation ? (
         <SendAgain
-          {...common}
-          user={opened}
+          name={opened.name}
           invitation={opened.invitation}
+          again={(body, key) => api('inviteAgain', { path: { id: opened.id }, body, key })}
+          cancel={(key) => api('cancelInvitation', { path: { id: opened.id }, key })}
+          note={`${firstName(opened.name)} still takes one of your ${String(places.most)} users.`}
+          confirm={confirm}
+          onChanged={refetch}
           onSent={(email) => {
             done({ sent: { name: opened.name, email } });
           }}

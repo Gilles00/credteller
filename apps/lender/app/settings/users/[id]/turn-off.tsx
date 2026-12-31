@@ -2,13 +2,13 @@
 
 import type { ReactNode } from 'react';
 
-import { api, useRead } from '@credteller/account';
+import { Sure, api, useRead, type SureProps } from '@credteller/account';
 import type { OneUser } from '@credteller/api-client';
+import { firstName } from '@credteller/core/text';
 import { Banner } from '@credteller/ui';
 
 import type { Me } from '../../../me.ts';
-import { Sure, type SureProps } from '../../sure.tsx';
-import { branchesInside, firstName } from '../user-words.ts';
+import { branchesInside } from '../user-words.ts';
 
 interface CommonProps extends Pick<SureProps, 'confirm' | 'onDone' | 'onChanged' | 'onClose'> {
   user: OneUser;

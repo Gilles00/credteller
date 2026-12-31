@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { AlwaysAnew, DataProvider } from '@credteller/account';
+import { MessageProvider } from '@credteller/ui';
 
 import './globals.css';
 import { StaffSignOut } from './staff-sign-out.tsx';
@@ -22,7 +23,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <AlwaysAnew />
         <DataProvider>
-          <StaffSignOut>{children}</StaffSignOut>
+          <StaffSignOut>
+            <MessageProvider>{children}</MessageProvider>
+          </StaffSignOut>
         </DataProvider>
       </body>
     </html>

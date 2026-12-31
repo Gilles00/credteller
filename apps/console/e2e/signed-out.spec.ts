@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PAGES } from '../app/pages.ts';
 import { ADMIN, SALES_REP, answers, axe, hasSession, isPhone, problem, signInAs, title } from './made-up-answers.ts';
 
-const ADDRESSES = Object.values(PAGES).map(({ href }) => href);
+const ADDRESSES = [...Object.values(PAGES).map(({ href }) => href), `/users/${ADMIN.id}`];
 const from = (address: string): string =>
   address === '/' ? '/sign-in' : `/sign-in?back=${encodeURIComponent(address)}`;
 

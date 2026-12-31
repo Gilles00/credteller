@@ -2,9 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { TroubleBanner, troubleOf, useOnceKey, useOneAtATime, type Confirm, type Trouble } from '@credteller/account';
 import type { Answer } from '@credteller/api-client';
 import { Button, Dialog } from '@credteller/ui';
+
+import type { Confirm } from './confirm.tsx';
+import { useOnceKey } from './once-key.ts';
+import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
+import { useOneAtATime } from './waiting.ts';
 
 export interface SureProps {
   confirm: Confirm;
