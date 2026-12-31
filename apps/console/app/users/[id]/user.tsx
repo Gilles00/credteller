@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api, useForget, useRead } from '@credteller/account';
 import type { OneStaffUser, StaffRole } from '@credteller/api-client';
@@ -31,6 +31,7 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
   } = useRead(['staff-user', id], (signal) => api('staffUser', { path: { id }, signal }), { keep: false });
   const forget = useForget();
   const [opened, setOpened] = useState<'role' | 'off' | 'on'>();
+  const [changed, setChanged] = useState(false);
   const say = useMessage();
   const confirm = useStaffConfirm();
   const role = user?.roles.find(({ id: one }) => one === user.role_id);
@@ -87,6 +88,7 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
         };
         const done = (text: string) => () => {
           setOpened(undefined);
+          setChanged(true);
           forget(['staff']);
           // Not only read again: if that fails, the page would go on saying what was true before.
           forget(['staff-user', id]);
@@ -94,7 +96,7 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
         };
         return (
           <>
-            <About user={user} role={role} />
+            <About user={user} role={role} changed={changed} />
             {opened === 'role' ? <ChangeRole {...common} onDone={done(`${first}'s role is changed`)} /> : null}
             {opened === 'off' ? <TurnOff {...common} onDone={done(`${first}'s access is off`)} /> : null}
             {opened === 'on' ? <TurnOn {...common} onDone={done(`${first}'s access is on`)} /> : null}
@@ -106,7 +108,18 @@ function ForAMainAdmin({ id }: { id: string }): ReactNode {
   );
 }
 
-function About({ user, role }: { user: OneStaffUser; role: StaffRole }): ReactNode {
+interface AboutProps {
+  user: OneStaffUser;
+  role: StaffRole;
+  /** It is here again after a change. The button that had the focus is gone, so the title of what changed gets it. */
+  changed: boolean;
+}
+
+function About({ user, role, changed }: AboutProps): ReactNode {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (changed) heading.current?.focus();
+  }, [changed]);
   const first = firstName(user.name);
   const { tone, label } = statusOf({ status: user.status, invitation: null });
   const did = user.latest.flatMap(({ action, at }) => {
@@ -149,7 +162,7 @@ function About({ user, role }: { user: OneStaffUser; role: StaffRole }): ReactNo
         ) : null}
       </div>
       <section className="lg:order-1 lg:col-span-2 lg:rounded-lg lg:border lg:border-border-default lg:bg-surface-card lg:p-6">
-        <h2 className="ct-heading-h4 mb-4">
+        <h2 ref={heading} tabIndex={-1} className="ct-heading-h4 mb-4 outline-none">
           {user.status === 'off' ? `What ${first} could do` : `What ${first} can do`}
         </h2>
         <dl className="flex flex-col gap-3">
