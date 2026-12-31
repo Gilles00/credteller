@@ -25,16 +25,18 @@ Nobody can sign in as a main admin then, and nobody in the console can help. Wit
 
 5. Make someone else a main admin as well.
 
-## A main admin lost the phone and forgot the password too
+## A main admin lost the phone and has no password that works
 
-Until they have an app again, they can't choose a new password with a code by email: whoever reads their email would get in with that alone. So also with two main admins, this is done by hand.
+They forgot it, or they chose a new one and didn't sign in with the app since: that one stops together with the app. Until they have an app again, they can't choose another with a code by email, because whoever reads their
+email would get in with that alone. So also with two main admins, this is done by hand.
 
-1. Be sure that it is them, as above.
+1. Be sure that it is them, as above. Ask who else can read their email. If anyone can, they change the password of their email first.
 2. Take the app away as above, or on the page of that person. Then run:
 
    ```sql
    select private.may_choose_password('name@example.com', 'Forgot the password too. Called on the number we know.');
    ```
 
-   `true`: it is done. `false`: there is nothing in their way, or the address is wrong.
-3. Stay on the phone with them. They choose a password with "Forgot your password?" on the sign-in page, scan the picture with the new phone, and write down the eight codes.
+   `true`: they have an hour. `false`: they have an app, or the address is wrong.
+3. Stay on the phone with them until they are in. They choose a password with "Forgot your password?" on the sign-in page, scan the picture with the new phone, and write down the eight codes. If a code comes that they
+   didn't ask for, stop: somebody else is trying. Turn off their access on their page, or take the app away again.
