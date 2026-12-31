@@ -339,6 +339,18 @@ export type StaffMe = {
   readonly rights: readonly StaffRight[];
 };
 
+export type MyApp = {
+  /** Written-down codes that still work */
+  readonly codes_left: number;
+  /** Main admins whose access is on, with the one who asks */
+  readonly main_admins: number;
+};
+
+export type NewSpareCodes = {
+  /** Codes for a lost phone, each good for once */
+  readonly write_down: readonly string[];
+};
+
 export type StaffUsers = {
   readonly users: readonly StaffUser[];
   readonly roles: readonly StaffRole[];
@@ -397,6 +409,8 @@ export type OneStaffUser = {
   /** The name of who invited them. Null: the first main admin */
   readonly added_by: string | null;
   readonly last_sign_in_at: string | null;
+  /** They have an authenticator app. Only then it can be taken away */
+  readonly has_app: boolean;
   /** The last three things that they did */
   readonly latest: readonly {
     /** A client has words for one that it doesn't know */
@@ -672,6 +686,18 @@ export interface Calls {
   readonly staffMe: {
     readonly answer: StaffMe;
   };
+  /** What a main admin has to know about their own authenticator app */
+  readonly myApp: {
+    readonly answer: MyApp;
+  };
+  /** Move one's own authenticator app to another phone */
+  readonly otherPhone: {
+    readonly answer: undefined;
+  };
+  /** Eight new codes to write down, for when one's own phone is lost */
+  readonly newSpareCodes: {
+    readonly answer: NewSpareCodes;
+  };
   /** CredTeller's staff, and the roles */
   readonly staffUsers: {
     readonly answer: StaffUsers;
@@ -704,6 +730,17 @@ export interface Calls {
   };
   /** Turn off the access of a member of staff */
   readonly turnOffStaff: {
+    readonly path: {
+      /** The one of this member of staff */
+      readonly id: string;
+    };
+    readonly body: Reason;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
+  /** Take away the authenticator app of a main admin who lost the phone */
+  readonly takeAppAway: {
     readonly path: {
       /** The one of this member of staff */
       readonly id: string;
@@ -916,11 +953,15 @@ export const ADDRESSES = {
   inviteAgain: ['POST', '/users/{id}/invitation'],
   cancelInvitation: ['POST', '/users/{id}/invitation/cancel'],
   staffMe: ['GET', '/staff/me'],
+  myApp: ['GET', '/staff/me/app'],
+  otherPhone: ['POST', '/staff/me/app/other-phone'],
+  newSpareCodes: ['POST', '/staff/me/app/codes'],
   staffUsers: ['GET', '/staff/users'],
   inviteStaff: ['POST', '/staff/users'],
   staffUser: ['GET', '/staff/users/{id}'],
   changeStaffRole: ['POST', '/staff/users/{id}/role'],
   turnOffStaff: ['POST', '/staff/users/{id}/turn-off'],
+  takeAppAway: ['POST', '/staff/users/{id}/take-app-away'],
   turnOnStaff: ['POST', '/staff/users/{id}/turn-on'],
   inviteStaffAgain: ['POST', '/staff/users/{id}/invitation'],
   cancelStaffInvitation: ['POST', '/staff/users/{id}/invitation/cancel'],

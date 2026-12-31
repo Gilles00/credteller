@@ -272,6 +272,42 @@ def _staff_turned_off(names: Mapping[str, str]) -> Words:
     )
 
 
+def _staff_app_taken_away(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your authenticator app for CredTeller was taken away",
+        title="Set up your app again",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin took away your authenticator app and the"
+            " codes that you wrote down. They don't work any more, and you are signed out everywhere. Sign in with your"
+            " password and set up the app on the phone that you have now:"
+        ),
+        button="Sign in",
+        small="If your phone isn't lost and you didn't ask for this, call a main admin now.",
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_other_phone(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="You are moving your authenticator app to another phone",
+        title="Set up your app on the other phone",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, the app on your old phone and the codes that you wrote"
+            " down don't work any more, and you are signed out everywhere. Sign in with your password and set up the"
+            " app on the other phone:"
+        ),
+        button="Sign in",
+        small="If this wasn't you, set a new password now and call another main admin.",
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
 def _staff_turned_on(names: Mapping[str, str]) -> Words:
     return Words(
         subject="Your access to CredTeller is on again",
@@ -306,6 +342,8 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_turned_off": _staff_turned_off,
     "staff_role_edited": _staff_role_edited,  # private.save_staff_role
     "staff_turned_on": _staff_turned_on,
+    "staff_app_taken_away": _staff_app_taken_away,  # private.take_app_away and private.app_is_lost
+    "staff_other_phone": _staff_other_phone,  # private.other_phone
     "join_code": _join_code,  # private.start_join
 }
 

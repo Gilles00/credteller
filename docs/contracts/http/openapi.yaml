@@ -558,6 +558,78 @@ paths:
               schema: { $ref: '#/components/schemas/StaffMe' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /staff/me/app:
+    get:
+      operationId: myApp
+      tags: [staff]
+      summary: What a main admin has to know about their own authenticator app
+      description: For a main admin only. The console warns when no written-down code is left, and while nobody else could help.
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: How many codes are left, and how many main admins there are
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyApp' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/me/app/other-phone:
+    post:
+      operationId: otherPhone
+      tags: [staff]
+      summary: Move one's own authenticator app to another phone
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. The old app and the written-down codes stop, and they are signed out everywhere, here too. They sign in with their password and a code by email, and set up the app on the other phone.
+      security: [{ session: [] }]
+      x-safe-twice: The session is gone after the first. The second finds nobody signed in.
+      responses:
+        '204':
+          description: Stopped, and signed out. The cookie is taken away too
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. There is no app, or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/me/app/codes:
+    post:
+      operationId: newSpareCodes
+      tags: [staff]
+      summary: Eight new codes to write down, for when one's own phone is lost
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. The codes of before stop. The new ones are only in this answer.
+      security: [{ session: [] }]
+      x-safe-twice: The answer holds the codes, so it isn't kept. The second makes eight others, and those are the ones that work.
+      responses:
+        '200':
+          description: The new codes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewSpareCodes' }
+        '400':
+          description: A body that isn't JSON
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. There is no app
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /staff/users:
     get:
       operationId: staffUsers
@@ -704,6 +776,44 @@ paths:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '409':
           description: CONFLICT. They are off already, are invited, or are the one who asks. Or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}/take-app-away:
+    post:
+      operationId: takeAppAway
+      tags: [staff]
+      summary: Take away the authenticator app of a main admin who lost the phone
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. Their app and their written-down codes stop, and they are signed out everywhere at once. They get in with their password and a code by email, and set up an app before anything else. They get an email that does not say why.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204':
+          description: Taken away
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. They have no app, or are the one who asks. Or another main admin changes staff at this moment
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2189,6 +2299,20 @@ components:
           type: array
           description: What is given one by one, next to the levels
           items: { $ref: '#/components/schemas/StaffRight' }
+    MyApp:
+      type: object
+      required: [codes_left, main_admins]
+      properties:
+        codes_left: { type: integer, description: Written-down codes that still work }
+        main_admins: { type: integer, description: 'Main admins whose access is on, with the one who asks' }
+    NewSpareCodes:
+      type: object
+      required: [write_down]
+      properties:
+        write_down:
+          type: array
+          description: Codes for a lost phone, each good for once
+          items: { type: string }
     StaffUsers:
       type: object
       required: [users, roles]
@@ -2241,7 +2365,7 @@ components:
             reason: { type: [string, 'null'] }
     OneStaffUser:
       type: object
-      required: [id, name, email, phone, is_me, role_id, status, added_at, added_by, last_sign_in_at, latest, roles]
+      required: [id, name, email, phone, is_me, role_id, status, added_at, added_by, last_sign_in_at, has_app, latest, roles]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -2253,6 +2377,7 @@ components:
         added_at: { type: string, format: date-time }
         added_by: { type: [string, 'null'], description: 'The name of who invited them. Null: the first main admin' }
         last_sign_in_at: { type: [string, 'null'], format: date-time }
+        has_app: { type: boolean, description: They have an authenticator app. Only then it can be taken away }
         latest:
           type: array
           description: The last three things that they did

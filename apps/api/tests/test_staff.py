@@ -272,6 +272,7 @@ def test_one_member_of_staff(peace: str, isaac: str, admin_db: Admin) -> None:
         "status": "active",
         "added_by": None,
         "last_sign_in_at": None,
+        "has_app": False,
         "latest": [],
     }
     me = sarah().get(f"/v1/staff/users/{ids(admin_db, 'staff_user', 'Sarah Nambi')}").json()
