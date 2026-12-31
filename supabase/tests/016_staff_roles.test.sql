@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(85);
+select plan(95);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -41,9 +41,11 @@ insert into app.user (id, company_id, is_owner, all_branches, status, name, emai
   (pg_temp.id('0a'), pg_temp.id('01'), true, true, 'active', 'Brian Kato', 'brian@example.com');
 insert into private.session (token_hash, staff_user_id) values (sha256('ruth'), pg_temp.id('a4'));
 
-create function pg_temp.saving(p_role uuid, p_name text, p_levels jsonb default '{}', p_rights text[] default '{}', p_reason text default 'More work.')
+create function pg_temp.saving(p_role uuid, p_name text, p_levels jsonb default '{}', p_rights text[] default '{}', p_reason text default 'More work.',
+  p_version text default 'now')
 returns text language sql as $$
-  select format('select concat_ws('' '', state, told) from private.save_staff_role(%L, %L, %L, %L, %L)', p_role, p_name, p_levels, p_rights, p_reason) $$;
+  select format('select concat_ws('' '', state, told) from private.save_staff_role(%L, %L, %L, %L, %L, %L)', p_role, p_name, p_levels, p_rights, p_reason,
+    case p_version when 'now' then private.staff_role_version(p_role) else p_version end) $$;
 create function pg_temp.taking(p_role uuid, p_reason text default 'Nobody needs it.') returns text language sql as $$
   select format('select private.take_staff_role_away(%L, %L)', p_role, p_reason) $$;
 create function pg_temp.can(p_token text) returns text language sql as $$
@@ -63,7 +65,7 @@ from unnest(array[pg_temp.saving(null, 'Mine'), pg_temp.taking(pg_temp.role('Sup
 select is(pg_temp.as_person('ct_staff', null, w, s), 'ONLY_A_MAIN_ADMIN', 'nor who is signed out or off') from unnest(array[null, pg_temp.id('a7')]) w,
   unnest(array[pg_temp.saving(null, 'Mine'), pg_temp.taking(pg_temp.role('Support'))]) s;
 select ok(not has_function_privilege('ct_staff', f, 'execute'), 'a helper is nobody''s: ' || f)
-from unnest(array['private.staff_role_for_record(uuid)', 'private.staff_features()']) f;
+from unnest(array['private.staff_role_for_record(uuid)', 'private.staff_features()', 'private.staff_role_version(uuid)']) f;
 
 -- What isn't a role.
 select is(pg_temp.sarah(pg_temp.saving(null, 'Helper', l::jsonb)), 'NOT_A_ROLE', 'not a level: ' || l) from unnest(array['{"flags": "all"}', '{"flags": true}',
@@ -114,6 +116,14 @@ select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('The help desk'), 'Help desk
 update private.message set created_at = now() - interval '61 minutes';
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Help desk'), 'help desk')), 'saved 1', 'an hour later there is one again');
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('help desk'), 'regional SUPPORT')), 'name_taken 0', 'two never have the same name');
+
+-- What someone else changed since the page was opened isn't undone.
+create temp table opened as select pg_temp.sarah('select version from private.staff_roles() where name = ''help desk''') as version;
+select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('help desk'), 'help desk', '{"places": "see"}')), 'saved 0', 'someone changes it');
+select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('help desk'), n, '{}', '{}', 'More work.', v)), 'changed_since 0', 'a page of before saves nothing')
+from opened o, unnest(array[o.version, '', null]) v, unnest(array['help desk', 'Desk']) n;
+select is((select level from app.staff_role_permission where role_id = pg_temp.role('help desk') and feature = 'places'), 'see', 'and what was changed stays');
+select is(pg_temp.sarah('select version from private.staff_roles() where is_main_admin'), null, 'the role of a main admin has no version');
 
 -- Taking one away.
 select is(pg_temp.sarah(pg_temp.taking(pg_temp.role('Viewer'))), 'not_there', 'a ready-made role stays');

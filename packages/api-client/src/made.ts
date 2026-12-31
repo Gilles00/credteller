@@ -357,6 +357,8 @@ export type StaffRole = {
   readonly users: number;
   /** Who is off and still has it */
   readonly users_off: number;
+  /** Another one after every change, to send with the next. Null: the role of a main admin */
+  readonly version: string | null;
 };
 
 export type StaffUser = {
@@ -441,6 +443,8 @@ export type SaveStaffRole = {
   readonly rights: readonly StaffRight[];
   /** For the record. Who has the role doesn't get to see it */
   readonly reason: string;
+  /** The one of the role when the page was opened. When someone else changed the role since: CONFLICT */
+  readonly version: string;
 };
 
 /** One that isn't there is a no */

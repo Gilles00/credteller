@@ -121,7 +121,10 @@ def test_of_two_invitations_to_one_address_one_is_sent(admin_db: Connection) -> 
     assert ask(admin_db, "select count(*) from private.message where kind = 'staff_invitation'") == (1,)
 
 
-SAVE = f"select state from private.save_staff_role({ROLE}, 'Help desk', '{{}}', '{{}}', 'Less work.')"
+SAVE = f"""
+    select state from private.save_staff_role({ROLE}, 'Help desk', '{{}}', '{{}}', 'Less work.',
+      (select private.staff_role_version(id) from app.staff_role where name = 'Support'))
+"""
 TAKE = f"select private.take_staff_role_away({ROLE}, 'Not needed.')"
 
 

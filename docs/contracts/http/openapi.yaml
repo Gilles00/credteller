@@ -880,7 +880,7 @@ paths:
       tags: [staff]
       summary: Change a role's name, levels and rights
       description: >-
-        For a main admin only, who is asked again first: NOT_CONFIRMED. It works on the next request of everyone who has the role. Each of them who is active gets an email that does not say why, at most one in an hour, and these count for the 45 of the main admin.
+        For a main admin only, who is asked again first: NOT_CONFIRMED. It works on the next request of everyone who has the role. Each of them who is active gets an email that does not say why, at most one in an hour.
       security: [{ session: [] }]
       parameters:
         - { name: id, in: path, required: true, description: The one of the role, schema: { type: string, format: uuid } }
@@ -2201,7 +2201,7 @@ components:
           items: { $ref: '#/components/schemas/StaffRole' }
     StaffRole:
       type: object
-      required: [id, name, ready_made, is_main_admin, access, rights, users, users_off]
+      required: [id, name, ready_made, is_main_admin, access, rights, users, users_off, version]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -2217,6 +2217,7 @@ components:
           items: { $ref: '#/components/schemas/StaffRight' }
         users: { type: integer, description: 'Who has it: active or invited' }
         users_off: { type: integer, description: Who is off and still has it }
+        version: { type: [string, 'null'], description: 'Another one after every change, to send with the next. Null: the role of a main admin' }
     StaffUser:
       type: object
       required: [id, name, email, phone, is_me, role_id, status, last_sign_in_at, invitation]
@@ -2308,7 +2309,7 @@ components:
     SaveStaffRole:
       type: object
       additionalProperties: false
-      required: [name, access, rights, reason]
+      required: [name, access, rights, reason, version]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         access: { $ref: '#/components/schemas/NewStaffAccess' }
@@ -2318,6 +2319,7 @@ components:
           description: Those that aren't there are a no. suspend_lender needs change on flags
           items: { $ref: '#/components/schemas/StaffRight' }
         reason: { type: string, minLength: 1, maxLength: 500, description: For the record. Who has the role doesn't get to see it }
+        version: { type: string, minLength: 1, maxLength: 64, description: 'The one of the role when the page was opened. When someone else changed the role since: CONFLICT' }
     NewStaffAccess:
       type: object
       description: "One that isn't there is a no"
