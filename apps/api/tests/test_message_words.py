@@ -17,7 +17,8 @@ from credteller.messages.words import KINDS, write
 
 KIND = "sign_in_code"
 ID = UUID("6f1e1c1e-0000-4000-8000-0000000000cc")
-TOKENS = Path(__file__).resolve().parents[3] / "design" / "tokens" / "credteller.tokens.json"
+ROOT = Path(__file__).resolve().parents[3]
+TOKENS = ROOT / "design" / "tokens" / "credteller.tokens.json"
 
 
 @override_settings(SECRET_KEY="a" * 50)
@@ -131,6 +132,13 @@ def test_no_email_fetches_anything_or_leads_anywhere_else(kind: str) -> None:
     app = "http://localhost:3002" if kind.startswith("staff_") else "http://localhost:3001"
     assert set(re.findall(r"https?://[^/\"\s]+", email.html + email.text)) == {app}
     assert not re.search(r"<(img|link|script|style|iframe)|url\(|@import", email.html)
+
+
+def test_what_the_database_tells_staff_has_words() -> None:
+    """Otherwise the email waits, is tried again and is given up, and nobody hears it."""
+    made = " ".join(file.read_text() for file in (ROOT / "supabase/migrations").glob("*.sql"))
+    kinds = set(re.findall(r"tell_staff\([^;]*?'(staff_\w+)'\)", made))
+    assert {"staff_turned_off", "staff_role_edited"} <= kinds <= set(KINDS)
 
 
 def test_the_colours_are_those_of_figma() -> None:
