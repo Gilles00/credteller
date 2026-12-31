@@ -138,8 +138,9 @@ For a main admin only, who is asked again first. A lender's owner has none of th
 - `private.save_staff_role` makes and changes a role, and `private.take_staff_role_away` takes one away that a main admin made and nobody has. A change works on the next request of
   everyone who has the role, needs a reason and the version of the role that the page showed (`changed_since` when someone else changed it), and sends each of them at most one email an hour. Nobody changes the role of a main admin, and no role made here can become one.
 - When a main admin lost the phone and the written-down codes, another main admin takes the app away (`private.take_app_away`), with a reason. The codes, every session and what was half done
-  go with it. Then only the password with a code by email lets them in, and they set up an app before anything else, as the first time. `private.other_phone` does the same for oneself, after
-  asking again, and `private.my_new_codes` makes eight new codes. When there is nobody else: [the runbook](../delivery/runbook.md).
+  go with it. Then only the password with a code by email lets them in, and they set up an app before anything else, as the first time. Until they have, a forgotten password can't be changed
+  (`private.app_gone`): whoever only reads their email would get in with that. `private.other_phone` does the same for oneself, after
+  asking again, and `private.my_new_codes` makes eight new codes. `private.saw_my_codes` says that they have them on paper, and until then the console asks for it, because the answer with the codes can get lost. When there is nobody else: [the runbook](../delivery/runbook.md).
 - The endpoints are below `/staff/users` and `/staff/roles`, and the code is in `credteller/accounts/staff.py` and `staff_roles.py`. `busy` is CONFLICT there, and trying again helps.
 - `app.staff_role.ready_made` says which of the seven ready-made roles it is, also when it has another name.
 

@@ -15,7 +15,26 @@ Nobody can sign in as a main admin then, and nobody in the console can help. Wit
 
    `true`: it is done. `false`: no active main admin with an app has this address, and nothing changed.
 3. They are signed out everywhere and get an email. They sign in with their password and a code by email, scan the picture with the new phone, and write down the eight codes.
-4. Look in the audit log for what was done since the phone was lost. The line of this step is there too, with their own name on it.
+4. Look at what was done in their name since the phone was lost. The line of step 2 is there too, with their own name on it.
+
+   ```sql
+   select at, action, about_id, ip, reason from audit.entry
+   where staff_user_id = (select id from app.staff_user where email = 'name@example.com')
+   order by at desc limit 200;
+   ```
+
 5. Make someone else a main admin as well.
 
-If they forgot the password too, they choose a new one first, with "Forgot your password?" on the sign-in page.
+## A main admin lost the phone and forgot the password too
+
+Until they have an app again, they can't choose a new password with a code by email: whoever reads their email would get in with that alone. So also with two main admins, this is done by hand.
+
+1. Be sure that it is them, as above.
+2. Take the app away as above, or on the page of that person. Then run:
+
+   ```sql
+   select private.may_choose_password('name@example.com', 'Forgot the password too. Called on the number we know.');
+   ```
+
+   `true`: it is done. `false`: there is nothing in their way, or the address is wrong.
+3. Stay on the phone with them. They choose a password with "Forgot your password?" on the sign-in page, scan the picture with the new phone, and write down the eight codes.
