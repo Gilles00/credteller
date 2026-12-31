@@ -49,7 +49,10 @@ _USERS = (
     "select id, name, email, phone, is_me, role_id, status, last_sign_in_at, sent_at, delivery, reason"
     " from private.staff_users()"
 )
-_ROLES = "select id, name, ready_made, is_main_admin, levels::text, rights, users, users_off from private.staff_roles()"
+_ROLES = (
+    "select id, name, ready_made, is_main_admin, levels::text, rights, users, users_off, version"
+    " from private.staff_roles()"
+)
 _ONE = (
     "select name, email, phone, is_me, role_id, status, added_at, added_by, last_sign_in_at"
     " from private.staff_member(%s)"
@@ -75,6 +78,7 @@ class StaffRoleSerializer(serializers.Serializer[object]):
     rights = serializers.ListField(child=serializers.ChoiceField(choices=list(Right)))
     users = serializers.IntegerField()
     users_off = serializers.IntegerField()
+    version = serializers.CharField(allow_null=True)
 
 
 class StaffUserSerializer(serializers.Serializer[object]):
@@ -138,8 +142,9 @@ def staff_roles() -> list[Mapping[str, object]]:
             "rights": sorted(rights),
             "users": users,
             "users_off": users_off,
+            "version": version,
         }
-        for role, name, ready_made, main_admin, levels, rights, users, users_off in execute(_ROLES)
+        for role, name, ready_made, main_admin, levels, rights, users, users_off, version in execute(_ROLES)
     ]
 
 

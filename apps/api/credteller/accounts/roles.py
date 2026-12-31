@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
@@ -44,6 +45,9 @@ _LEVELS: Mapping[Feature, list[Level]] = {
 }
 
 
+_LOOK_ALIKE = frozenset({"CYRILLIC", "GREEK", "ARMENIAN", "COPTIC", "CHEROKEE", "LISU"})
+
+
 class RoleSerializer(serializers.Serializer[object]):
     id = serializers.UUIDField()
     name = serializers.CharField()
@@ -71,7 +75,11 @@ class LevelsSerializer(OnlyTheseFields):
 
 def looks_like_itself(name: str) -> None:
     """Without signs that nobody sees. Otherwise there could be a second "Owner" that isn't the owner."""
-    if "\u200c" in name or "\u200d" in name:
+    # Nor with letters of two alphabets that look the same, such as an "a" that is a Cyrillic one.
+    alphabets = {
+        unicodedata.name(char, "").split()[0] for char in unicodedata.normalize("NFKC", name) if char.isalpha()
+    }
+    if "\u200c" in name or "\u200d" in name or ("LATIN" in alphabets and alphabets & _LOOK_ALIKE):
         raise serializers.ValidationError("Not a name on one line.")
 
 

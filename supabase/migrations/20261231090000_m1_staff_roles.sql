@@ -30,12 +30,42 @@ as $$
   from app.staff_role r where r.id = p_role and not r.is_main_admin
 $$;
 
+-- Another one after every change. A page that was opened before that change has the old one. None for the role of a main admin.
+create function private.staff_role_version(p_role uuid) returns text
+language sql stable set search_path = ''
+as $$
+  select pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(private.staff_role_for_record(p_role)::pg_catalog.text, 'UTF8')), 'hex')
+$$;
+
+-- As before, with the version.
+drop function private.staff_roles();
+create function private.staff_roles() returns table (id uuid, name text, ready_made text, is_main_admin boolean, levels jsonb,
+  rights text[], users integer, users_off integer, version text)
+language sql stable security definer set search_path = ''
+as $$
+  select r.id, r.name, r.ready_made, r.is_main_admin,
+    (select coalesce(pg_catalog.jsonb_object_agg(p.feature, p.level), '{}') from app.staff_role_permission p where p.role_id = r.id),
+    pg_catalog.array_remove(array[
+      case when r.can_see_full_nin then 'see_full_nin' end,
+      case when r.can_suspend_lender then 'suspend_lender' end,
+      case when r.can_turn_network_off then 'turn_network_off' end,
+      case when r.can_work_as_sales_rep then 'work_as_sales_rep' end], null),
+    (select pg_catalog.count(*) from app.staff_user u where u.role_id = r.id and u.status <> 'off')::pg_catalog.int4,
+    (select pg_catalog.count(*) from app.staff_user u where u.role_id = r.id and u.status = 'off')::pg_catalog.int4,
+    private.staff_role_version(r.id)
+  from app.staff_role r
+  where private.is_main_admin()
+  order by pg_catalog.array_position(array['main_admin', 'verification_officer', 'disputes_and_consent_officer', 'finance_officer',
+    'support', 'sales_rep', 'viewer'], r.ready_made), r.created_at, r.name, r.id
+$$;
+
 -- A new role (p_role is null), or another name, other levels or other rights for one. A feature that isn't named is a no. It
 -- works on the next request of everyone who has the role. A change needs a reason (R19), and a new role has none.
 -- `state`: saved, or why not: busy, not_there (also the role of a main admin), name_taken, needs_flags (who suspends a lender
--- has to change flags), too_many (50 that a main admin made). `told` is how many got an email: who has the role and is active,
+-- has to change flags), too_many (50 that a main admin made), changed_since (p_version isn't that of the role any more: saving
+-- would undo what someone else changed, and nobody would see it). `told` is how many got an email: who has the role and is active,
 -- and got none for this in the last hour, so that trying things out doesn't fill anyone's inbox. The record has every change.
-create function private.save_staff_role(p_role uuid, p_name text, p_levels jsonb, p_rights text[], p_reason text)
+create function private.save_staff_role(p_role uuid, p_name text, p_levels jsonb, p_rights text[], p_reason text, p_version text)
 returns table (state text, id uuid, told integer)
 language plpgsql security definer set search_path = ''
 as $$
@@ -65,6 +95,11 @@ begin
     v_old := private.staff_role_for_record(p_role);
     if v_old is null then
       state := 'not_there';
+      return next;
+      return;
+    end if;
+    if p_version is distinct from private.staff_role_version(p_role) then
+      state := 'changed_since';
       return next;
       return;
     end if;
@@ -144,4 +179,4 @@ begin
   return 'gone';
 end;
 $$;
-grant execute on function private.save_staff_role(uuid, text, jsonb, text[], text), private.take_staff_role_away(uuid, text) to ct_staff;
+grant execute on function private.staff_roles(), private.save_staff_role(uuid, text, jsonb, text[], text, text), private.take_staff_role_away(uuid, text) to ct_staff;
