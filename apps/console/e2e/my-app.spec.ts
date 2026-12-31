@@ -37,6 +37,7 @@ test('a main admin takes the app of another away, with a reason', async ({ page 
   await button(page, 'Take the app away').click();
   const box = dialog(page, "Take James Okot's app away?");
   await expect(box.getByText('Call James first')).toBeVisible();
+  await expect(box.getByText('but never what it is')).toBeVisible();
   await box.getByRole('button', { name: 'Take the app away' }).click();
   await expect(box.getByText('Type the reason.')).toBeVisible();
   await box.getByLabel('Reason (kept in the audit log)').fill('The phone was stolen.');
@@ -141,6 +142,65 @@ test('who is signed out meanwhile signs in again, and isn’t stuck with the cod
   await button(page, 'Done').click();
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByText('01ab')).toHaveCount(0);
+});
+
+test('someone else who signs in meanwhile sees nothing of the codes, also when they stay on the page', async ({
+  page,
+}) => {
+  await answers(page, 'me/app/codes', { json: { write_down: CODES } });
+  await onMyPage(page);
+  await button(page, 'Make new codes').click();
+  await dialog(page, 'Make new codes?').getByRole('button', { name: 'Make new codes' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '01ab' })).toHaveCount(8);
+  await signInAs(page, { ...ADMIN, id: FINANCE.id, name: 'Gloria Atim' });
+  const asks = page.waitForEvent('dialog');
+  // Two windows side by side: this one was never hidden.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await (await asks).dismiss();
+  await expect(page.getByText('01ab').first()).toBeHidden();
+});
+
+test('a second try to say that they have the codes is looked at anew', async ({ page }) => {
+  await answers(page, 'me/app/codes', { json: { write_down: CODES } });
+  const keys: (string | undefined)[] = [];
+  await page.route('**/api/v1/staff/me/app/codes/seen', (route) => {
+    keys.push(route.request().headers()['idempotency-key']);
+    return keys.length === 1 ? route.abort() : route.fulfill(problem(409, 'CONFLICT'));
+  });
+  await onMyPage(page);
+  await button(page, 'Make new codes').click();
+  await dialog(page, 'Make new codes?').getByRole('button', { name: 'Make new codes' }).click();
+  await written(page).check();
+  await button(page, 'Done').click();
+  await expect(dialog(page, 'Write these codes down').getByRole('alert')).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(page.getByText('The codes that you just wrote down don’t work')).toBeVisible();
+  expect(new Set(keys).size).toBe(2);
+});
+
+test('the pop-up that asks who it is stays on top, however often someone presses Escape', async ({ page }) => {
+  await answers(page, 'confirm/start', { json: { how: 'app' } });
+  await answers(page, 'me/app/other-phone', problem(403, 'NOT_CONFIRMED'));
+  let answer = (): void => undefined;
+  await page.route('**/api/v1/staff/confirm', async (route) => {
+    await new Promise<void>((done) => {
+      answer = done;
+    });
+    await route.fulfill(problem(422, 'WRONG_APP_CODE'));
+  });
+  await onMyPage(page);
+  await button(page, 'Use another phone').click();
+  await button(page, 'Sign out and go on').click();
+  const field = page.getByLabel('The 6-digit code');
+  await field.fill('482190');
+  const sent = page.waitForRequest('**/api/v1/staff/confirm');
+  await button(page, 'Continue').click();
+  await sent;
+  for (let times = 0; times < 7; times += 1) await page.keyboard.press('Escape');
+  answer();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await field.click();
+  await expect(field).toBeFocused();
 });
 
 test('for another phone one shows first that it is them, and signs in again', async ({ page }) => {

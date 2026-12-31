@@ -131,9 +131,8 @@ export function TakeAppAway({ user, ...common }: Omit<ChangeProps, 'role'>): Rea
             gets in with the password and a code by email, and sets up the app again.
           </p>
           <p className="ct-body-default text-text-secondary">
-            Ask {first} about the password too. It has to be the one of the last time that {first} signed in: one that
-            was chosen since then stops working with the app, and only whoever looks after CredTeller&apos;s database
-            can help.
+            Ask whether {first} still knows the password of the last sign-in, but never what it is. One that was chosen
+            since then stops working with the app, and only whoever looks after CredTeller&apos;s database can help.
           </p>
         </>
       )}

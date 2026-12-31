@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { Sure, TroubleBanner, api, troubleOf, useOnceKey, useOneAtATime, useRead } from '@credteller/account';
+import { Sure, TroubleBanner, api, troubleOf, useOneAtATime, useRead } from '@credteller/account';
 import type { Confirm, Trouble } from '@credteller/account';
 import { wordsFor } from '@credteller/core/words';
 import { Banner, Button, Card, Dialog, DidNotLoad, Loading, useMessage } from '@credteller/ui';
@@ -150,7 +150,6 @@ function NewCodes({ codes, confirm, onDone }: NewCodesProps): ReactNode {
   const written = useWritten();
   const [trouble, setTrouble] = useState<Trouble>();
   const [busy, run] = useOneAtATime();
-  const { keyFor } = useOnceKey();
   // Not the box to tick, which comes after the codes: a screen reader begins here.
   const first = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -172,8 +171,9 @@ function NewCodes({ codes, confirm, onDone }: NewCodesProps): ReactNode {
             }
             run(async () => {
               setTrouble(undefined);
+              // A new key for each try: with the same one the API would repeat its answer, and not look at the codes again.
               const answer = await confirm.sure(() =>
-                api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: keyFor(codes) }),
+                api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: crypto.randomUUID() }),
               );
               if (answer === 'stopped') return undefined;
               if (answer.ok || answer.code === 'CONFLICT') {

@@ -4,8 +4,8 @@ import encodeQR from 'qr';
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { TroubleBanner, api, troubleOf, useOnceKey, useRead, type StepProps, type Trouble } from '@credteller/account';
-import { AccountPage, Button, CODE_LENGTH, CodeField, LINK, Loading, Note } from '@credteller/ui';
+import { TroubleBanner, api, troubleOf, useRead, type StepProps, type Trouble } from '@credteller/account';
+import { AccountPage, Banner, Button, CODE_LENGTH, CodeField, LINK, Loading, Note } from '@credteller/ui';
 
 import { CodesToWrite, useWritten } from '../codes.tsx';
 
@@ -176,11 +176,11 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
 
 function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes: readonly string[] }): ReactNode {
   const written = useWritten();
-  const { keyFor } = useOnceKey();
+  const [stopped, setStopped] = useState(false);
   const first = useSaidFirst();
   return (
     <AccountPage
-      title="Write these codes down"
+      title={stopped ? 'These codes stopped working' : 'Write these codes down'}
       action={
         <Button type="submit" loading={busy}>
           Go on
@@ -194,16 +194,31 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
         }
         run(async () => {
           // When this fails, the console asks them for it later. They go on.
-          await api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: keyFor(codes) });
+          const answer = stopped
+            ? undefined
+            : await api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: crypto.randomUUID() });
+          if (answer?.ok === false && answer.code === 'CONFLICT') {
+            setStopped(true);
+            return undefined;
+          }
           return goOn({ next: 'signed_in', businesses: [] });
         });
       }}
     >
-      <p ref={first} tabIndex={-1} className="ct-body-default text-text-secondary outline-none">
-        Your app works now. If you lose your phone, one of these codes gets you in instead. Each works once. We show
-        them only now, so write them on paper and keep it in a safe place, away from your phone.
-      </p>
-      <CodesToWrite codes={codes} busy={busy} written={written} />
+      {stopped ? (
+        <Banner tone="warning" title="The codes that you just wrote down don’t work">
+          Others were made since, such as on another page. Throw these away. If you don’t have the others on paper, make
+          new ones on your own page, under Users.
+        </Banner>
+      ) : (
+        <>
+          <p ref={first} tabIndex={-1} className="ct-body-default text-text-secondary outline-none">
+            Your app works now. If you lose your phone, one of these codes gets you in instead. Each works once. We show
+            them only now, so write them on paper and keep it in a safe place, away from your phone.
+          </p>
+          <CodesToWrite codes={codes} busy={busy} written={written} />
+        </>
+      )}
     </AccountPage>
   );
 }

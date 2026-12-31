@@ -90,6 +90,12 @@ export function Dialog({
         // stays, such as with codes to write down, would otherwise be gone for good.
         if (event.target !== event.currentTarget || !open || event.currentTarget.open) return;
         event.currentTarget.showModal();
+        for (const other of document.querySelectorAll<HTMLDialogElement>('dialog:modal')) {
+          // One that stands later on the page was on top of this one, and is again.
+          if (!(event.currentTarget.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+          other.close();
+          other.showModal();
+        }
         askToClose();
       }}
       className={`${SHEET} ${CENTRED}`}

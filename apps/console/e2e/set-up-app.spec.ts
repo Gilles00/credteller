@@ -115,6 +115,18 @@ test('the codes stay until they are written down', async ({ page }) => {
   for (const secret of [KEY, TICKET, '01ab']) expect(kept).not.toContain(secret);
 });
 
+test('codes that stopped meanwhile are not taken for good ones', async ({ page }) => {
+  await answers(page, 'me/app/codes/seen', problem(409, 'CONFLICT'));
+  await toTheCodes(page);
+  await written(page).check();
+  await button(page, 'Go on').click();
+  await expect(title(page, 'These codes stopped working')).toBeVisible();
+  await expect(page.getByText('01ab')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await button(page, 'Go on').click();
+  await expect(page).toHaveURL('/');
+});
+
 test('the way back leads to the codes again, until they are written down', async ({ page }) => {
   await answers(page, 'invitation', problem(410, 'INVITATION_ENDED'));
   await answers(page, 'sign-in', next('set_up_app'));
