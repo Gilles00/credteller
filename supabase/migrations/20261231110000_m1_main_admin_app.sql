@@ -4,10 +4,12 @@ insert into audit.kind (action, about) values
   ('staff_app_taken_away', 'staff_user'), ('staff_other_phone', 'staff_user'), ('staff_new_codes', 'staff_user'),
   ('staff_may_choose_password', 'staff_user');
 
--- Whose app ended. Until they have another one, a forgotten password can't be changed with a code by email.
+-- Whose app ended. Until they have another one, a forgotten password can't be changed with a code by email, except in the hour
+-- that private.may_choose_password gives.
 create table private.app_gone (
   staff_user_id uuid primary key references app.staff_user (id) on delete cascade,
-  gone_at timestamptz not null default now()
+  gone_at timestamptz not null default now(),
+  may_choose_until timestamptz
 );
 alter table private.app_gone enable row level security, force row level security;
 
@@ -45,8 +47,11 @@ begin
   delete from private.authenticator a where a.staff_user_id = p_staff returning a.secret_id into v_secret;
   delete from private.spare_code c where c.staff_user_id = p_staff;
   delete from vault.secrets s where s.id = v_secret;
+  -- A password that was never used together with the app may be of someone who only reads their email.
+  delete from private.password p where p.staff_user_id = p_staff and p.set_at > coalesce(
+    (select l.at from private.last_staff_sign_in l where l.staff_user_id = p_staff), '-infinity');
   insert into private.app_gone (staff_user_id) values (p_staff)
-  on conflict (staff_user_id) do update set gone_at = pg_catalog.now();
+  on conflict (staff_user_id) do update set gone_at = pg_catalog.now(), may_choose_until = null;
   return true;
 end;
 $$;
@@ -158,7 +163,8 @@ begin
 end;
 $$;
 
--- And when they forgot the password as well: from now on they can choose one with a code by email. False: they can already.
+-- And when they have no password either: for an hour they can choose one with a code by email. False: nothing is in their way,
+-- or nobody active has this address.
 create function private.may_choose_password(p_email text, p_reason text) returns boolean
 language plpgsql set search_path = ''
 as $$
@@ -166,8 +172,10 @@ declare
   v_staff pg_catalog.uuid;
 begin
   perform private.check_reason(p_reason);
-  delete from private.app_gone g using app.staff_user u
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('staff', 0));
+  update private.app_gone g set may_choose_until = pg_catalog.now() + interval '1 hour' from app.staff_user u
   where u.id = g.staff_user_id and u.email = pg_catalog.lower(pg_catalog.btrim(p_email)) and u.status = 'active'
+    and not private.has_app(u.id)
   returning u.id into v_staff;
   if v_staff is null then
     return false;
@@ -177,7 +185,8 @@ begin
 end;
 $$;
 
--- As before, but not for a main admin whose app is gone.
+-- As before, but not for a main admin whose app is gone. And only what was held at the beginning is deleted at the end: whoever
+-- starts meanwhile isn't waited for with the person in hand, and has to know the new password.
 create or replace function private.set_new_password(p_kind text, p_browser_hash bytea, p_hash text, p_token_hash bytea)
 returns table (next_step text, businesses jsonb)
 language plpgsql security definer set search_path = ''
@@ -187,14 +196,17 @@ declare
   v_who record;
   v_password pg_catalog.uuid;
   v_passed pg_catalog.uuid[] := '{}'::pg_catalog.uuid[];
+  v_held pg_catalog.uuid[];
 begin
   -- Everyone who is half way in with this address, in one order. Who is getting in at this moment has a session once we are
   -- past this, and it ends below with the others. Only after the code: before it, the time of waiting would tell who is known.
-  perform from private.login_challenge c
-  where c.kind = p_kind and c.email = (select o.email from private.login_challenge o
-    where o.browser_hash = p_browser_hash and o.kind = p_kind and o.purpose = 'new_password' and o.step = 'proven'
-      and o.good_until > pg_catalog.now())
-  order by c.id for update;
+  v_held := array(
+    select c.id from private.login_challenge c
+    where c.kind = p_kind and c.email = (select o.email from private.login_challenge o
+      where o.browser_hash = p_browser_hash and o.kind = p_kind and o.purpose = 'new_password' and o.step = 'proven'
+        and o.good_until > pg_catalog.now())
+    order by c.id for update
+  );
   select * into v_challenge from private.login_challenge c
   where c.browser_hash = p_browser_hash and c.kind = p_kind and c.purpose = 'new_password' and c.step = 'proven'
     and c.good_until > pg_catalog.now() for update;
@@ -209,10 +221,12 @@ begin
     continue when not v_who.by_password;
     -- Their app was taken away. Whoever reads their email would get in with that alone.
     continue when v_who.by_app and not private.has_app(v_who.id)
-      and exists (select 1 from private.app_gone g where g.staff_user_id = v_who.id);
+      and exists (select 1 from private.app_gone g where g.staff_user_id = v_who.id
+        and coalesce(g.may_choose_until <= pg_catalog.now(), true));
     delete from private.password p where coalesce(p.user_id, p.staff_user_id) = v_who.id;
-    insert into private.password (user_id, staff_user_id, hash)
-    values (case when p_kind = 'lender' then v_who.id end, case when p_kind = 'staff' then v_who.id end, p_hash)
+    insert into private.password (user_id, staff_user_id, hash, set_at) -- not when this began: a sign-in may have come between
+    values (case when p_kind = 'lender' then v_who.id end, case when p_kind = 'staff' then v_who.id end, p_hash,
+      pg_catalog.clock_timestamp())
     returning id into v_password;
     v_passed := v_passed || v_password;
   end loop;
@@ -221,7 +235,7 @@ begin
     return;
   end if;
   -- Whoever is half way in with the old one starts again.
-  delete from private.login_challenge c where c.kind = p_kind and c.email = v_challenge.email and c.id <> v_challenge.id;
+  delete from private.login_challenge c where c.id = any (v_held) and c.id <> v_challenge.id;
   update private.login_challenge c set purpose = 'sign_in', passed = v_passed where c.id = v_challenge.id
   returning * into v_challenge;
   return query select g.next_step, g.businesses from private.go_on(v_challenge, p_token_hash) g;

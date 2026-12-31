@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(121);
+select plan(127);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -39,6 +39,9 @@ insert into app.company (id, legal_name) values (pg_temp.id('01'), 'Kato Quick L
 insert into app.user (id, company_id, is_owner, all_branches, status, name, email) values
   (pg_temp.id('0a'), pg_temp.id('01'), true, true, 'active', 'Brian Kato', 'brian@example.com');
 insert into private.password (id, staff_user_id, hash) values (pg_temp.id('f2'), pg_temp.id('a2'), 'argon2$argon2id$gloria');
+-- She used it with her app since.
+update private.password set set_at = now() - interval '9 days';
+insert into private.last_staff_sign_in (staff_user_id, at) values (pg_temp.id('a2'), now() - interval '1 day');
 
 -- Each has an app that works, eight codes and two sessions.
 create function pg_temp.new_app(p_who text) returns void language sql as $$
@@ -152,10 +155,17 @@ select is(private.may_choose_password(e, 'Forgot it too.'), false, 'nothing to a
 select is(private.may_choose_password('Gloria@example.com', 'Forgot it too.'), true, 'for who forgot the password too');
 select is(pg_temp.forgot('b5', 'gloria@example.com'), 'set_up_app', 'who then chooses one, and sets up an app');
 select is((select count(*) from audit.entry where action = 'staff_may_choose_password' and staff_user_id = about_id and about_id = pg_temp.id('a2')), 1::bigint, 'with a line in the record');
+update private.app_gone set may_choose_until = now() where staff_user_id = pg_temp.id('a2');
+select is(pg_temp.forgot('b6', 'gloria@example.com'), 'ended', 'an hour later it is over');
 select pg_temp.new_app('a2');
-select private.app_is_lost('gloria@example.com', 'Lost again.');
-select pg_temp.new_app('a2');
-select is(pg_temp.forgot('b6', 'gloria@example.com'), 'app', 'and with a new app a forgotten password is as before');
+select is(private.may_choose_password('gloria@example.com', 'Forgot it.'), false, 'who has an app again needs none of this');
+select is(pg_temp.forgot('b7', 'gloria@example.com'), 'app', 'a forgotten password is as before then');
+
+-- Someone who only reads her email chose that one just now, and her app stopped them. Then her phone is lost.
+select is((select hash from private.password where staff_user_id = pg_temp.id('a2')), 'argon2$argon2id$new', 'the password of someone else');
+select is(private.app_is_lost('gloria@example.com', 'Lost again.'), true, 'the app is taken away');
+select is((select count(*) from private.password where staff_user_id = pg_temp.id('a2')), 0::bigint, 'and a password that was never used with it goes too');
+select is(pg_temp.forgot('b8', 'gloria@example.com'), 'ended', 'nor can they choose another: the hour of before is over');
 
 select * from finish();
 rollback;

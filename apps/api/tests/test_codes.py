@@ -377,7 +377,10 @@ def test_setting_up_the_app_and_a_new_password_do_not_stop_each_other(admin_db: 
         assert alone(set_up)
         holder.commit()
         assert new.result() == "set_up_app"
-    assert ask(admin_db, "select count(*) from private.login_challenge") == (1,), "the others start again"
+    # Who started meanwhile showed the old password, so they start again.
+    assert admin_db.execute(SET_UP, (token_hash("just started"),)).fetchall() == []
+    tried = ask(admin_db, "select state from private.try_app(%s, '123456', %s)", token_hash("just started"), b"x" * 32)
+    assert tried == ("ended",)
 
 
 @pytest.mark.usefixtures("app_of_sarah", "sends")
