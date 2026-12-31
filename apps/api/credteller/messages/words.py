@@ -236,6 +236,23 @@ def _staff_role_changed(names: Mapping[str, str]) -> Words:
     )
 
 
+def _staff_role_edited(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="What your role at CredTeller can do changed",
+        title="Your role was changed",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin changed the role {_name(names, 'role')}, which you"
+            " have. What you can see and change may be different now. You don't have to do anything."
+        ),
+        button="Open CredTeller",
+        small=_ASK_A_MAIN_ADMIN,
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/",
+        has_link=False,
+    )
+
+
 def _staff_turned_off(names: Mapping[str, str]) -> Words:
     return Words(
         subject="Your access to CredTeller is off",
@@ -285,6 +302,7 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_invitation_came_back": _staff_invitation_came_back,  # private.tell_main_admin_it_came_back
     "staff_role_changed": _staff_role_changed,  # private.tell_staff, and the two below
     "staff_turned_off": _staff_turned_off,
+    "staff_role_edited": _staff_role_edited,  # private.save_staff_role
     "staff_turned_on": _staff_turned_on,
     "join_code": _join_code,  # private.start_join
 }

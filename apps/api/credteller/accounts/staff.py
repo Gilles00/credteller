@@ -127,7 +127,7 @@ COMMON = {401: NOT_SIGNED_IN, 403: NOT_ALLOWED, 429: TOO_MANY, 503: UNAVAILABLE}
 CHANGED = {400: NOT_JSON, 409: TAKEN, **COMMON}
 
 
-def _roles() -> list[Mapping[str, object]]:
+def staff_roles() -> list[Mapping[str, object]]:
     return [
         {
             "id": role,
@@ -192,7 +192,7 @@ class StaffUsersView(ApiView):
 
     @extend_schema(operation_id="staffUsers", responses={200: StaffUsersSerializer, **COMMON})
     def get(self, _request: Request) -> Response:
-        return Response({"users": [_user(row) for row in execute(_USERS)], "roles": _roles()})
+        return Response({"users": [_user(row) for row in execute(_USERS)], "roles": staff_roles()})
 
     @extend_schema(
         operation_id="inviteStaff",
@@ -231,7 +231,7 @@ class StaffUserView(ApiView):
                 "added_by": added_by,
                 "last_sign_in_at": last,
                 "latest": [{"action": action, "at": at} for action, at in execute(_LATEST, (id,))],
-                "roles": _roles(),
+                "roles": staff_roles(),
             }
         )
 

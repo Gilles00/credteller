@@ -69,14 +69,14 @@ class LevelsSerializer(OnlyTheseFields):
         }
 
 
-def _looks_like_itself(name: str) -> None:
+def looks_like_itself(name: str) -> None:
     """Without signs that nobody sees. Otherwise there could be a second "Owner" that isn't the owner."""
     if "\u200c" in name or "\u200d" in name:
         raise serializers.ValidationError("Not a name on one line.")
 
 
 class SaveRoleSerializer(OnlyTheseFields):
-    name = serializers.CharField(max_length=100, validators=[can_be_read, _looks_like_itself])
+    name = serializers.CharField(max_length=100, validators=[can_be_read, looks_like_itself])
     access = LevelsSerializer()
 
     def validate_name(self, name: str) -> str:
