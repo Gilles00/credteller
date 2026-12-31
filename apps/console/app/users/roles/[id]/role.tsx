@@ -137,6 +137,7 @@ interface RoleFormProps {
 }
 
 function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): ReactNode {
+  const [atFirst] = useState(role);
   const [name, setName] = useState(role?.name ?? '');
   const [access, setAccess] = useState(role?.access ?? NOTHING);
   const [rights, setRights] = useState<readonly StaffRight[]>(role?.rights ?? []);
@@ -175,6 +176,9 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
     access: { ...access, network: onlySeen(access.network), audit_log: onlySeen(access.audit_log) },
     rights: EXTRA.map(({ right }) => right).filter((right) => rights.includes(right)),
   };
+  // Another main admin changed it since this page was opened. Saving would undo that without anyone having seen it. When it is
+  // what is chosen here, it is this change, of which the answer got lost: sending it again is right.
+  const changed = !!role && !!atFirst && !isSame(role, atFirst) && !isSame(role, body);
   const make = (): void => {
     run(async () => {
       const answer = await confirm.sure(() => api('makeStaffRole', { body, key: keyFor(body) }));
@@ -197,7 +201,7 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
     setTrouble(undefined);
     setNeedsFlags(suspends);
     if (body.name === '') wrongName(NAME);
-    else if (suspends) return;
+    else if (suspends || changed) return;
     else if (role) setAsking('save');
     else make();
   };
@@ -223,6 +227,11 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
           }}
         >
           {trouble ? <TroubleBanner trouble={trouble} /> : null}
+          {changed ? (
+            <Banner tone="warning" title="This role was changed a moment ago">
+              What you chose here isn&apos;t saved. Go back and open the role again to see how it is now.
+            </Banner>
+          ) : null}
           {needsFlags ? (
             <Banner tone="error" title="Suspend a lender needs Change on Flags">
               Choose Change for Flags, or No for Suspend a lender.
@@ -328,6 +337,7 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
           title={`Change ${role.name}?`}
           does="Save role"
           chosen={JSON.stringify(body)}
+          notYet={changed}
           send={(reason, key) => api('saveStaffRole', { path: { id: role.id }, body: { ...body, reason }, key })}
           onDone={() => {
             done('The role is changed');
@@ -357,6 +367,17 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
       {confirm.dialog}
     </>
   );
+}
+
+/** The same name, levels and rights. The API gives the rights in another order than they are chosen. */
+const isSame = (one: Can, other: Can): boolean =>
+  one.name === other.name &&
+  FEATURES.every(({ feature }) => one.access[feature] === other.access[feature]) &&
+  EXTRA.every(({ right }) => one.rights.includes(right) === other.rights.includes(right));
+interface Can {
+  name: string;
+  access: { readonly [feature in keyof StaffRole['access']]?: string };
+  rights: readonly StaffRight[];
 }
 
 const whoHears = ({ users, users_off: off }: StaffRole): string =>
@@ -405,7 +426,7 @@ function TakeAway({ role, disabled, onTake }: TakeAwayProps): ReactNode {
       <h2 className="ct-heading-h4 mb-3">Take this role away</h2>
       <p className="ct-body-default text-text-secondary">
         {someone
-          ? `${whoHasIt(role)}. Give them another role first.`
+          ? `${whoHasIt(role)}. Give them another role first. When someone is only invited, cancel the invitation.`
           : 'Nobody has this role, so you can take it away.'}
       </p>
       {someone ? null : (
