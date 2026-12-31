@@ -128,4 +128,24 @@ test('a main admin gets in with the authenticator app, and never with a code by 
   await page.getByRole('dialog').getByRole('button', { name: 'Turn off access' }).click();
   await expect(page.getByRole('heading', { name: 'What Peace could do' })).toBeVisible();
   await emailTo(page, 'peace@example.com', /turned off your access/);
+
+  // Makes a role, changes it, and takes it away again.
+  await page.goto('/users/roles');
+  await page.getByRole('link', { name: 'Create a role' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Regional support');
+  await page.getByLabel('Start from').selectOption('Support');
+  await page.getByRole('button', { name: 'Save role' }).click();
+  await page.getByRole('link', { name: 'Open Regional support' }).click();
+  await page.getByRole('group', { name: 'Flags', exact: true }).getByRole('radio', { name: 'Change' }).click();
+  await page.getByRole('group', { name: 'Suspend a lender' }).getByRole('radio', { name: 'Yes' }).click();
+  await page.getByRole('button', { name: 'Save role' }).click();
+  await page.getByLabel('Reason (kept in the audit log)').fill('More work.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save role' }).click();
+  await expect(page.getByText('Changes 3, sees 5')).toBeVisible();
+  await page.getByRole('link', { name: 'Open Regional support' }).click();
+  await page.getByRole('button', { name: 'Take away' }).click();
+  await page.getByLabel('Reason (kept in the audit log)').fill('Nobody needs it.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Take away' }).click();
+  await expect(page.getByText('The role is taken away')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Regional support' })).toHaveCount(0);
 });

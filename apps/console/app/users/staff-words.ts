@@ -61,16 +61,23 @@ const doesOf = (feature: Feature, access: StaffAccess): string[] => {
   const { does } = WORDS[feature];
   return access[feature] === 'change' && does ? [does] : [];
 };
+/** What a role does: "log calls with lenders", "see a full NIN". */
+export const doesIn = ({ access, rights }: Pick<Role, 'access' | 'rights'>): string[] => [
+  ...ORDER.flatMap((feature) => doesOf(feature, access)),
+  ...ALL_RIGHTS.filter((right) => rights.includes(right)).map((right) => RIGHTS[right]),
+];
+/** What it only looks at: "payments", "the audit log". */
+export const seesIn = (access: StaffAccess): string[] =>
+  ORDER.filter((feature) => access[feature] !== 'no' && doesOf(feature, access).length === 0).map(
+    (feature) => WORDS[feature].sees,
+  );
 const EVERYTHING = 'everything in this console, and add staff or change what they can do';
 
 /** "Log calls with lenders and answer what lenders say. See verification and payments. No settings, no full NIN." (29) */
 export function roleText({ is_main_admin: mainAdmin, access, rights }: Role): string {
   if (mainAdmin) return `Do ${EVERYTHING}.`;
-  const does = [
-    ...ORDER.flatMap((feature) => doesOf(feature, access)),
-    ...ALL_RIGHTS.filter((right) => rights.includes(right)).map((right) => RIGHTS[right]),
-  ];
-  const sees = ORDER.filter((feature) => access[feature] !== 'no' && doesOf(feature, access).length === 0);
+  const does = doesIn({ access, rights });
+  const sees = seesIn(access);
   const without = [
     ...((['plans', 'free_access', 'rules'] as const).every((feature) => access[feature] === 'no')
       ? ['no settings']
@@ -79,7 +86,7 @@ export function roleText({ is_main_admin: mainAdmin, access, rights }: Role): st
   ];
   return [
     ...(does.length > 0 ? [`${capital(inARow(does))}.`] : []),
-    ...(sees.length > 0 ? [`See ${inARow(sees.map((feature) => WORDS[feature].sees))}.`] : []),
+    ...(sees.length > 0 ? [`See ${inARow(sees)}.`] : []),
     ...(without.length > 0 ? [`${capital(without.join(', '))}.`] : []),
   ].join(' ');
 }
@@ -145,6 +152,9 @@ export const DID: Readonly<Record<string, string>> = {
   staff_invited_again: 'Sent an invitation again',
   staff_invitation_cancelled: 'Cancelled an invitation',
   staff_role_changed: "Changed a user's role",
+  staff_role_made: 'Made a role',
+  staff_role_edited: 'Changed a role',
+  staff_role_taken_away: 'Took a role away',
   staff_turned_off: "Turned off a user's access",
   staff_turned_on: "Turned on a user's access",
 };
