@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(122);
+select plan(125);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -130,6 +130,10 @@ select is(pg_temp.sarah(pg_temp.inviting('isaac@example.com')), 'invited', 'the 
 delete from private.message where kind = 'staff_invitation_came_back';
 update private.message m set state = 'did_not_arrive', reason = 'no_such_address', sent_at = now(), carrier = 'brevo' from private.user_invitation i where i.message_id = m.id;
 select is((select sent_to || ' ' || (names ->> 'invited') from private.message where kind = 'staff_invitation_came_back'), 'sarah@example.com Isaac Opio', 'who invited them hears that it came back');
+delete from private.message where kind = 'staff_invitation_came_back';
+select is(pg_temp.gloria(pg_temp.again(pg_temp.isaac(), 'isaac@example.com')), 'sent', 'another main admin sends it again');
+update private.message m set state = 'did_not_arrive', reason = 'no_such_address', sent_at = now(), carrier = 'brevo' from private.user_invitation i where i.message_id = m.id;
+select is((select sent_to from private.message where kind = 'staff_invitation_came_back'), 'gloria@example.com', 'and then hears it');
 select is(pg_temp.sarah('select delivery || '' '' || reason from private.staff_users() where status = ''invited'''), 'did_not_arrive no_such_address', 'and the list says why');
 
 -- Joining, and when they last signed in.
@@ -166,6 +170,7 @@ select is(pg_temp.sarah(pg_temp.turning_off('a4')), 'not_there', 'a second time 
 select is(pg_temp.sarah(pg_temp.changing('a4', 'Viewer')), 'changed', 'they can get another role');
 select is(pg_temp.told(), 'staff_turned_off james@example.com', 'and hear only that they are off');
 select is(pg_temp.sarah(pg_temp.turning_on('a3')), 'not_there', 'who isn''t off isn''t turned on');
+select is(pg_temp.sarah(pg_temp.turning_on('a4', ' ')), 'NO_REASON', 'nor without a reason');
 insert into private.login_challenge (browser_hash, kind, purpose, step, subject, email) values (sha256('half way'), 'staff', 'sign_in', 'proven', 'x', 'james@example.com');
 select is(pg_temp.sarah(pg_temp.turning_on('a4')), 'on', 'who is off is');
 select is((select count(*) from private.login_challenge), 0::bigint, 'and begins anew');

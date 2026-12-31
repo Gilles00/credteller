@@ -10,13 +10,14 @@ import pytest
 
 from credteller.core.sessions import token_hash
 from tests.conftest import ADMIN_URL, SIGNED_IN, token_of
-from tests.test_codes import Connection, alone, ask, meanwhile, signed_in, until_waiting
+from tests.test_codes import SUBJECT, Connection, alone, ask, meanwhile, signed_in, until_waiting
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("gloria")]
 
 WHO = "(select id from app.staff_user where name = %s)"
 ROLE = "(select id from app.staff_role where name = %s)"
 TURN_OFF = f"select private.turn_off_staff({WHO}, 'Left CredTeller.')"
+TURN_ON = f"select private.turn_on_staff({WHO}, 'Came back.')"
 CHANGE = f"select private.change_staff_role({WHO}, {ROLE}, 'Another job.')"
 INVITE = f"select state from private.invite_staff('Isaac Opio', 'isaac@example.com', null, {ROLE})"
 HOLD = "select private.hold_session()"
@@ -90,11 +91,25 @@ def test_the_lock_comes_before_the_row(statement: str, admin_db: Connection) -> 
     """As in tests/test_changing_users.py. Who has the lock can still take the row, so nobody waits in a circle."""
     more = ("Viewer",) if statement == CHANGE else ()
     lock = f"select pg_advisory_xact_lock(private.sessions_lock({WHO}))"
-    with meanwhile(admin_db, lambda there: there.execute(lock, ("Peace Akello",))) as pool:  # type: ignore[arg-type]
+    with meanwhile(admin_db, lambda there: there.execute(lock, ("Peace Akello",))) as pool:
         done = pool.submit(alone, lambda there: by(there, "Sarah Nambi", statement, "Peace Akello", *more))
         until_waiting(admin_db, 1)
         admin_db.execute("select from app.staff_user where name = 'Peace Akello' for update nowait")
     assert done.result() in {"off", "changed"}
+
+
+def test_what_was_half_done_is_waited_for_and_over_after_turning_on(admin_db: Connection) -> None:
+    """Otherwise a right code that comes at that moment lets them in once they are on (private.go_on)."""
+    assert by(admin_db, "Sarah Nambi", TURN_OFF, "Peace Akello") == "off"
+    admin_db.execute(
+        "insert into private.login_challenge (browser_hash, kind, purpose, step, subject, email)"
+        " values (%s, 'staff', 'sign_in', 'proven', %s, 'peace@example.com')",
+        (token_hash("half way"), SUBJECT),
+    )
+    with meanwhile(admin_db, lambda there: there.execute("select from private.login_challenge for update")) as pool:
+        turned = pool.submit(alone, lambda there: by(there, "Sarah Nambi", TURN_ON, "Peace Akello"))
+    assert turned.result() == "on"
+    assert ask(admin_db, "select count(*) from private.login_challenge") == (0,)
 
 
 def test_of_two_invitations_to_one_address_one_is_sent(admin_db: Connection) -> None:

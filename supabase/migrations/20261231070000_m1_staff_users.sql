@@ -223,10 +223,6 @@ begin
 end;
 $$;
 
--- Another role signs them out everywhere, whoever gives it: who becomes a main admin has to set up the app first.
-create trigger signed_out_with_the_role after update of role_id on app.staff_user
-  for each row when (new.role_id is distinct from old.role_id) execute function private.end_sessions_of_person();
-
 -- Tells the person. Never why: that is for the record.
 create function private.tell_staff(p_staff uuid, p_kind text) returns void
 language sql set search_path = ''
@@ -237,7 +233,7 @@ as $$
 $$;
 
 -- `changed`, or why not: busy, not_there (nobody has this id, they are invited, or it is who asks), no_such_role. Who is off
--- can get another role too, and stays off: then nobody is told.
+-- can get another role too, and stays off: then nobody is told. signed_out_everywhere (M1.2b) ends their sessions.
 create function private.change_staff_role(p_staff uuid, p_role uuid, p_reason text) returns text
 language plpgsql security definer set search_path = ''
 as $$
@@ -305,12 +301,14 @@ begin
   if not exists (select 1 from app.staff_user u where u.id = p_staff and u.status = 'off') then
     return 'not_there';
   end if;
+  -- Who comes back begins anew. What is half done goes first, and is waited for: private.go_on reads the person again, so it
+  -- would let them in once this is saved. In the order of private.set_new_password: this, the lock on the sessions, the row.
+  perform from private.login_challenge c
+  where c.kind = 'staff' and c.email = (select u.email from app.staff_user u where u.id = p_staff) order by c.id for update;
+  delete from private.login_challenge c
+  where c.kind = 'staff' and c.email = (select u.email from app.staff_user u where u.id = p_staff);
   perform pg_catalog.pg_advisory_xact_lock(private.sessions_lock(p_staff));
   update app.staff_user u set status = 'active' where u.id = p_staff;
-  -- Who comes back begins anew, as in private.turn_on_user.
-  delete from private.login_challenge d where d.id in (
-    select c.id from private.login_challenge c join app.staff_user u on u.email = c.email
-    where u.id = p_staff and c.kind = 'staff' and c.purpose in ('sign_in', 'new_password') for update of c skip locked);
   perform private.write_down('staff_turned_on', p_staff, null, null, p_reason);
   perform private.tell_staff(p_staff, 'staff_turned_on');
   return 'on';
@@ -320,14 +318,14 @@ grant execute on function private.staff_users(), private.staff_roles(), private.
   private.invite_staff(text, text, text, uuid), private.invite_staff_again(uuid, text), private.cancel_staff_invitation(uuid),
   private.change_staff_role(uuid, uuid, text), private.turn_off_staff(uuid, text), private.turn_on_staff(uuid, text) to ct_staff;
 
--- Who invited them hears it when the invitation came back (R28), if it is still the one that counts.
+-- Who sent the invitation hears it when it came back (R28), if it is still the one that counts.
 create function private.tell_main_admin_it_came_back() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
   perform private.put_message('send_notice', 'staff_invitation_came_back', a.email,
     pg_catalog.jsonb_build_object('person', a.name, 'invited', u.name), interval '3 days')
-  from private.user_invitation i join app.staff_user u on u.id = i.staff_user_id join app.staff_user a on a.id = u.invited_by
+  from private.user_invitation i join app.staff_user u on u.id = i.staff_user_id join app.staff_user a on a.id = new.actor_id
     join app.staff_role r on r.id = a.role_id
   where i.message_id = new.id and a.status = 'active' and r.is_main_admin;
   return null;
