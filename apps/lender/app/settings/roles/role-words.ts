@@ -1,9 +1,10 @@
 // The words for a lender's roles: what one is for, and in a sentence what it can and can't do.
 import type { LenderAccess, Roles } from '@credteller/api-client';
+import { inARow } from '@credteller/core/text';
 import type { Segment } from '@credteller/ui';
 
 import type { Me } from '../../me.ts';
-import { FEATURES, inARow } from '../users/user-words.ts';
+import { FEATURES } from '../users/user-words.ts';
 
 export type Role = Roles['roles'][number];
 export type Feature = keyof LenderAccess;

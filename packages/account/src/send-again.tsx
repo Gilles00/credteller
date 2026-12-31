@@ -2,26 +2,26 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-import {
-  TroubleBanner,
-  api,
-  troubleOf,
-  useOnceKey,
-  useOneAtATime,
-  type Confirm,
-  type Trouble,
-} from '@credteller/account';
-import type { Failure, User } from '@credteller/api-client';
+import type { Answer, Failure } from '@credteller/api-client';
+import { firstName } from '@credteller/core/text';
 import { dayAndTime } from '@credteller/core/when';
 import { wordsFor } from '@credteller/core/words';
 import { Banner, Button, Dialog, Facts, Input } from '@credteller/ui';
 
-import { firstName, whatHappened } from './user-words.ts';
+import type { Confirm } from './confirm.tsx';
+import { whatHappened, type Invitation } from './invitation.ts';
+import { useOnceKey } from './once-key.ts';
+import { TroubleBanner, troubleOf, type Trouble } from './trouble.tsx';
+import { useOneAtATime } from './waiting.ts';
 
 export interface SendAgainProps {
-  user: User;
-  invitation: NonNullable<User['invitation']>;
-  most: number;
+  /** Who is invited. */
+  name: string;
+  invitation: Invitation;
+  again: (body: { email: string }, key: string) => Promise<Answer<unknown>>;
+  cancel: (key: string) => Promise<Answer<unknown>>;
+  /** What else is true for as long as they are invited. */
+  note?: string;
   confirm: Confirm;
   onSent: (email: string) => void;
   onCancelled: () => void;
@@ -31,11 +31,13 @@ export interface SendAgainProps {
 
 const NO_EMAIL = 'Type their email address, such as name@example.com.';
 
-/** Figma, Users and roles 3a. It opens for everyone who is invited, so the title says what became of the email. */
+/** Figma, Users and roles 3a, for a lender's users and for CredTeller's staff. It opens for everyone who is invited, so the title says what became of the email. */
 export function SendAgain({
-  user: { id, name },
+  name,
   invitation,
-  most,
+  again,
+  cancel,
+  note,
   confirm,
   onSent,
   onCancelled,
@@ -46,8 +48,8 @@ export function SendAgain({
   const [wrong, setWrong] = useState<string>();
   const [trouble, setTrouble] = useState<Trouble>();
   const [busy, run] = useOneAtATime();
-  const again = useOnceKey();
-  const cancel = useOnceKey();
+  const sending = useOnceKey();
+  const cancelling = useOnceKey();
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   // The field that is wrong gets the cursor, so that a screen reader reads out why.
@@ -75,7 +77,7 @@ export function SendAgain({
     }
     run(async () => {
       setTrouble(undefined);
-      const answer = await confirm.sure(() => api('inviteAgain', { path: { id }, body, key: again.keyFor(body) }));
+      const answer = await confirm.sure(() => again(body, sending.keyFor(body)));
       if (answer === 'stopped') return undefined;
       if (answer.ok) onSent(body.email);
       else refused(answer);
@@ -86,7 +88,7 @@ export function SendAgain({
   const stop = (): void => {
     run(async () => {
       setTrouble(undefined);
-      const answer = await confirm.sure(() => api('cancelInvitation', { path: { id }, key: cancel.keyFor(id) }));
+      const answer = await confirm.sure(() => cancel(cancelling.keyFor(name)));
       if (answer === 'stopped') return undefined;
       if (answer.ok) onCancelled();
       else refused(answer);
@@ -146,7 +148,7 @@ export function SendAgain({
         />
       </form>
       <Banner title="The old link stops working">
-        {first} can join only with the newest link. {first} still takes one of your {most} users.
+        {first} can join only with the newest link.{note ? ` ${note}` : ''}
       </Banner>
     </Dialog>
   );

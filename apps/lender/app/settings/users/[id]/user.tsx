@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 
 import { api, useConfirm, useForget, useRead } from '@credteller/account';
 import type { OneUser } from '@credteller/api-client';
+import { firstName } from '@credteller/core/text';
 import { day, dayAndTime } from '@credteller/core/when';
 import { wordsFor } from '@credteller/core/words';
 import { Button, Card, DidNotLoad, Facts, Icon, Loading, Tag, useMessage } from '@credteller/ui';
@@ -13,7 +14,7 @@ import { Button, Card, DidNotLoad, Facts, Icon, Loading, Tag, useMessage } from 
 import { LenderFrame } from '../../../lender-frame.tsx';
 import { useMe, type Me } from '../../../me.ts';
 import { PAGES } from '../../../pages.ts';
-import { FEATURES, branchesInside, branchesOf, firstName, levelOf, statusOf } from '../user-words.ts';
+import { FEATURES, branchesInside, branchesOf, levelOf, statusOf } from '../user-words.ts';
 import { ChangeRole } from './change-role.tsx';
 import { SignOutPhone, TurnOff, TurnOn } from './turn-off.tsx';
 

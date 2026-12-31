@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import {
+  Sure,
   TroubleBanner,
   api,
   troubleOf,
@@ -35,7 +36,6 @@ import {
 
 import { LenderFrame } from '../../../lender-frame.tsx';
 import { useMe, type Me } from '../../../me.ts';
-import { Sure } from '../../sure.tsx';
 import { ROLES } from '../../users-and-roles.tsx';
 import { FEATURES } from '../../users/user-words.ts';
 import { HELP, inShort, kindOf, levelsFor, planOf, whoHasIt, type Feature, type Role } from '../role-words.ts';

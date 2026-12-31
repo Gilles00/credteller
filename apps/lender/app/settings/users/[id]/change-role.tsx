@@ -13,11 +13,12 @@ import {
   type Trouble,
 } from '@credteller/account';
 import type { OneUser } from '@credteller/api-client';
+import { firstName } from '@credteller/core/text';
 import { wordsFor } from '@credteller/core/words';
 import { Banner, Button, Dialog, DidNotLoad, Loading, Select } from '@credteller/ui';
 
 import type { Me } from '../../../me.ts';
-import { branchesInside, everyBranch, everyBranchInside, firstName, whatChanges } from '../user-words.ts';
+import { branchesInside, everyBranch, everyBranchInside, whatChanges } from '../user-words.ts';
 
 const EVERY = 'every';
 // Some of the branches, more than one: only what they have already.

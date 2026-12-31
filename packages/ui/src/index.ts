@@ -21,6 +21,7 @@ export {
   type MenuLink,
   type SideCardProps,
 } from './frame.tsx';
+export { Filters, type Filter, type FiltersProps } from './filters.tsx';
 export { Icon, type IconProps, type IconSize } from './icon.tsx';
 export { IconButton, type IconButtonProps } from './icon-button.tsx';
 export { Input, type InputProps } from './input.tsx';
