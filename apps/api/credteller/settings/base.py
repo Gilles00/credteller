@@ -76,6 +76,7 @@ SPECTACULAR_SETTINGS = {
         "HealthStatus": ["ok", "unavailable"],
         "Level": ["no", "see", "change"],
         "YesOrNo": ["no", "change"],
+        "OnlyToSee": ["no", "see"],
     },
 }
 
