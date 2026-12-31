@@ -36,7 +36,7 @@ export function MyAppNotice({ me }: { me: Me }): ReactNode {
         >
           {left === 0
             ? 'If you lose your phone now, you can’t get in. Make new codes on your page.'
-            : 'We don’t know whether you have them. Make new ones on your page, and write them down.'}
+            : 'You didn’t tell us that you have the newest ones, and older ones don’t work. Make new ones on your page, and write them down.'}
         </Banner>
       ) : null}
       {admins === 1 ? (

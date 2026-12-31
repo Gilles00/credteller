@@ -86,10 +86,11 @@ export function Dialog({
         askToClose();
       }}
       onClose={(event) => {
-        // A browser may close it without asking, on a second Escape. The screen decides, so it is opened again if needed.
+        // A browser may close it without asking, after some Escapes. The screen decides, so it is opened again first: one that
+        // stays, such as with codes to write down, would otherwise be gone for good.
         if (event.target !== event.currentTarget || !open || event.currentTarget.open) return;
-        if (busy) event.currentTarget.showModal();
-        else onClose();
+        event.currentTarget.showModal();
+        askToClose();
       }}
       className={`${SHEET} ${CENTRED}`}
     >

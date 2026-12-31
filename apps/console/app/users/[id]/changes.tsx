@@ -130,6 +130,11 @@ export function TakeAppAway({ user, ...common }: Omit<ChangeProps, 'role'>): Rea
             The app and the written-down codes stop working at once, and {first} is signed out everywhere. {first} then
             gets in with the password and a code by email, and sets up the app again.
           </p>
+          <p className="ct-body-default text-text-secondary">
+            Ask {first} about the password too. It has to be the one of the last time that {first} signed in: one that
+            was chosen since then stops working with the app, and only whoever looks after CredTeller&apos;s database
+            can help.
+          </p>
         </>
       )}
     </WithReason>

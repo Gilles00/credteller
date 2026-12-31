@@ -50,6 +50,7 @@ async function toTheCodes(page: Page, address?: string): Promise<void> {
 test('a main admin scans the picture, proves it with a code, and writes the codes down', async ({ page }) => {
   const asked = await answers(page, 'sign-in/app/new', NEW_APP);
   const typed = await answers(page, 'sign-in/app', problem(422, 'WRONG_APP_CODE'), SIGNED_IN);
+  const seen = await answers(page, 'me/app/codes/seen', { status: 204 });
   await toThePicture(page, '/sign-in?back=/users');
   await expect(page.getByText('A main admin signs in with a code from an app')).toBeFocused();
   expect(await scan(page)).toBe(NEW_APP.json.address);
@@ -75,11 +76,13 @@ test('a main admin scans the picture, proves it with a code, and writes the code
   expect(await axe(page)).toEqual([]);
   await button(page, 'Go on').click();
   await expect(page.getByText('Write them down first, and then tick this box.')).toBeVisible();
+  expect(seen).toEqual([]);
   await expect(written(page)).toHaveAccessibleDescription('Write them down first, and then tick this box.');
   await written(page).check();
   await button(page, 'Go on').click();
   await expect(page).toHaveURL('/users');
   expect(asked).toEqual([{ ticket: TICKET }]);
+  expect(seen).toEqual([{ code: CODES[0] }]);
   expect(typed).toEqual(['482190', '482191'].map((each) => ({ code: each, ticket: TICKET })));
 });
 

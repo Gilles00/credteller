@@ -10,8 +10,10 @@ export interface Written {
   /** They wanted to go on without. */
   notWritten: boolean;
   tick: (written: boolean) => void;
-  /** Says that they aren't written down yet. */
+  /** Says that they aren't written down yet, if they aren't. */
   refuse: () => void;
+  /** They are written down, and the page behind them stays: takes the extra step in the browser's history away again. */
+  finish: () => void;
 }
 
 /**
@@ -22,22 +24,29 @@ export function useWritten(): Written {
   const [written, setWritten] = useState(false);
   const [notWritten, setNotWritten] = useState(false);
   const leaves = useRef(false);
+  const extra = useRef(false);
   useEffect(() => {
     leaves.current = written;
   }, [written]);
   // Before the codes can be seen, so that no tap on Back comes first.
   useLayoutEffect(() => {
-    // This page stands twice in the browser's history. Who is quicker than that is asked by the browser, because the pages
-    // before the first sign-in are loaded anew: their links to signing in are plain ones. Safari on an iPhone doesn't ask.
+    // This page stands twice in the browser's history. Who goes back further than that at once is asked by the browser at the
+    // first sign-in, because the pages before it are loaded anew: their links to signing in are plain ones. Safari on an
+    // iPhone doesn't ask, and neither does anything inside the console. The codes are gone then, and because nobody said that
+    // they have them, the console asks to make new ones.
     const ask = (event: BeforeUnloadEvent): void => {
       if (!leaves.current) event.preventDefault();
     };
     const back = (): void => {
-      if (leaves.current) return;
+      if (leaves.current) {
+        extra.current = false;
+        return;
+      }
       window.history.pushState(null, '');
       setNotWritten(true);
     };
     window.history.pushState(null, '');
+    extra.current = true;
     window.addEventListener('beforeunload', ask);
     window.addEventListener('popstate', back);
     return () => {
@@ -53,7 +62,11 @@ export function useWritten(): Written {
       setNotWritten(false);
     },
     refuse: () => {
-      setNotWritten(true);
+      setNotWritten(!written);
+    },
+    finish: () => {
+      if (extra.current) window.history.back();
+      extra.current = false;
     },
   };
 }
