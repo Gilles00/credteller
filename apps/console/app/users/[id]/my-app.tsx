@@ -2,16 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 
-import {
-  Sure,
-  TroubleBanner,
-  api,
-  troubleOf,
-  useForget,
-  useOnceKey,
-  useOneAtATime,
-  useRead,
-} from '@credteller/account';
+import { Sure, TroubleBanner, api, troubleOf, useOnceKey, useOneAtATime, useRead } from '@credteller/account';
 import type { Confirm, Trouble } from '@credteller/account';
 import { wordsFor } from '@credteller/core/words';
 import { Button, Card, Dialog, DidNotLoad, Loading, useMessage } from '@credteller/ui';
@@ -27,13 +18,9 @@ export function MyApp({ confirm }: { confirm: Confirm }): ReactNode {
   const { data, error, refetch } = useRead([MY_APP], (signal) => api('myApp', { signal }));
   const [opened, setOpened] = useState<'codes' | 'phone'>();
   const [codes, setCodes] = useState<readonly string[]>();
-  const forget = useForget();
   const say = useMessage();
   const close = (): void => {
     setOpened(undefined);
-  };
-  const again = (): void => {
-    forget([MY_APP]);
   };
   return (
     <Card>
@@ -76,7 +63,7 @@ export function MyApp({ confirm }: { confirm: Confirm }): ReactNode {
             return answer;
           }}
           onDone={close}
-          onChanged={again}
+          onChanged={refetch}
           onClose={close}
         >
           <p className="ct-body-default text-text-secondary">
@@ -90,7 +77,7 @@ export function MyApp({ confirm }: { confirm: Confirm }): ReactNode {
           codes={codes}
           onDone={() => {
             setCodes(undefined);
-            again();
+            refetch(); // Also for the notice above the page, which reads the same.
             say('Your new codes work now');
           }}
         />
@@ -105,7 +92,7 @@ export function MyApp({ confirm }: { confirm: Confirm }): ReactNode {
             // Loads the page anew, as signing out does.
             window.location.replace('/sign-in');
           }}
-          onChanged={again}
+          onChanged={refetch}
           onClose={close}
         >
           <p className="ct-body-default text-text-secondary">

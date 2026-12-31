@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 
-import type { ErrorCode, NextStep, StaffAccess, StaffMe } from '@credteller/api-client';
+import type { ErrorCode, MyApp, NextStep, StaffAccess, StaffMe } from '@credteller/api-client';
 
 export const EMAIL = 'sarah@example.com';
 export const PASSWORD = 'horse battery 99';

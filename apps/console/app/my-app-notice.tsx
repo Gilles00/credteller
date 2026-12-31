@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { api, useRead } from '@credteller/account';
@@ -15,6 +16,8 @@ export const MY_APP = 'my-app';
  */
 export function MyAppNotice({ me }: { me: Me }): ReactNode {
   const { data } = useRead([MY_APP], (signal) => api('myApp', { signal }));
+  const mine = `/users/${me.id}`;
+  const here = usePathname() === mine;
   if (!data) return null;
   const { codes_left: left, codes_seen: seen, main_admins: admins } = data;
   return (
@@ -24,14 +27,16 @@ export function MyAppNotice({ me }: { me: Me }): ReactNode {
           tone="warning"
           title={left === 0 ? 'You have no codes for a lost phone' : 'Did you write down your codes for a lost phone?'}
           action={
-            <Link href={`/users/${me.id}`} className={buttonClasses({ variant: 'secondary', size: 'small' })}>
-              Go to my page
-            </Link>
+            here ? null : (
+              <Link href={mine} className={buttonClasses('secondary', 'small')}>
+                Go to my page
+              </Link>
+            )
           }
         >
           {left === 0
-            ? 'If you lose your phone now, you can’t get in. Make new codes on your own page.'
-            : 'We don’t know whether you have them. Make new ones on your own page, and write them down.'}
+            ? 'If you lose your phone now, you can’t get in. Make new codes on your page.'
+            : 'We don’t know whether you have them. Make new ones on your page, and write them down.'}
         </Banner>
       ) : null}
       {admins === 1 ? (

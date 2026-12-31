@@ -1,0 +1,140 @@
+// The authenticator app of a main admin after it is set up: taken away, another phone, new codes, and the notices.
+import { expect, test, type Page } from '@playwright/test';
+
+import type { MyApp } from '@credteller/api-client';
+
+import { ADMIN, APP, FINANCE, answers, axe, button, isPhone, problem, signInAs, title } from './made-up-answers.ts';
+import { JAMES, MAIN_ADMIN, STAFF, one } from './staff-answers.ts';
+
+const MINE = `/users/${ADMIN.id}`;
+const CODES = Array.from({ length: 8 }, (_, index) => `01ab-23cd-45ef-6789-0ab${String(index)}`);
+const written = (page: Page) => page.getByRole('checkbox', { name: 'I have written them down' });
+const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
+const fits = async (page: Page): Promise<void> => {
+  expect(await axe(page)).toEqual([]);
+  if (isPhone(page)) await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  if (isPhone(page)) await page.setViewportSize({ width: 393, height: 852 });
+};
+const app = (page: Page, ...these: Partial<MyApp>[]) =>
+  answers(page, 'me/app', ...these.map((one) => ({ json: { ...APP, ...one } })));
+const onMyPage = async (page: Page): Promise<void> => {
+  await answers(page, `users/${ADMIN.id}`, {
+    json: one({ id: ADMIN.id, name: ADMIN.name, is_me: true, role_id: MAIN_ADMIN.id, has_app: true }),
+  });
+  await page.goto(MINE);
+  await expect(page.getByRole('heading', { name: 'Your authenticator app' })).toBeVisible();
+};
+
+test.beforeEach(async ({ page }) => {
+  await signInAs(page, ADMIN);
+});
+
+test('a main admin takes the app of another away, with a reason', async ({ page }) => {
+  await answers(page, `users/${JAMES.id}`, { json: one({ has_app: true }) }, { json: one() });
+  const sent = await answers(page, `users/${JAMES.id}/take-app-away`, problem(409, 'CONFLICT'), { status: 204 });
+  await page.goto(`/users/${JAMES.id}`);
+  await button(page, 'Take the app away').click();
+  const box = dialog(page, "Take James Okot's app away?");
+  await expect(box.getByText('Call James first')).toBeVisible();
+  await box.getByRole('button', { name: 'Take the app away' }).click();
+  await expect(box.getByText('Type the reason.')).toBeVisible();
+  await box.getByLabel('Reason (kept in the audit log)').fill('The phone was stolen.');
+  await fits(page);
+  await box.getByRole('button', { name: 'Take the app away' }).click();
+  await expect(box.getByRole('alert')).toBeVisible();
+  await box.getByRole('button', { name: 'Take the app away' }).click();
+  await expect(page.getByText("James's app is taken away")).toBeVisible();
+  await expect(button(page, 'Take the app away')).toHaveCount(0);
+  expect(sent).toEqual([{ reason: 'The phone was stolen.' }, { reason: 'The phone was stolen.' }]);
+});
+
+test('who has no app has none to take away, and one’s own is not taken away here', async ({ page }) => {
+  const asked = await app(page, {});
+  await answers(page, `users/${JAMES.id}`, { json: one() });
+  await page.goto(`/users/${JAMES.id}`);
+  await expect(page.getByRole('heading', { name: 'What James can do' })).toBeVisible();
+  await expect(button(page, 'Take the app away')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Your authenticator app' })).toHaveCount(0);
+  await onMyPage(page);
+  await expect(page.getByText('You have 8 codes left for when you lose your phone.')).toBeVisible();
+  await expect(button(page, 'Take the app away')).toHaveCount(0);
+  expect(asked.length).toBeGreaterThan(0);
+});
+
+test('new codes stay on the page until they are written down', async ({ page }) => {
+  let now: MyApp = { ...APP, codes_left: 0, codes_seen: false };
+  await page.route('**/api/v1/staff/me/app', (route) => route.fulfill({ json: now }));
+  const made = await answers(page, 'me/app/codes', problem(503, 'UNAVAILABLE'), { json: { write_down: CODES } });
+  const seen = await answers(page, 'me/app/codes/seen', problem(503, 'UNAVAILABLE'), { status: 204 });
+  await onMyPage(page);
+  await expect(page.getByText('You have no codes for a lost phone')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to my page' })).toHaveCount(0);
+  await fits(page);
+  await button(page, 'Make new codes').click();
+  const sure = dialog(page, 'Make new codes?');
+  await sure.getByRole('button', { name: 'Make new codes' }).click();
+  await expect(sure.getByRole('alert')).toBeVisible();
+  await sure.getByRole('button', { name: 'Make new codes' }).click();
+
+  const box = dialog(page, 'Write these codes down');
+  await expect(box.getByRole('listitem')).toHaveText(CODES);
+  await fits(page);
+  for (const leaves of [
+    () => page.keyboard.press('Escape'),
+    () => page.goBack(),
+    () => box.getByRole('button', { name: 'Done' }).click(),
+  ]) {
+    await leaves();
+    await expect(box.getByText('Write them down first, and then tick this box.')).toBeVisible();
+    await expect(box.getByRole('listitem')).toHaveText(CODES);
+  }
+  expect(seen).toEqual([]);
+  await written(page).check();
+  await box.getByRole('button', { name: 'Done' }).click();
+  await expect(box.getByRole('alert')).toBeVisible();
+  now = APP;
+  await box.getByRole('button', { name: 'Done' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(page.getByText('You have 8 codes left for when you lose your phone.')).toBeVisible();
+  await expect(page.getByText('You have no codes for a lost phone')).toHaveCount(0);
+  await expect(page.getByText('01ab')).toHaveCount(0);
+  expect(made).toHaveLength(2);
+});
+
+test('for another phone one shows first that it is them, and signs in again', async ({ page }) => {
+  await answers(page, 'confirm/start', { json: { how: 'app' } });
+  const typed = await answers(page, 'confirm', { status: 204 });
+  const sent = await answers(page, 'me/app/other-phone', problem(403, 'NOT_CONFIRMED'), { status: 204 });
+  await onMyPage(page);
+  await button(page, 'Use another phone').click();
+  const box = dialog(page, 'Use another phone?');
+  await fits(page);
+  await box.getByRole('button', { name: 'Sign out and go on' }).click();
+  await page.getByLabel('The 6-digit code').fill('482190');
+  await button(page, 'Continue').click();
+  await expect(page).toHaveURL('/sign-in');
+  await expect(title(page, 'CredTeller staff')).toBeVisible();
+  expect([typed, sent.length]).toEqual([[{ typed: '482190' }], 2]);
+});
+
+test('what would lock a main admin out is said where they begin', async ({ page }) => {
+  await app(page, { codes_seen: false, main_admins: 1 });
+  await answers(page, 'users', { json: STAFF });
+  for (const address of ['/', '/users']) {
+    await page.goto(address);
+    await expect(page.getByText('Did you write down your codes for a lost phone?')).toBeVisible();
+    await expect(page.getByText('You are the only main admin')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to my page' })).toHaveAttribute('href', MINE);
+    await fits(page);
+  }
+});
+
+test('nobody else is told, and nothing is asked for them', async ({ page }) => {
+  await signInAs(page, FINANCE);
+  const asked = await app(page, { codes_left: 0, main_admins: 1 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('You are the only main admin')).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
