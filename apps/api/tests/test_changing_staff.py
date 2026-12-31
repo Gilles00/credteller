@@ -119,3 +119,18 @@ def test_of_two_invitations_to_one_address_one_is_sent(admin_db: Connection) -> 
         first.commit()
     assert alone(lambda there: by(there, "Gloria Atim", INVITE, "Viewer")) == "email_taken"
     assert ask(admin_db, "select count(*) from private.message where kind = 'staff_invitation'") == (1,)
+
+
+SAVE = f"select state from private.save_staff_role({ROLE}, 'Help desk', '{{}}', '{{}}', 'Less work.')"
+TAKE = f"select private.take_staff_role_away({ROLE}, 'Not needed.')"
+
+
+def test_a_role_that_someone_gets_at_that_moment_is_not_taken_away(admin_db: Connection) -> None:
+    admin_db.execute("insert into app.staff_role (name) values ('Helper')")
+    with psycopg.connect(ADMIN_URL) as first:
+        assert by(first, "Sarah Nambi", INVITE, "Helper") == "invited"
+        assert alone(lambda there: by(there, "Gloria Atim", TAKE, "Helper")) == "busy"
+        assert alone(lambda there: by(there, "Gloria Atim", SAVE, "Support")) == "busy"
+        first.commit()
+    assert alone(lambda there: by(there, "Gloria Atim", TAKE, "Helper")) == "in_use"
+    assert alone(lambda there: by(there, "Gloria Atim", SAVE, "Support")) == "saved"

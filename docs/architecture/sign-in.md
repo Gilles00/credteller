@@ -133,8 +133,10 @@ For a main admin only, who is asked again first. A lender's owner has none of th
 - Nobody changes their own row, and who asks is still a main admin once they have that lock. So one always stays.
 - `private.invite_staff`, `private.invite_staff_again` and `private.cancel_staff_invitation` are as for a lender's users. When an invitation came back, the main admin who sent it gets an email.
 - `private.change_staff_role`, `private.turn_off_staff` and `private.turn_on_staff` need a reason, for the record. The person gets an email that doesn't say why. The first two sign them out
-  everywhere: a trigger on `status` and `role_id` does it,
-  whoever changes them. Who is turned on has the role, the password and the app of before, and signs in from the beginning.
+  everywhere: a trigger
+  on `status` and `role_id` does it, whoever changes them. Who is turned on has the role, the password and the app of before, and signs in from the beginning.
+- `private.save_staff_role` makes and changes a role, and `private.take_staff_role_away` takes one away that a main admin made and nobody has. A change works on the next request of
+  everyone who has the role, needs a reason, and sends each of them at most one email an hour. Nobody changes the role of a main admin, and no role made here can become one.
 - The endpoints are below `/staff/users`, and the code is in `credteller/accounts/staff.py`. `busy` is CONFLICT there, and trying again helps.
 - `app.staff_role.ready_made` says which of the seven ready-made roles it is, also when it has another name.
 
