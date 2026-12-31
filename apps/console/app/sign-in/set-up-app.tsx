@@ -194,7 +194,7 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
         }
         run(async () => {
           // When this fails, the console asks them for it later. They go on.
-          await api('sawSpareCodes', { key: keyFor('seen') });
+          await api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: keyFor(codes) });
           return goOn({ next: 'signed_in', businesses: [] });
         });
       }}

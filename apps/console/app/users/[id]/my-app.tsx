@@ -75,10 +75,12 @@ export function MyApp({ confirm }: { confirm: Confirm }): ReactNode {
       {codes ? (
         <NewCodes
           codes={codes}
-          onDone={() => {
+          onDone={(work) => {
             setCodes(undefined);
             refetch(); // Also for the notice above the page, which reads the same.
-            say('Your new codes work now');
+            say(
+              work ? 'Your new codes work now' : 'Those codes stopped, because others were made since. Make new ones',
+            );
           }}
         />
       ) : null}
@@ -116,7 +118,13 @@ const howMany = (left: number, seen: boolean): string => {
     : `There ${left === 1 ? 'is' : 'are'} ${codes} for when you lose your phone, but you didn't tell us that you wrote them down.`;
 };
 
-function NewCodes({ codes, onDone }: { codes: readonly string[]; onDone: () => void }): ReactNode {
+function NewCodes({
+  codes,
+  onDone,
+}: {
+  codes: readonly string[];
+  /** False: others were made since, such as on another page, and these stopped. */ onDone: (work: boolean) => void;
+}): ReactNode {
   const written = useWritten();
   const [trouble, setTrouble] = useState<Trouble>();
   const [busy, run] = useOneAtATime();
@@ -137,8 +145,9 @@ function NewCodes({ codes, onDone }: { codes: readonly string[]; onDone: () => v
             }
             run(async () => {
               setTrouble(undefined);
-              const answer = await api('sawSpareCodes', { key: keyFor('seen') });
-              if (answer.ok) onDone();
+              const answer = await api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: keyFor(codes) });
+              if (answer.ok) onDone(true);
+              else if (answer.code === 'CONFLICT') onDone(false);
               else setTrouble(troubleOf(answer));
               return undefined;
             });

@@ -100,6 +100,21 @@ test('new codes stay on the page until they are written down', async ({ page }) 
   await expect(page.getByText('You have no codes for a lost phone')).toHaveCount(0);
   await expect(page.getByText('01ab')).toHaveCount(0);
   expect(made).toHaveLength(2);
+  expect(seen).toEqual([{ code: CODES[0] }, { code: CODES[0] }]);
+});
+
+test('codes that stopped meanwhile don’t count as written down', async ({ page }) => {
+  await app(page, { codes_seen: false });
+  await answers(page, 'me/app/codes', { json: { write_down: CODES } });
+  await answers(page, 'me/app/codes/seen', problem(409, 'CONFLICT'));
+  await onMyPage(page);
+  await button(page, 'Make new codes').click();
+  await dialog(page, 'Make new codes?').getByRole('button', { name: 'Make new codes' }).click();
+  await written(page).check();
+  await button(page, 'Done').click();
+  await expect(page.getByText('Those codes stopped, because others were made since. Make new ones')).toBeVisible();
+  await expect(page.getByText('01ab')).toHaveCount(0);
+  await expect(page.getByText('Did you write down your codes for a lost phone?')).toBeVisible();
 });
 
 test('for another phone one shows first that it is them, and signs in again', async ({ page }) => {
