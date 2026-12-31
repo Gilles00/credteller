@@ -38,11 +38,11 @@ from credteller.messages.send import inbox_of
 STAFF = Limit("staff", per_address=600, per_user=120)
 CHANGE_STAFF = Limit("change_staff", per_address=600, per_user=30)
 DAY = 24 * 3600
-# As for lenders: one person sends at most a quarter of the emails that all of CredTeller can in a day. A change sends one.
+# As for lenders: one person sends at most a quarter of the emails that all of CredTeller can in a day. A change is one.
 EMAILS = Limit("staff_emails", per_address=600, per_user=45, seconds=DAY)
 TO_ONE_PERSON = Limit("staff_invitations_to_one", per_address=5, seconds=DAY)
 # Another role, and access on again. With what turning off adds, it stays below MOST_TO_ONE_AN_HOUR, so that each of
-# these emails goes out (R19). Turning off is never refused: it has to work at any moment. It can only follow turning on.
+# these emails goes out (R19). Turning off is never refused: it has to work at any moment. It only follows turning on.
 CHANGES_TO_ONE = Limit("staff_changes_to_one", per_address=4, seconds=DAY)
 
 _USERS = (
