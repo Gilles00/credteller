@@ -116,7 +116,7 @@ begin
     perform private.tell_staff(u.id, 'staff_role_edited') from app.staff_user u
     where u.role_id = p_role and u.status = 'active' and not exists (
       select 1 from private.message m where m.kind = 'staff_role_edited' and pg_catalog.lower(m.sent_to) = u.email
-        and m.created_at > pg_catalog.now() - interval '1 hour');
+        and m.state <> 'not_sent' and m.created_at > pg_catalog.now() - interval '1 hour');
     get diagnostics told = row_count;
   end if;
   return next;
