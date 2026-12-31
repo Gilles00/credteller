@@ -21,6 +21,8 @@ export function ChangeRole({ user, role: now, ...common }: ChangeProps): ReactNo
   const [chosen, setChosen] = useState('');
   const first = firstName(user.name);
   const role = user.roles.find(({ id }) => id === chosen);
+  // It worked, but the answer got lost. Or another main admin gave it meanwhile. Sending it again is right in both.
+  const hasIt = role?.id === now.id;
   return (
     <WithReason
       {...common}
@@ -34,7 +36,11 @@ export function ChangeRole({ user, role: now, ...common }: ChangeProps): ReactNo
           {/* Always there, because a screen reader only reads out what changes in it. */}
           <div role="status">
             <Banner title={`What changes for ${first}`}>
-              {role ? whatChanges(first, now, role) : 'Nothing yet. Choose another role.'}
+              {!role
+                ? 'Nothing yet. Choose another role.'
+                : hasIt
+                  ? `${first} has this role now.`
+                  : whatChanges(first, now, role)}
             </Banner>
           </div>
           <p className="ct-body-default text-text-secondary">
@@ -51,7 +57,7 @@ export function ChangeRole({ user, role: now, ...common }: ChangeProps): ReactNo
           <Select
             label="New role"
             placeholder="Choose"
-            options={user.roles.filter(({ id }) => id !== now.id).map(({ id, name }) => ({ value: id, label: name }))}
+            options={user.roles.filter(({ id }) => id !== now.id || id === chosen).map(({ id, name }) => ({ value: id, label: name }))}
             disabled={busy}
             value={chosen}
             onChange={(event) => {
@@ -96,7 +102,7 @@ export function TurnOn({ user, role, ...common }: ChangeProps): ReactNode {
     >
       {() => (
         <p className="ct-body-default text-text-secondary">
-          {first} can sign in again as before, with the role {role.name}, and gets an email.
+          {first} can sign in again with the role {role.name}, and gets an email.
         </p>
       )}
     </WithReason>

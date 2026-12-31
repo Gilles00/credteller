@@ -23,6 +23,16 @@ const opened = async (page: Page, ...users: OneStaffUser[]): Promise<void> => {
   await expect(title(page, 'James Okot').filter({ visible: true })).toBeVisible();
 };
 
+/** Loses the first answer, as a bad connection does, and tells which keys came. */
+const losesOne = async (page: Page, address: string): Promise<(string | undefined)[]> => {
+  const keys: (string | undefined)[] = [];
+  await page.route(`**/api/v1/staff/${address}`, async (route) => {
+    keys.push(route.request().headers()['idempotency-key']);
+    await (keys.length === 1 ? route.abort() : route.fulfill({ status: 204 }));
+  });
+  return keys;
+};
+
 test.beforeEach(async ({ page }) => {
   await signInAs(page, ADMIN);
 });
@@ -83,6 +93,9 @@ test('another role needs a reason, and says what changes', async ({ page }) => {
   await reason(page).fill(' Daniel is on leave. ');
   await reason(page).press('Enter');
   await expect(box.getByRole('alert')).toBeVisible();
+  // The page was read again, and James has it already: what is chosen stays, and is what is sent.
+  await expect(box.getByText('James has this role now.')).toBeVisible();
+  await expect(box.getByLabel('New role').locator('option:checked')).toHaveText('Disputes and consent officer');
   await box.getByRole('button', { name: 'Change role' }).click();
   await expect(box).toHaveCount(0);
   await expect(page.getByText("James's role is changed")).toBeVisible();
@@ -101,7 +114,7 @@ test('access goes off with a reason, and on again', async ({ page }) => {
   await reason(page).fill('James has left CredTeller.');
   await box.getByRole('button', { name: 'Turn off access' }).click();
   await expect(page.getByText("James's access is off")).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What James could do' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What James could do' })).toBeFocused();
   await expect(button(page, 'Turn off access')).toHaveCount(0);
   await press(page, 'Turn on access');
   await reason(page).fill('James came back.');
@@ -109,6 +122,27 @@ test('access goes off with a reason, and on again', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'What James can do' })).toBeVisible();
   expect([off, on]).toEqual([[{ reason: 'James has left CredTeller.' }], [{ reason: 'James came back.' }]]);
 });
+
+for (const [does, address, status] of [
+  ['Turn off access', 'turn-off', 'active'],
+  ['Turn on access', 'turn-on', 'off'],
+  ['Change role', 'role', 'active'],
+] as const) {
+  test(`after a lost answer the same is sent once more: ${does}`, async ({ page }) => {
+    await opened(page, one({ status }));
+    const keys = await losesOne(page, `${ONE}/${address}`);
+    await press(page, does);
+    const box = page.getByRole('dialog');
+    if (address === 'role') await box.getByLabel('New role').selectOption('Support');
+    await reason(page).fill('More work.');
+    await box.getByRole('button', { name: does }).click();
+    await expect(box.getByRole('alert')).toBeVisible();
+    await box.getByRole('button', { name: does }).click();
+    await expect(box).toHaveCount(0);
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0]]);
+  });
+}
 
 test('who is not there, and an address that is none', async ({ page }) => {
   await answers(page, ONE, problem(404, 'NOT_FOUND'));
