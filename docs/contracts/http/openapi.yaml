@@ -558,6 +558,266 @@ paths:
               schema: { $ref: '#/components/schemas/StaffMe' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /staff/users:
+    get:
+      operationId: staffUsers
+      tags: [staff]
+      summary: CredTeller's staff, and the roles
+      description: For a main admin only. Who is invited comes first, and then the one who asks.
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: The staff and the roles to choose from
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffUsers' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      operationId: inviteStaff
+      tags: [staff]
+      summary: Add someone to the staff, who gets an invitation by email
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. One person gets at most 5 of these emails in a day, and one main admin sends at most 45.
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewStaff' }
+      responses:
+        '201':
+          description: Invited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitedUser' }
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: EMAIL_IN_USE. Or CONFLICT when another main admin changes staff at this moment, or for the Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown. Also a role that is not there
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}:
+    get:
+      operationId: staffUser
+      tags: [staff]
+      summary: One member of staff, with what they did last
+      description: For a main admin only, also for their own page. NOT_FOUND also for who is invited.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The member of staff
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OneStaffUser' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404':
+          description: NOT_FOUND. Nobody of the staff who joined has this id
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}/role:
+    post:
+      operationId: changeStaffRole
+      tags: [staff]
+      summary: Give a member of staff another role
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. They are signed out everywhere at once, and get an email that does not say why. Who is off stays off, and gets none.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeStaffRole' }
+      responses:
+        '204':
+          description: Changed, or it was so already
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. They are invited, are the one who asks, or are not there. Or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown. Also a role that is not there
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}/turn-off:
+    post:
+      operationId: turnOffStaff
+      tags: [staff]
+      summary: Turn off the access of a member of staff
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. They are signed out everywhere at once, and get an email that does not say why. What they did keeps their name.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204':
+          description: Turned off
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. They are off already, are invited, or are the one who asks. Or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}/turn-on:
+    post:
+      operationId: turnOnStaff
+      tags: [staff]
+      summary: Turn the access of a member of staff on again
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. They have the role of before, sign in anew, and get an email.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204':
+          description: Turned on
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. They are not off. Or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}/invitation:
+    post:
+      operationId: inviteStaffAgain
+      tags: [staff]
+      summary: Send the invitation again, perhaps to another address
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. The old link stops. One person gets at most 5 of these emails in a day, and one main admin sends at most 45.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteAgain' }
+      responses:
+        '204':
+          description: Sent
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: EMAIL_IN_USE. Or CONFLICT when they joined meanwhile, are not there any more, or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A field is missing, wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/users/{id}/invitation/cancel:
+    post:
+      operationId: cancelStaffInvitation
+      tags: [staff]
+      summary: Take an invitation back
+      description: >-
+        For a main admin only, who is asked again first: NOT_CONFIRMED. The link stops, and they are not in the list any more.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: Cancelled
+        '400':
+          description: A body that isn't JSON, or no Idempotency-Key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409':
+          description: CONFLICT. They joined meanwhile, or are not there any more. Or another main admin changes staff at this moment
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /staff/sign-out:
     post:
       operationId: staffSignOut
@@ -1794,6 +2054,103 @@ components:
           type: array
           description: What is given one by one, next to the levels
           items: { $ref: '#/components/schemas/StaffRight' }
+    StaffUsers:
+      type: object
+      required: [users, roles]
+      properties:
+        users:
+          type: array
+          items: { $ref: '#/components/schemas/StaffUser' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/StaffRole' }
+    StaffRole:
+      type: object
+      required: [id, name, ready_made, is_main_admin, access, rights, users, users_off]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        ready_made:
+          type: [string, 'null']
+          description: >-
+            Which of the ready-made roles it is, whatever its name is by now: main_admin, verification_officer, disputes_and_consent_officer,
+            finance_officer, support, sales_rep or viewer. Null: a main admin made it
+        is_main_admin: { type: boolean, description: Has everything. Nobody can change it }
+        access: { $ref: '#/components/schemas/StaffAccess' }
+        rights:
+          type: array
+          items: { $ref: '#/components/schemas/StaffRight' }
+        users: { type: integer, description: 'Who has it: active or invited' }
+        users_off: { type: integer, description: Who is off and still has it }
+    StaffUser:
+      type: object
+      required: [id, name, email, phone, is_me, role_id, status, last_sign_in_at, invitation]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: [string, 'null'], description: 'With the middle hidden, such as 0772 ••• 318' }
+        is_me: { type: boolean, description: The one who asks }
+        role_id: { type: string, format: uuid, description: One of `roles` }
+        status: { type: string, enum: [invited, active, off] }
+        last_sign_in_at: { type: [string, 'null'], format: date-time }
+        invitation:
+          type: [object, 'null']
+          description: Only of who is invited. The same as in User
+          required: [email, sent_at, delivery, reason]
+          properties:
+            email: { type: string }
+            sent_at: { type: string, format: date-time }
+            delivery: { type: string, enum: [waiting, sent, arrived, did_not_arrive, not_sent, ended] }
+            reason: { type: [string, 'null'] }
+    OneStaffUser:
+      type: object
+      required: [id, name, email, phone, is_me, role_id, status, added_at, added_by, last_sign_in_at, latest, roles]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: [string, 'null'], description: 'With the middle hidden, such as 0772 ••• 318' }
+        is_me: { type: boolean, description: The one who asks. They can't change themselves }
+        role_id: { type: string, format: uuid, description: One of `roles` }
+        status: { type: string, enum: [active, off] }
+        added_at: { type: string, format: date-time }
+        added_by: { type: [string, 'null'], description: 'The name of who invited them. Null: the first main admin' }
+        last_sign_in_at: { type: [string, 'null'], format: date-time }
+        latest:
+          type: array
+          description: The last three things that they did
+          items:
+            type: object
+            required: [action, at]
+            properties:
+              action: { type: string, description: A client has words for one that it doesn't know }
+              at: { type: string, format: date-time }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/StaffRole' }
+    NewStaff:
+      type: object
+      additionalProperties: false
+      required: [name, email, role]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30, description: 'To call them, never to sign in with. As people write it' }
+        role: { type: string, format: uuid }
+    Reason:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: For the record. The person doesn't get to see it }
+    ChangeStaffRole:
+      type: object
+      additionalProperties: false
+      required: [role, reason]
+      properties:
+        role: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 500, description: For the record. The person doesn't get to see it }
     StaffAccess:
       type: object
       description: The role's level for each feature

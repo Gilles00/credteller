@@ -135,6 +135,7 @@ For a main admin only, who is asked again first. A lender's owner has none of th
 - `private.change_staff_role`, `private.turn_off_staff` and `private.turn_on_staff` need a reason, for the record. The person gets an email that doesn't say why. The first two sign them out
   everywhere: a trigger on `status` and `role_id` does it,
   whoever changes them. Who is turned on has the role, the password and the app of before, and signs in from the beginning.
+- The endpoints are below `/staff/users`, and the code is in `credteller/accounts/staff.py`. `busy` is CONFLICT there, and trying again helps.
 - `app.staff_role.ready_made` says which of the seven ready-made roles it is, also when it has another name.
 
 ## The second step
