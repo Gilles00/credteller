@@ -89,11 +89,14 @@ const MOST = 3;
 /** The column "Works on" (28). The towns of a sales rep come with the sales reps. */
 export function worksOn({ is_main_admin: mainAdmin, access, rights }: Role): string {
   if (mainAdmin) return 'Everything';
-  const changes = ORDER.filter((feature) => access[feature] === 'change').map((feature) => WORDS[feature].name);
+  const changes = [
+    ...ORDER.filter((feature) => access[feature] === 'change').map((feature) => WORDS[feature].name),
+    ...(rights.includes('turn_network_off') ? ['Turning the network off'] : []),
+  ];
   const sells = rights.includes('work_as_sales_rep');
   if (changes.length === 0) {
     const sees = ORDER.some((feature) => access[feature] === 'see');
-    if (sells) return sees ? "Own lenders, and sees what others can't change" : 'Own lenders only';
+    if (sells) return sees ? "Own lenders. Sees the rest, can't change it" : 'Own lenders only';
     return sees ? "Sees, can't change" : 'Nothing yet';
   }
   const all = [...changes, ...(sells ? ['Own lenders'] : [])];
