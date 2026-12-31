@@ -168,8 +168,20 @@ def has_app(people: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> N
     )
 
 
+# The roles of the staff are there from the migrations, and a test can change them.
+_KEEP_ROLES = """
+    create temp table if not exists kept_role as select * from app.staff_role;
+    create temp table if not exists kept_level as select * from app.staff_role_permission;
+"""
+_ROLES_AGAIN = """
+    delete from app.staff_role; insert into app.staff_role select * from kept_role;
+    insert into app.staff_role_permission select * from kept_level;
+"""
+
+
 @pytest.fixture
 def people(database: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> Iterator[None]:
+    admin_db.execute(_KEEP_ROLES)
     with admin_db.transaction():
         for statement in _PEOPLE.split(";\n"):
             if statement.strip():
@@ -179,3 +191,4 @@ def people(database: None, admin_db: psycopg.Connection[tuple[object, ...]]) -> 
             admin_db.execute(SIGNED_IN, (token_hash(token_of(str(name))), name, name))
     yield
     admin_db.execute(_NOBODY)
+    admin_db.execute(_ROLES_AGAIN)
