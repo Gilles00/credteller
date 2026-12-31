@@ -282,7 +282,7 @@ def _staff_app_taken_away(names: Mapping[str, str]) -> Words:
             " password and set up the app on the phone that you have now:"
         ),
         button="Sign in",
-        small="If your phone isn't lost and you didn't ask for this, call a main admin now.",
+        small="Did you forget the password too, or didn't you ask for this? Call a main admin.",
         why="You get this email because you are on CredTeller's staff.",
         app="console",
         page="/sign-in",
@@ -300,10 +300,27 @@ def _staff_other_phone(names: Mapping[str, str]) -> Words:
             " app on the other phone:"
         ),
         button="Sign in",
-        small="If this wasn't you, set a new password now and call another main admin.",
+        small="Did you forget the password, or wasn't this you? Call another main admin.",
         why="You get this email because you are on CredTeller's staff.",
         app="console",
         page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_new_codes(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="You have new codes for a lost phone",
+        title="Your old codes don't work any more",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, you made eight new codes on CredTeller, for when your phone"
+            " is lost. Keep them on paper, and throw the old ones away."
+        ),
+        button="Open CredTeller",
+        small="If this wasn't you, call another main admin now.",
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/",
         has_link=False,
     )
 
@@ -344,6 +361,7 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_turned_on": _staff_turned_on,
     "staff_app_taken_away": _staff_app_taken_away,  # private.take_app_away and private.app_is_lost
     "staff_other_phone": _staff_other_phone,  # private.other_phone
+    "staff_new_codes": _staff_new_codes,  # private.my_new_codes
     "join_code": _join_code,  # private.start_join
 }
 

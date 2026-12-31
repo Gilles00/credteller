@@ -44,16 +44,48 @@ def test_who_gets_in_with_that_app_at_that_moment_is_out_too(admin_db: Connectio
     assert ask(admin_db, LEFT, GLORIA, GLORIA, GLORIA) == (0, 0, 0)
 
 
-def test_who_is_half_way_in_is_waited_for(admin_db: Connection) -> None:
-    admin_db.execute(
-        "insert into private.login_challenge (browser_hash, kind, purpose, step, subject, email)"
-        " values (%s, 'staff', 'sign_in', 'app', 'gloria', 'gloria@example.com')",
-        (token_hash("half way"),),
-    )
+HALF_WAY = """
+    insert into private.login_challenge (browser_hash, kind, purpose, step, subject, email, passed)
+    select %s, 'staff', 'sign_in', 'app', repeat('a', 64), 'gloria@example.com', array(select id from private.password)
+"""
+PASSWORD = f"insert into private.password (staff_user_id, hash) values ({WHO}, 'argon2$argon2id$made-up')"
+FREE = f"select pg_try_advisory_xact_lock(private.sessions_lock({WHO}))"
+
+
+def test_who_is_half_way_in_is_waited_for_first(admin_db: Connection) -> None:
+    """private.try_app holds what is half done and then wants the person, so nothing of the person is held by then."""
+    admin_db.execute(PASSWORD, (GLORIA,))
+    admin_db.execute(HALF_WAY, (token_hash("half way"),))
     with meanwhile(admin_db, lambda there: there.execute("select from private.login_challenge for update")) as pool:
         done = pool.submit(alone, lambda there: by(there, SARAH, TAKE, GLORIA))
+        until_waiting(admin_db, 1)
+        assert ask(admin_db, FREE, GLORIA) == (True,)
+        admin_db.execute("select from app.staff_user where name = %s for update nowait", (GLORIA,))
     assert done.result() == "gone"
     assert ask(admin_db, "select count(*) from private.login_challenge") == (0,)
+
+
+def test_who_starts_meanwhile_is_not_waited_for_and_gets_nowhere(admin_db: Connection) -> None:
+    """Waiting for them with the person in hand would be a circle."""
+    admin_db.execute(PASSWORD, (GLORIA,))
+    [code] = ask(admin_db, f"select (private.new_spare_codes({WHO}))[1]", GLORIA)
+    lock = f"select pg_advisory_xact_lock_shared(private.sessions_lock({WHO}))"
+    with (
+        ThreadPoolExecutor(1) as pool,
+        psycopg.connect(ADMIN_URL) as request,
+        psycopg.connect(ADMIN_URL) as starts,
+    ):
+        request.execute(lock, (GLORIA,))
+        done = pool.submit(alone, lambda there: by(there, SARAH, TAKE, GLORIA))
+        until_waiting(admin_db, 1)
+        admin_db.execute(HALF_WAY, (token_hash("meanwhile"),))
+        starts.execute("select from private.login_challenge for update")
+        request.commit()
+        assert done.result(timeout=4) == "gone"
+        tried = ask(starts, "select state from private.try_app(%s, %s, %s)", token_hash("meanwhile"), code, b"x" * 32)
+        assert tried == ("wrong",)
+        starts.commit()
+    assert ask(admin_db, LEFT, GLORIA, GLORIA, GLORIA) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("statement", ["for no key update", "for share"])
