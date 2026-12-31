@@ -198,6 +198,78 @@ def _invitation_came_back(names: Mapping[str, str]) -> Words:
     )
 
 
+def _staff_invitation_came_back(names: Mapping[str, str]) -> Words:
+    invited = _name(names, "invited") or "someone"
+    return Words(
+        subject="An invitation did not arrive",
+        title="The email did not arrive",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, your invitation to {invited} did not arrive. Check the"
+            " address, then send it again:"
+        ),
+        button="Open users",
+        small="Until then nobody can join with it. You can also cancel it there.",
+        why="You get this email because you invited someone to CredTeller's staff.",
+        app="console",
+        page="/users",
+        has_link=False,
+    )
+
+
+_ASK_A_MAIN_ADMIN = "If you don't expect this, ask a main admin."
+
+
+def _staff_role_changed(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your role at CredTeller changed",
+        title="You have another role",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin changed your role. It is now"
+            f" {_name(names, 'role')}. You were signed out, so sign in again to go on:"
+        ),
+        button="Sign in",
+        small=_ASK_A_MAIN_ADMIN,
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_turned_off(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your access to CredTeller is off",
+        title="Your access is off",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin turned off your access to CredTeller. You were"
+            " signed out, and you can't sign in any more."
+        ),
+        button="Open CredTeller",
+        small=_ASK_A_MAIN_ADMIN,
+        why="You get this email because you were on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_turned_on(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your access to CredTeller is on again",
+        title="You can sign in again",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin turned on your access to CredTeller. Your role is"
+            f" {_name(names, 'role')}. Sign in with your email and your password:"
+        ),
+        button="Sign in",
+        small=_ASK_A_MAIN_ADMIN,
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
 # One for each kind of message that a database function puts in. A code is good for its own kind and for no other, so
 # staff and lenders each have theirs (private.words_for_code).
 KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
@@ -210,6 +282,10 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_invitation": _staff_invitation,  # private.send_invitation
     "invitation": _invitation,
     "invitation_came_back": _invitation_came_back,  # private.tell_owner_it_came_back
+    "staff_invitation_came_back": _staff_invitation_came_back,  # private.tell_main_admin_it_came_back
+    "staff_role_changed": _staff_role_changed,  # private.tell_staff, and the two below
+    "staff_turned_off": _staff_turned_off,
+    "staff_turned_on": _staff_turned_on,
     "join_code": _join_code,  # private.start_join
 }
 
