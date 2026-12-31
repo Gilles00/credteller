@@ -357,6 +357,8 @@ export type StaffRole = {
   readonly users: number;
   /** Who is off and still has it */
   readonly users_off: number;
+  /** Another one after every change, to send with the next. Null: the role of a main admin */
+  readonly version: string | null;
 };
 
 export type StaffUser = {
@@ -421,6 +423,46 @@ export type ChangeStaffRole = {
   readonly role: string;
   /** For the record. The person doesn't get to see it */
   readonly reason: string;
+};
+
+export type StaffRoles = {
+  readonly roles: readonly StaffRole[];
+};
+
+export type NewStaffRole = {
+  readonly name: string;
+  readonly access: NewStaffAccess;
+  /** Those that aren't there are a no. suspend_lender needs change on flags */
+  readonly rights: readonly StaffRight[];
+};
+
+export type SaveStaffRole = {
+  readonly name: string;
+  readonly access: NewStaffAccess;
+  /** Those that aren't there are a no. suspend_lender needs change on flags */
+  readonly rights: readonly StaffRight[];
+  /** For the record. Who has the role doesn't get to see it */
+  readonly reason: string;
+  /** The one of the role when the page was opened. When someone else changed the role since: CONFLICT */
+  readonly version: string;
+};
+
+/** One that isn't there is a no */
+export type NewStaffAccess = {
+  readonly lenders?: 'no' | 'see' | 'change';
+  readonly verification?: 'no' | 'see' | 'change';
+  readonly network?: 'no' | 'see';
+  readonly disputes?: 'no' | 'see' | 'change';
+  readonly consent_audit?: 'no' | 'see' | 'change';
+  readonly flags?: 'no' | 'see' | 'change';
+  readonly payments?: 'no' | 'see' | 'change';
+  readonly plans?: 'no' | 'see' | 'change';
+  readonly free_access?: 'no' | 'see' | 'change';
+  readonly rules?: 'no' | 'see' | 'change';
+  readonly places?: 'no' | 'see' | 'change';
+  readonly sales_reps?: 'no' | 'see' | 'change';
+  readonly lender_feedback?: 'no' | 'see' | 'change';
+  readonly audit_log?: 'no' | 'see';
 };
 
 /** The role's level for each feature */
@@ -703,6 +745,39 @@ export interface Calls {
     readonly key: string;
     readonly answer: undefined;
   };
+  /** The roles of CredTeller's staff, and how many have each */
+  readonly staffRoles: {
+    readonly answer: StaffRoles;
+  };
+  /** Make a role */
+  readonly makeStaffRole: {
+    readonly body: NewStaffRole;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: SavedRole;
+  };
+  /** Change a role's name, levels and rights */
+  readonly saveStaffRole: {
+    readonly path: {
+      /** The one of the role */
+      readonly id: string;
+    };
+    readonly body: SaveStaffRole;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: SavedRole;
+  };
+  /** Take away a role that nobody has */
+  readonly takeStaffRoleAway: {
+    readonly path: {
+      /** The one of the role */
+      readonly id: string;
+    };
+    readonly body: Reason;
+    /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
+    readonly key: string;
+    readonly answer: undefined;
+  };
   /** Staff sign out on this computer */
   readonly staffSignOut: {
     readonly answer: undefined;
@@ -849,6 +924,10 @@ export const ADDRESSES = {
   turnOnStaff: ['POST', '/staff/users/{id}/turn-on'],
   inviteStaffAgain: ['POST', '/staff/users/{id}/invitation'],
   cancelStaffInvitation: ['POST', '/staff/users/{id}/invitation/cancel'],
+  staffRoles: ['GET', '/staff/roles'],
+  makeStaffRole: ['POST', '/staff/roles'],
+  saveStaffRole: ['POST', '/staff/roles/{id}'],
+  takeStaffRoleAway: ['POST', '/staff/roles/{id}/take-away'],
   staffSignOut: ['POST', '/staff/sign-out'],
   signIn: ['POST', '/sign-in'],
   signInCode: ['POST', '/sign-in/code'],

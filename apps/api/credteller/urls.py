@@ -29,6 +29,7 @@ from credteller.accounts.staff import (
     TurnOffStaffView,
     TurnOnStaffView,
 )
+from credteller.accounts.staff_roles import SaveStaffRoleView, StaffRolesView, TakeStaffRoleAwayView
 from credteller.accounts.users import (
     CancelInvitationView,
     ChangeUserView,
@@ -98,6 +99,9 @@ urlpatterns = [
         CancelStaffInvitationView.as_view(),
         name="cancel-staff-invitation",
     ),
+    path("v1/staff/roles", StaffRolesView.as_view(), name="staff-roles"),
+    path("v1/staff/roles/<uuid:id>", SaveStaffRoleView.as_view(), name="save-staff-role"),
+    path("v1/staff/roles/<uuid:id>/take-away", TakeStaffRoleAwayView.as_view(), name="take-staff-role-away"),
     path("v1/staff/sign-out", StaffSignOutView.as_view(), name="staff-sign-out"),
     # Outside v1, which is all that the apps pass on: only the clock calls this.
     path("internal/jobs/<slug:queue>", JobsView.as_view(), name="jobs"),

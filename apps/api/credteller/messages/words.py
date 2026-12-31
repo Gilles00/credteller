@@ -20,7 +20,9 @@ from credteller.messages.codes import code_of, token_of
 
 LONGEST_NAME = 40
 _SIGNS = frozenset("'\u2019-.,&()")
-UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0]")
+UNSEEN = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U0001d159\U000e0100-\U000e01ef]"
+)
 _PHONE_NUMBER = re.compile(r"\d(?:[^\w]*\d){4,}")
 _PILE_OF_MARKS = re.compile(r"([\u0300-\u036f]{2})[\u0300-\u036f]+")
 _STOP = re.compile(r"\.(?=\S)")
@@ -236,6 +238,23 @@ def _staff_role_changed(names: Mapping[str, str]) -> Words:
     )
 
 
+def _staff_role_edited(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="What your role at CredTeller can do changed",
+        title="Your role was changed",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin changed the role {_name(names, 'role')},"
+            " which you have. What you can see and change may be different now. You don't have to do anything."
+        ),
+        button="Open CredTeller",
+        small=_ASK_A_MAIN_ADMIN,
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/",
+        has_link=False,
+    )
+
+
 def _staff_turned_off(names: Mapping[str, str]) -> Words:
     return Words(
         subject="Your access to CredTeller is off",
@@ -249,6 +268,59 @@ def _staff_turned_off(names: Mapping[str, str]) -> Words:
         why="You get this email because you were on CredTeller's staff.",
         app="console",
         page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_app_taken_away(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="Your authenticator app for CredTeller was taken away",
+        title="Set up your app again",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, a main admin took away your authenticator app and the"
+            " codes that you wrote down. They don't work any more, and you are signed out everywhere. Sign in with your"
+            " password and set up the app on the phone that you have now:"
+        ),
+        button="Sign in",
+        small="Did you forget the password too, or didn't you ask for this? Call a main admin.",
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_other_phone(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="You are moving your authenticator app to another phone",
+        title="Set up your app on the other phone",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, the app on your old phone and the codes that you wrote"
+            " down don't work any more, and you are signed out everywhere. Sign in with your password and set up the"
+            " app on the other phone:"
+        ),
+        button="Sign in",
+        small="Did you forget the password, or wasn't this you? Call another main admin.",
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/sign-in",
+        has_link=False,
+    )
+
+
+def _staff_new_codes(names: Mapping[str, str]) -> Words:
+    return Words(
+        subject="You have new codes for a lost phone",
+        title="Your old codes don't work any more",
+        text=(
+            f"Hello {_name(names, 'person') or 'there'}, you made eight new codes on CredTeller, for when your phone"
+            " is lost. Keep them on paper, and throw the old ones away."
+        ),
+        button="Open CredTeller",
+        small="If this wasn't you, call another main admin now.",
+        why="You get this email because you are on CredTeller's staff.",
+        app="console",
+        page="/",
         has_link=False,
     )
 
@@ -285,7 +357,11 @@ KINDS: dict[str, Callable[[Mapping[str, str]], Words]] = {
     "staff_invitation_came_back": _staff_invitation_came_back,  # private.tell_main_admin_it_came_back
     "staff_role_changed": _staff_role_changed,  # private.tell_staff, and the two below
     "staff_turned_off": _staff_turned_off,
+    "staff_role_edited": _staff_role_edited,  # private.save_staff_role
     "staff_turned_on": _staff_turned_on,
+    "staff_app_taken_away": _staff_app_taken_away,  # private.take_app_away and private.app_is_lost
+    "staff_other_phone": _staff_other_phone,  # private.other_phone
+    "staff_new_codes": _staff_new_codes,  # private.my_new_codes
     "join_code": _join_code,  # private.start_join
 }
 

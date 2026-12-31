@@ -21,11 +21,13 @@ const role = (
   rights,
   users: 1,
   users_off: 0,
+  version: `${ready} 1`,
 });
 
 export const MAIN_ADMIN: StaffRole = {
   ...role('a1', 'Main admin', 'main_admin', ADMIN.access, ADMIN.rights),
   is_main_admin: true,
+  version: null,
 };
 export const VERIFICATION = role('a2', 'Verification officer', 'verification_officer', {
   lenders: 'see',

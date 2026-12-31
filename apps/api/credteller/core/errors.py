@@ -44,9 +44,9 @@ ERRORS: dict[str, tuple[int, str]] = {
     "NOT_CONFIRMED": (403, "Asked again who this is"),
     "NO_USERS_LEFT": (409, "No users left in the plan"),
     "EMAIL_IN_USE": (409, "This email is in use already"),
-    "ROLE_NAME_IN_USE": (409, "A role of this lender has this name"),
+    "ROLE_NAME_IN_USE": (409, "Another role has this name"),
     "ROLE_IN_USE": (409, "Someone has this role"),
-    "TOO_MANY_ROLES": (409, "This lender has as many roles as there can be"),
+    "TOO_MANY_ROLES": (409, "There are as many roles as there can be"),
     "INTERNAL": (500, "Something went wrong"),
     "UNAVAILABLE": (503, "Not available right now"),
 }
