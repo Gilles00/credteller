@@ -348,6 +348,11 @@ export type MyApp = {
   readonly main_admins: number;
 };
 
+export type SeenSpareCodes = {
+  /** One of the codes that were on the page, to say which ones. It is not used up */
+  readonly code: string;
+};
+
 export type NewSpareCodes = {
   /** Codes for a lost phone, each good for once */
   readonly write_down: readonly string[];
@@ -702,6 +707,7 @@ export interface Calls {
   };
   /** I have the codes on paper */
   readonly sawSpareCodes: {
+    readonly body: SeenSpareCodes;
     /** The Idempotency-Key: one UUID for each thing that the person does, the same for each try. */
     readonly key: string;
     readonly answer: undefined;

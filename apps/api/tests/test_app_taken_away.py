@@ -113,6 +113,21 @@ def test_a_new_password_waits_for_nobody_who_starts_meanwhile(admin_db: Connecti
         assert tried == ("ended",), "the password that they gave isn't hers any more"
 
 
+def test_another_phone_stops_when_the_session_ends_meanwhile(admin_db: Connection) -> None:
+    """Its request holds no session. Here a new password ends it, and that one stays."""
+    admin_db.execute(PASSWORD, (GLORIA,))
+    lock = f"select pg_advisory_xact_lock(private.sessions_lock({WHO}))"
+    with ThreadPoolExecutor(1) as pool, psycopg.connect(ADMIN_URL) as new_password:
+        new_password.execute(lock, (GLORIA,))
+        done = pool.submit(alone, lambda there: by(there, GLORIA, OTHER))
+        until_waiting(admin_db, 1)
+        new_password.execute(f"delete from private.session where staff_user_id = {WHO}", (GLORIA,))
+        new_password.commit()
+    assert done.result() == "not_there"
+    assert ask(admin_db, LEFT, GLORIA, GLORIA, GLORIA) == (0, 1, 8)
+    assert ask(admin_db, "select count(*) from private.password") == (1,)
+
+
 def test_allowing_a_new_password_waits_with_empty_hands(admin_db: Connection) -> None:
     admin_db.execute(f"insert into private.app_gone (staff_user_id) values ({WHO})", (GLORIA,))
     admin_db.execute(f"delete from private.authenticator where staff_user_id = {WHO}", (GLORIA,))
