@@ -28,6 +28,7 @@ const REGIONAL: StaffRole = {
   rights: [],
   users: 0,
   users_off: 0,
+  version: 'regional 1',
 };
 const ROLES: StaffRoles = { roles: STAFF.roles };
 const withOwn = (own: StaffRole = REGIONAL): StaffRoles => ({ roles: [...STAFF.roles, own] });
@@ -201,11 +202,12 @@ test('a change needs a reason, and is sent once after a lost answer', async ({ p
     access: { ...SUPPORT.access, plans: 'see' },
     rights: ['turn_network_off'],
     reason: 'Support looks up prices.',
+    version: 'support 1',
   });
 });
 
 test('what another main admin changed meanwhile is not undone unseen', async ({ page }) => {
-  const now: StaffRole = { ...DISPUTES, rights: [] };
+  const now: StaffRole = { ...DISPUTES, rights: [], version: 'disputes 2' };
   await answers(page, 'roles', { json: ROLES }, { json: { roles: [MAIN_ADMIN, now] } });
   const sent = await answers(page, `roles/${DISPUTES.id}`, problem(409, 'CONFLICT'));
   await page.goto(`${HERE}/${DISPUTES.id}`);

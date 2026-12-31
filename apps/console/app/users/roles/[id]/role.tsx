@@ -137,7 +137,7 @@ interface RoleFormProps {
 }
 
 function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): ReactNode {
-  const [atFirst] = useState(role);
+  const [version] = useState(role?.version ?? '');
   const [name, setName] = useState(role?.name ?? '');
   const [access, setAccess] = useState(role?.access ?? NOTHING);
   const [rights, setRights] = useState<readonly StaffRight[]>(role?.rights ?? []);
@@ -176,9 +176,9 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
     access: { ...access, network: onlySeen(access.network), audit_log: onlySeen(access.audit_log) },
     rights: EXTRA.map(({ right }) => right).filter((right) => rights.includes(right)),
   };
-  // Another main admin changed it since this page was opened. Saving would undo that without anyone having seen it. When it is
-  // what is chosen here, it is this change, of which the answer got lost: sending it again is right.
-  const changed = !!role && !!atFirst && !isSame(role, atFirst) && !isSame(role, body);
+  // Another main admin changed it since this page was opened, and the API refuses what is sent from here. When it is what is
+  // chosen here, it is this change, of which the answer got lost: sending it again is right.
+  const changed = !!role && role.version !== version && !isSame(role, body);
   const make = (): void => {
     run(async () => {
       const answer = await confirm.sure(() => api('makeStaffRole', { body, key: keyFor(body) }));
@@ -338,7 +338,9 @@ function RoleForm({ all, role, formId, busy, run, onChanged }: RoleFormProps): R
           does="Save role"
           chosen={JSON.stringify(body)}
           notYet={changed}
-          send={(reason, key) => api('saveStaffRole', { path: { id: role.id }, body: { ...body, reason }, key })}
+          send={(reason, key) =>
+            api('saveStaffRole', { path: { id: role.id }, body: { ...body, reason, version }, key })
+          }
           onDone={() => {
             done('The role is changed');
           }}
