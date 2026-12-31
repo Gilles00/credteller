@@ -89,7 +89,7 @@ export function inShort(typed: string, { access, rights }: Can): string {
   const cant = [
     ...(no('consent_audit') ? ['consent forms'] : []),
     ...(no('plans', 'free_access', 'rules') ? ['settings'] : []),
-    ...(no('sales_reps') ? ['commission'] : []),
+    ...(no('sales_reps') && !rights.includes('work_as_sales_rep') ? ['commission'] : []),
     ...(no('audit_log') ? ['the audit log'] : []),
   ];
   const can = [...(does.length > 0 ? [inARow(does)] : []), ...(sees.length > 0 ? [`see ${inARow(sees)}`] : [])];

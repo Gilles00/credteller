@@ -204,6 +204,34 @@ test('a change needs a reason, and is sent once after a lost answer', async ({ p
   });
 });
 
+test('what another main admin changed meanwhile is not undone unseen', async ({ page }) => {
+  const now: StaffRole = { ...DISPUTES, rights: [] };
+  await answers(page, 'roles', { json: ROLES }, { json: { roles: [MAIN_ADMIN, now] } });
+  const sent = await answers(page, `roles/${DISPUTES.id}`, problem(409, 'CONFLICT'));
+  await page.goto(`${HERE}/${DISPUTES.id}`);
+  await level(page, 'Places', 'See').click();
+  await act(page, 'Save role').click();
+  const box = page.getByRole('dialog');
+  await reason(page).fill('More work.');
+  await box.getByRole('button', { name: 'Save role' }).click();
+  await expect(box.getByRole('alert')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Save role' })).toBeDisabled();
+  await box.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('This role was changed a moment ago')).toBeVisible();
+  await fits(page);
+  await act(page, 'Save role').click();
+  await expect(box).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+});
+
+test('a sales rep does see their own commission', async ({ page }) => {
+  test.skip(isPhone(page), '"In short" is only on a desktop');
+  await answers(page, 'roles', { json: ROLES });
+  await page.goto(`${HERE}/new`);
+  await page.getByLabel('Start from').selectOption('Sales rep');
+  await expect(page.getByText("It can't see consent forms, settings or the audit log.")).toBeVisible();
+});
+
 test('the role of a main admin can only be looked at', async ({ page }) => {
   await answers(page, 'roles', { json: ROLES });
   await page.goto(`${HERE}/${MAIN_ADMIN.id}`);
@@ -271,7 +299,11 @@ test('a role that nobody has goes, with a reason and after "Is it still you?"', 
 test('one that someone has stays, and a ready-made one always', async ({ page }) => {
   await answers(page, 'roles', { json: withOwn({ ...REGIONAL, users_off: 1 }) });
   await page.goto(`${HERE}/${REGIONAL.id}`);
-  await expect(page.getByText('0 users, 1 off. Give them another role first.')).toBeVisible();
+  await expect(
+    page.getByText(
+      '0 users, 1 off. Give them another role first. When someone is only invited, cancel the invitation.',
+    ),
+  ).toBeVisible();
   await expect(act(page, 'Take away')).toHaveCount(0);
   await page.goto(`${HERE}/${SUPPORT.id}`);
   await expect(title(page, 'Support')).toBeVisible();
