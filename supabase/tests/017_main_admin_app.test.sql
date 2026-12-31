@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(127);
+select plan(132);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -15,6 +15,7 @@ begin
   perform pg_catalog.set_config('ct.company_id', coalesce(p_company::text, ''), true);
   perform pg_catalog.set_config('ct.actor_id', coalesce(p_actor::text, ''), true);
   perform pg_catalog.set_config('ct.written_down', '', true); -- each is a transaction of its own
+  perform pg_catalog.set_config('ct.session_id', coalesce((select min(s.id::text) from private.session s where s.staff_user_id = p_actor), ''), true);
   begin
     execute pg_catalog.format('set local role %I', p_role);
     execute p_sql into v_answer;
@@ -78,13 +79,13 @@ create function pg_temp.typing(p_browser text, p_typed text) returns text langua
 
 -- Who may.
 select is(pg_temp.staff(w, s), 'ONLY_A_MAIN_ADMIN', w || ' can''t: ' || s) from unnest(array['a3', 'a4', 'a5', '99']) w,
-  unnest(array[pg_temp.taking('a1'), 'select private.other_phone()', 'select private.my_new_codes()', 'select private.saw_my_codes()']) s;
+  unnest(array[pg_temp.taking('a1'), 'select private.other_phone()', 'select private.my_new_codes()', 'select private.saw_my_codes(''x'')']) s;
 select is(pg_temp.as_person('ct_staff', null, null, s), 'ONLY_A_MAIN_ADMIN', 'nor who is signed out: ' || s)
-from unnest(array[pg_temp.taking('a1'), 'select private.other_phone()', 'select private.my_new_codes()', 'select private.saw_my_codes()']) s;
+from unnest(array[pg_temp.taking('a1'), 'select private.other_phone()', 'select private.my_new_codes()', 'select private.saw_my_codes(''x'')']) s;
 select is(pg_temp.staff('a3', 'select codes_left from private.my_app()'), null, 'nor is anyone else told anything');
 select is(pg_temp.as_person(r, c, a, s), 'permission denied for function ' || substring(s from 'private[.]([a-z_]+)'), r || ' can''t even ask: ' || s)
 from (values ('ct_public', null::uuid, null::uuid), ('ct_borrower', null, null), ('ct_worker', null, null), ('ct_lender', pg_temp.id('01'), pg_temp.id('0a'))) p (r, c, a),
-  unnest(array[pg_temp.taking('a1'), 'select private.other_phone()', 'select private.my_new_codes()', 'select private.saw_my_codes()', 'select codes_left from private.my_app()']) s;
+  unnest(array[pg_temp.taking('a1'), 'select private.other_phone()', 'select private.my_new_codes()', 'select private.saw_my_codes(''x'')', 'select codes_left from private.my_app()']) s;
 select ok(not has_function_privilege(r, f, 'execute'), r || ' can''t run ' || f)
 from unnest(array['ct_public', 'ct_lender', 'ct_borrower', 'ct_staff', 'ct_worker', 'credteller_api']) r, unnest(array['private.drop_app(uuid)', 'private.app_is_lost(text, text)', 'private.may_choose_password(text, text)']) f;
 
@@ -119,29 +120,38 @@ select is(pg_temp.told(), null, 'who gets no email');
 -- Oneself.
 select is(pg_temp.staff('a1', 'select concat_ws('' '', codes_left, main_admins) from private.my_app()'), '8 2', 'Sarah has eight codes, and two main admins can sign in');
 select is(pg_temp.staff('a1', 'select codes_seen from private.my_app()'), 'false', 'nobody knows yet whether she saw them');
-select is(pg_temp.staff('a1', 'select private.saw_my_codes()'), 'true', 'she says so');
+select is(pg_temp.staff('a1', 'select private.saw_my_codes(''x'')'), 'false', 'that doesn''t count without one of them');
+create temp table hers as select unnest(private.new_spare_codes(pg_temp.id('a1'))) as code;
+select is(pg_temp.staff('a1', format('select private.saw_my_codes(%L)', (select code from hers limit 1))), 'true', 'she says so');
+select is(pg_temp.has('a1'), '1 8 2 1', 'and it isn''t used up');
 select is(pg_temp.staff('a1', 'select codes_seen from private.my_app()'), 'true', 'and it is known');
 create temp table old_codes as select code_hash from private.spare_code where staff_user_id = pg_temp.id('a1');
 select is(pg_temp.staff('a1', 'select cardinality(private.my_new_codes())'), '8', 'she makes new ones');
 select is((select count(*) from private.spare_code where staff_user_id = pg_temp.id('a1') and code_hash not in (select code_hash from old_codes)) || ' ' || pg_temp.has('a1'), '8 1 8 2 1', 'and the old ones are gone');
 select is(pg_temp.staff('a1', 'select codes_seen from private.my_app()'), 'false', 'whether she saw these isn''t known');
-select is(pg_temp.told(), 'staff_new_codes sarah@example.com', 'an email says so, in case it wasn''t her');
+select is(pg_temp.staff('a1', format('select private.saw_my_codes(%L)', (select code from hers limit 1))), 'false', 'and the ones of before don''t count for them');
+select is(pg_temp.staff('a1', 'select cardinality(private.my_new_codes())'), '8', 'she makes others again');
+select is(pg_temp.told(), 'staff_new_codes sarah@example.com', 'one email in an hour says so, in case it wasn''t her');
 delete from private.message;
 delete from private.spare_code where staff_user_id = pg_temp.id('a1');
 select is(pg_temp.staff('a1', 'select codes_left from private.my_app()'), '0', 'when none are left it says so');
+update private.session set confirmed_at = now() - interval '11 minutes' where staff_user_id = pg_temp.id('a1');
+select is(pg_temp.staff('a1', 'select private.other_phone()') || ' ' || pg_temp.has('a1'), 'not_there 1 0 2 1', 'nothing ends for a session that has to show who it is first');
+update private.session set confirmed_at = now();
 select is(pg_temp.staff('a1', 'select private.other_phone()'), 'gone', 'she takes another phone');
 select is(pg_temp.has('a1'), '0 0 0 0', 'and is signed out until it is set up');
 select is(pg_temp.told(), 'staff_other_phone sarah@example.com', 'an email says so, in case it wasn''t her');
 select is(pg_temp.staff('a1', 'select coalesce(cardinality(private.my_new_codes())::text, ''none'')'), 'none', 'without an app there are no codes');
-select is(pg_temp.staff('a1', 'select private.saw_my_codes()'), 'false', 'nor were any seen');
+select is(pg_temp.staff('a1', 'select private.saw_my_codes(''x'')'), 'false', 'nor were any seen');
 insert into private.authenticator (staff_user_id, secret_id, challenge_id) values (pg_temp.id('a1'), gen_random_uuid(), gen_random_uuid());
 select is(pg_temp.staff('a1', s), 'none', 'nor with one that isn''t set up yet: ' || s) from unnest(array[
-  'select coalesce(cardinality(private.my_new_codes())::text, ''none'')', 'select case when private.saw_my_codes() then ''seen'' else ''none'' end']) s;
+  'select coalesce(cardinality(private.my_new_codes())::text, ''none'')', 'select case when private.saw_my_codes(''x'') then ''seen'' else ''none'' end']) s;
 delete from private.authenticator where staff_user_id = pg_temp.id('a1');
 select is(pg_temp.staff('a1', 'select private.other_phone()'), 'not_there', 'and nothing to change');
-select is((select string_agg(action, ' ' order by action) from audit.entry where staff_user_id = pg_temp.id('a1') and about_id = pg_temp.id('a1')), 'staff_new_codes staff_other_phone', 'both are written down, once');
+select is((select string_agg(action, ' ' order by action) from audit.entry where staff_user_id = pg_temp.id('a1') and about_id = pg_temp.id('a1')), 'staff_new_codes staff_new_codes staff_other_phone', 'each is written down');
 
--- When nobody else can.
+-- When nobody else can. Whoever keeps the database is nobody here.
+select set_config('ct.actor_id', '', true), set_config('ct.session_id', '', true);
 select pg_temp.new_app(p) from unnest(array['a1', 'a3', 'a4']) p;
 delete from private.message;
 select is(private.app_is_lost(e, 'Lost the phone and the codes.'), false, 'not for ' || e) from unnest(array['peace@example.com', 'david@example.com', 'brian@example.com', 'nobody@example.com']) e;
