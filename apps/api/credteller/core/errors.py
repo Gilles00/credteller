@@ -43,7 +43,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "LEAKED_PASSWORD": (422, "This password is known from a leak"),
     "NOT_CONFIRMED": (403, "Asked again who this is"),
     "NO_USERS_LEFT": (409, "No users left in the plan"),
-    "EMAIL_IN_USE": (409, "A user of this lender has this email"),
+    "EMAIL_IN_USE": (409, "This email is in use already"),
     "ROLE_NAME_IN_USE": (409, "A role of this lender has this name"),
     "ROLE_IN_USE": (409, "Someone has this role"),
     "TOO_MANY_ROLES": (409, "This lender has as many roles as there can be"),

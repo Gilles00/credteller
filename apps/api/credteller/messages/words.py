@@ -259,7 +259,7 @@ def _staff_turned_on(names: Mapping[str, str]) -> Words:
         title="You can sign in again",
         text=(
             f"Hello {_name(names, 'person') or 'there'}, a main admin turned on your access to CredTeller. Your role is"
-            f" {_name(names, 'role')}. Sign in with your email and your password:"
+            f" {_name(names, 'role')}. Sign in as you did before:"
         ),
         button="Sign in",
         small=_ASK_A_MAIN_ADMIN,

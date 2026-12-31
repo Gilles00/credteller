@@ -25,6 +25,7 @@ from credteller.accounts.users import (
     SentInvitationSerializer,
     can_be_read,
     hidden,
+    text_can_be_read,
 )
 from credteller.core.access import Level, Only, Right, StaffFeature, by_method, levels_now
 from credteller.core.db import execute
@@ -32,13 +33,17 @@ from credteller.core.errors import ApiError
 from credteller.core.fields import OnlyTheseFields
 from credteller.core.limits import Limit, count_with_the_work
 from credteller.core.views import NOT_ALLOWED, NOT_JSON, NOT_SIGNED_IN, TOO_MANY, Access, ApiView
+from credteller.messages.send import inbox_of
 
 STAFF = Limit("staff", per_address=600, per_user=120)
 CHANGE_STAFF = Limit("change_staff", per_address=600, per_user=30)
 DAY = 24 * 3600
-# As for lenders: one person sends at most a quarter of the emails that all of CredTeller can in a day.
-INVITATIONS = Limit("staff_invitations", per_address=600, per_user=45, seconds=DAY)
+# As for lenders: one person sends at most a quarter of the emails that all of CredTeller can in a day. A change sends one.
+EMAILS = Limit("staff_emails", per_address=600, per_user=45, seconds=DAY)
 TO_ONE_PERSON = Limit("staff_invitations_to_one", per_address=5, seconds=DAY)
+# Another role, and access on again. With what turning off adds, it stays below MOST_TO_ONE_AN_HOUR, so that each of
+# these emails goes out (R19). Turning off is never refused: it has to work at any moment. It can only follow turning on.
+CHANGES_TO_ONE = Limit("staff_changes_to_one", per_address=4, seconds=DAY)
 
 _USERS = (
     "select id, name, email, phone, is_me, role_id, status, last_sign_in_at, sent_at, delivery, reason"
@@ -111,7 +116,7 @@ class NewStaffSerializer(InviteAgainSerializer):
 
 
 class ReasonSerializer(OnlyTheseFields):
-    reason = serializers.CharField(max_length=500)
+    reason = serializers.CharField(max_length=500, validators=[text_can_be_read])
 
 
 class ChangeStaffRoleSerializer(ReasonSerializer):
@@ -166,10 +171,16 @@ def _done(state: str, good: str) -> Response:
     return Response(status=204)
 
 
-def _count_email(view: ApiView, *who: object) -> None:
-    count_with_the_work(INVITATIONS, view.person.caller)
-    for one in who:
+def _count_invitation(view: ApiView, user: object, email: str) -> None:
+    count_with_the_work(EMAILS, view.person.caller)
+    for one in (user, inbox_of(email)):
         count_with_the_work(TO_ONE_PERSON, f"staff {one}")
+
+
+def _count_change(view: ApiView, user: UUID, emails: int = 1) -> None:
+    for _ in range(emails):
+        count_with_the_work(EMAILS, view.person.caller)
+    count_with_the_work(CHANGES_TO_ONE, f"staff {user}")
 
 
 class StaffUsersView(ApiView):
@@ -192,7 +203,7 @@ class StaffUsersView(ApiView):
         given = read(NewStaffSerializer, request)
         [(state, user)] = execute(_INVITE, (given["name"], given["email"], given.get("phone"), given["role"]))
         _done(state, "invited")
-        _count_email(self, user, given["email"])
+        _count_invitation(self, user, given["email"])
         return Response({"id": user}, status=201)
 
 
@@ -239,7 +250,7 @@ class InviteStaffAgainView(ApiView):
         email = read(InviteAgainSerializer, request)["email"]
         [(state,)] = execute(_AGAIN, (id, email))
         done = _done(state, "sent")
-        _count_email(self, id, email)
+        _count_invitation(self, id, email)
         return done
 
 
@@ -271,7 +282,9 @@ class ChangeStaffRoleView(ApiView):
     def post(self, request: Request, id: UUID) -> Response:
         given = read(ChangeStaffRoleSerializer, request)
         [(state,)] = execute(_CHANGE, (id, given["role"], given["reason"]))
-        return _done(state, "changed")
+        done = _done(state, "changed")
+        _count_change(self, id)
+        return done
 
 
 class TurnOffStaffView(ApiView):
@@ -299,4 +312,6 @@ class TurnOnStaffView(ApiView):
     @extend_schema(operation_id="turnOnStaff", request=ReasonSerializer, responses={204: None, 422: REFUSED, **CHANGED})
     def post(self, request: Request, id: UUID) -> Response:
         [(state,)] = execute(_TURN_ON, (id, read(ReasonSerializer, request)["reason"]))
-        return _done(state, "on")
+        done = _done(state, "on")
+        _count_change(self, id, emails=2)  # And the one of turning off, which can follow now.
+        return done
