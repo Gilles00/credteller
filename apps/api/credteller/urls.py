@@ -29,6 +29,13 @@ from credteller.accounts.staff import (
     TurnOffStaffView,
     TurnOnStaffView,
 )
+from credteller.accounts.staff_app import (
+    MyAppView,
+    NewSpareCodesView,
+    OtherPhoneView,
+    SawSpareCodesView,
+    TakeAppAwayView,
+)
 from credteller.accounts.staff_roles import SaveStaffRoleView, StaffRolesView, TakeStaffRoleAwayView
 from credteller.accounts.users import (
     CancelInvitationView,
@@ -88,11 +95,16 @@ urlpatterns = [
     path("v1/invitation", InvitationView.as_view(), name="invitation"),
     path("v1/invitation/code", InvitationCodeView.as_view(), name="invitation-code"),
     path("v1/staff/me", StaffMeView.as_view(), name="staff-me"),
+    path("v1/staff/me/app", MyAppView.as_view(), name="my-app"),
+    path("v1/staff/me/app/other-phone", OtherPhoneView.as_view(), name="other-phone"),
+    path("v1/staff/me/app/codes", NewSpareCodesView.as_view(), name="new-spare-codes"),
+    path("v1/staff/me/app/codes/seen", SawSpareCodesView.as_view(), name="saw-spare-codes"),
     path("v1/staff/users", StaffUsersView.as_view(), name="staff-users"),
     path("v1/staff/users/<uuid:id>", StaffUserView.as_view(), name="staff-user"),
     path("v1/staff/users/<uuid:id>/role", ChangeStaffRoleView.as_view(), name="change-staff-role"),
     path("v1/staff/users/<uuid:id>/turn-off", TurnOffStaffView.as_view(), name="turn-off-staff"),
     path("v1/staff/users/<uuid:id>/turn-on", TurnOnStaffView.as_view(), name="turn-on-staff"),
+    path("v1/staff/users/<uuid:id>/take-app-away", TakeAppAwayView.as_view(), name="take-app-away"),
     path("v1/staff/users/<uuid:id>/invitation", InviteStaffAgainView.as_view(), name="invite-staff-again"),
     path(
         "v1/staff/users/<uuid:id>/invitation/cancel",

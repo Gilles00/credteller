@@ -138,9 +138,13 @@ def test_every_change_is_refused_from_another_site() -> None:
     assert tried >= {"v1/sign-out", "v1/staff/sign-out"}
 
 
-def test_only_signing_out_lets_go_of_the_session() -> None:
+def test_only_what_signs_oneself_out_lets_go_of_the_session() -> None:
     views = endpoints(get_resolver())
-    assert {route for route, view in views if view.ends_session} == {"v1/sign-out", "v1/staff/sign-out"}
+    assert {route for route, view in views if view.ends_session} == {
+        "v1/sign-out",
+        "v1/staff/sign-out",
+        "v1/staff/me/app/other-phone",
+    }
 
 
 def test_an_endpoint_for_the_clock_stays_closed_until_it_checks_the_signature() -> None:

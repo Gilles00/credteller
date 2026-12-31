@@ -127,6 +127,10 @@ def test_nobody_else_does_anything_here(
         (f"staff/users/{peace}/turn-on", why),
         (f"staff/users/{isaac}/invitation", {"email": ISAAC}),
         (f"staff/users/{isaac}/invitation/cancel", None),
+        (f"staff/users/{peace}/take-app-away", why),
+        ("staff/me/app/other-phone", None),
+        ("staff/me/app/codes", None),
+        ("staff/me/app/codes/seen", {"code": "x"}),
     )
     before = admin_db.execute("select count(*) from audit.entry").fetchone()
     for who, refusal in (
@@ -272,6 +276,7 @@ def test_one_member_of_staff(peace: str, isaac: str, admin_db: Admin) -> None:
         "status": "active",
         "added_by": None,
         "last_sign_in_at": None,
+        "has_app": False,
         "latest": [],
     }
     me = sarah().get(f"/v1/staff/users/{ids(admin_db, 'staff_user', 'Sarah Nambi')}").json()

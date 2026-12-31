@@ -84,7 +84,8 @@ class ApiView(APIView):
     # are in the last 10 minutes hears NOT_CONFIRMED, and does that first.
     asks_again: ClassVar[frozenset[str]] = frozenset()
 
-    # Only for signing out: it takes away the session that every other request holds on to.
+    # Only for what signs oneself out: it takes away the session that every other request holds on to. The work itself
+    # has to look whether the session is still there (private.drop_app).
     ends_session: ClassVar[bool] = False
 
     person: Person  # Who is signed in. Not there for a visitor.

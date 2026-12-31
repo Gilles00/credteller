@@ -54,7 +54,7 @@ _ROLES = (
     " from private.staff_roles()"
 )
 _ONE = (
-    "select name, email, phone, is_me, role_id, status, added_at, added_by, last_sign_in_at"
+    "select name, email, phone, is_me, role_id, status, added_at, added_by, last_sign_in_at, has_app"
     " from private.staff_member(%s)"
 )
 _LATEST = "select action, at from audit.entry where staff_user_id = %s order by at desc, id limit 3"
@@ -109,6 +109,7 @@ class OneStaffUserSerializer(serializers.Serializer[object]):
     added_at = serializers.DateTimeField()
     added_by = serializers.CharField(allow_null=True)
     last_sign_in_at = serializers.DateTimeField(allow_null=True)
+    has_app = serializers.BooleanField()
     latest = DoneSerializer(many=True)
     roles = StaffRoleSerializer(many=True)
 
@@ -164,7 +165,7 @@ def _user(row: tuple[Any, ...]) -> Mapping[str, object]:
     }
 
 
-def _done(state: str, good: str) -> Response:
+def done(state: str, good: str) -> Response:
     """Everything else is CONFLICT: also `busy`, when another main admin is changing staff at this moment."""
     match state:
         case "email_taken":
@@ -207,7 +208,7 @@ class StaffUsersView(ApiView):
     def post(self, request: Request) -> Response:
         given = read(NewStaffSerializer, request)
         [(state, user)] = execute(_INVITE, (given["name"], given["email"], given.get("phone"), given["role"]))
-        _done(state, "invited")
+        done(state, "invited")
         _count_invitation(self, user, given["email"])
         return Response({"id": user}, status=201)
 
@@ -222,7 +223,7 @@ class StaffUserView(ApiView):
         found = execute(_ONE, (id,))
         if not found:
             raise ApiError("NOT_FOUND")
-        [(name, email, phone, is_me, role, status, added_at, added_by, last)] = found
+        [(name, email, phone, is_me, role, status, added_at, added_by, last, has_app)] = found
         return Response(
             {
                 "id": id,
@@ -235,6 +236,7 @@ class StaffUserView(ApiView):
                 "added_at": added_at,
                 "added_by": added_by,
                 "last_sign_in_at": last,
+                "has_app": has_app,
                 "latest": [{"action": action, "at": at} for action, at in execute(_LATEST, (id,))],
                 "roles": staff_roles(),
             }
@@ -254,9 +256,9 @@ class InviteStaffAgainView(ApiView):
     def post(self, request: Request, id: UUID) -> Response:
         email = read(InviteAgainSerializer, request)["email"]
         [(state,)] = execute(_AGAIN, (id, email))
-        done = _done(state, "sent")
+        answer = done(state, "sent")
         _count_invitation(self, id, email)
-        return done
+        return answer
 
 
 class CancelStaffInvitationView(ApiView):
@@ -269,7 +271,7 @@ class CancelStaffInvitationView(ApiView):
     @extend_schema(operation_id="cancelStaffInvitation", request=None, responses={204: None, **CHANGED})
     def post(self, _request: Request, id: UUID) -> Response:
         [(state,)] = execute(_CANCEL, (id,))
-        return _done(state, "cancelled")
+        return done(state, "cancelled")
 
 
 class ChangeStaffRoleView(ApiView):
@@ -287,9 +289,9 @@ class ChangeStaffRoleView(ApiView):
     def post(self, request: Request, id: UUID) -> Response:
         given = read(ChangeStaffRoleSerializer, request)
         [(state,)] = execute(_CHANGE, (id, given["role"], given["reason"]))
-        done = _done(state, "changed")
+        answer = done(state, "changed")
         _count_change(self, id)
-        return done
+        return answer
 
 
 class TurnOffStaffView(ApiView):
@@ -304,7 +306,7 @@ class TurnOffStaffView(ApiView):
     )
     def post(self, request: Request, id: UUID) -> Response:
         [(state,)] = execute(_TURN_OFF, (id, read(ReasonSerializer, request)["reason"]))
-        return _done(state, "off")
+        return done(state, "off")
 
 
 class TurnOnStaffView(ApiView):
@@ -317,6 +319,6 @@ class TurnOnStaffView(ApiView):
     @extend_schema(operation_id="turnOnStaff", request=ReasonSerializer, responses={204: None, 422: REFUSED, **CHANGED})
     def post(self, request: Request, id: UUID) -> Response:
         [(state,)] = execute(_TURN_ON, (id, read(ReasonSerializer, request)["reason"]))
-        done = _done(state, "on")
+        answer = done(state, "on")
         _count_change(self, id, emails=2)  # And the one of turning off, which can follow now.
-        return done
+        return answer
