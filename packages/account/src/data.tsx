@@ -95,6 +95,14 @@ export function DataProvider({ children }: { children: ReactNode }): ReactNode {
     // The app itself can lead here, without loading anew. Nothing that was read stays for the next one at this browser.
     if (SIGNED_OUT.test(path)) client.clear();
   }, [client, path]);
+  useEffect(() => {
+    // Two windows side by side are never hidden, and someone else may have signed in with the other one.
+    const comes = (): void => void client.invalidateQueries({ queryKey: ['me'] }, { cancelRefetch: false });
+    window.addEventListener('focus', comes);
+    return () => {
+      window.removeEventListener('focus', comes);
+    };
+  }, [client]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 

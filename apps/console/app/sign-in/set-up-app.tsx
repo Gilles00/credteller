@@ -2,10 +2,12 @@
 
 import encodeQR from 'qr';
 import { ShieldCheck } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { TroubleBanner, api, troubleOf, useRead, type StepProps, type Trouble } from '@credteller/account';
-import { AccountPage, Button, CODE_LENGTH, Checkbox, CodeField, LINK, Loading, Note } from '@credteller/ui';
+import { AccountPage, Banner, Button, CODE_LENGTH, CodeField, LINK, Loading, Note } from '@credteller/ui';
+
+import { CodesToWrite, useWritten } from '../codes.tsx';
 
 type Ticket = string | undefined;
 
@@ -173,38 +175,12 @@ function Prove({ ticket, onCodes, goOn, onRestart, onBack, oneAtATime: [busy, ru
 }
 
 function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes: readonly string[] }): ReactNode {
-  const [written, setWritten] = useState(false);
-  const [notWritten, setNotWritten] = useState(false);
+  const written = useWritten();
+  const [stopped, setStopped] = useState(false);
   const first = useSaidFirst();
-  const whyId = useId();
-  const leaves = useRef(false);
-  useEffect(() => {
-    leaves.current = written;
-  }, [written]);
-  // Before the codes can be seen, so that no tap on Back comes first.
-  useLayoutEffect(() => {
-    // Only their hashes are kept, so nobody can show them again. The browser asks before it closes or loads anew, and the
-    // way back leads here again: this page stands twice in its history. Who is quicker than that is asked by the browser,
-    // because the pages before this one are loaded anew: their links to signing in are plain ones. Safari on an iPhone doesn't ask.
-    const ask = (event: BeforeUnloadEvent): void => {
-      if (!leaves.current) event.preventDefault();
-    };
-    const back = (): void => {
-      if (leaves.current) return;
-      window.history.pushState(null, '');
-      setNotWritten(true);
-    };
-    window.history.pushState(null, '');
-    window.addEventListener('beforeunload', ask);
-    window.addEventListener('popstate', back);
-    return () => {
-      window.removeEventListener('beforeunload', ask);
-      window.removeEventListener('popstate', back);
-    };
-  }, []);
   return (
     <AccountPage
-      title="Write these codes down"
+      title={stopped ? 'These codes stopped working' : 'Write these codes down'}
       action={
         <Button type="submit" loading={busy}>
           Go on
@@ -212,41 +188,37 @@ function WriteDown({ codes, goOn, oneAtATime: [busy, run] }: StepProps & { codes
       }
       onSubmit={(event) => {
         event.preventDefault();
-        setNotWritten(!written);
-        if (written) run(() => Promise.resolve(goOn({ next: 'signed_in', businesses: [] })));
+        if (!written.written) {
+          written.refuse();
+          return;
+        }
+        run(async () => {
+          // When this fails, the console asks them for it later. They go on.
+          const answer = stopped
+            ? undefined
+            : await api('sawSpareCodes', { body: { code: codes[0] ?? '' }, key: crypto.randomUUID() });
+          if (answer?.ok === false && answer.code === 'CONFLICT') {
+            setStopped(true);
+            return undefined;
+          }
+          return goOn({ next: 'signed_in', businesses: [] });
+        });
       }}
     >
-      <p ref={first} tabIndex={-1} className="ct-body-default text-text-secondary outline-none">
-        Your app works now. If you lose your phone, one of these codes gets you in instead. Each works once. We show
-        them only now, so write them on paper and keep it in a safe place, away from your phone.
-      </p>
-      <ol
-        translate="no"
-        className="ct-body-medium ct-tabular flex flex-col gap-2 rounded-lg border border-border-default p-4 text-text-primary"
-      >
-        {codes.map((one) => (
-          <li key={one}>{one}</li>
-        ))}
-      </ol>
-      <div className="flex flex-col items-start">
-        <Checkbox
-          label="I have written them down"
-          checked={written}
-          disabled={busy}
-          onChange={(event) => {
-            setWritten(event.target.checked);
-            setNotWritten(false);
-          }}
-          aria-invalid={notWritten || undefined}
-          {...(notWritten ? { 'aria-describedby': whyId } : {})}
-        />
-        {notWritten ? (
-          <p id={whyId} role="alert" className="ct-caption-default pb-3 text-status-error-text">
-            Write them down first, and then tick this box.
+      {stopped ? (
+        <Banner tone="warning" title="The codes that you just wrote down don’t work">
+          Others were made since, such as on another page. Throw these away. If you don’t have the others on paper, make
+          new ones on your own page, under Users.
+        </Banner>
+      ) : (
+        <>
+          <p ref={first} tabIndex={-1} className="ct-body-default text-text-secondary outline-none">
+            Your app works now. If you lose your phone, one of these codes gets you in instead. Each works once. We show
+            them only now, so write them on paper and keep it in a safe place, away from your phone.
           </p>
-        ) : null}
-      </div>
-      <Note icon={ShieldCheck}>Never give these codes to anyone, not even to someone from CredTeller.</Note>
+          <CodesToWrite codes={codes} busy={busy} written={written} />
+        </>
+      )}
     </AccountPage>
   );
 }

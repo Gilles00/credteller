@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 
-import type { ErrorCode, NextStep, StaffAccess, StaffMe } from '@credteller/api-client';
+import type { ErrorCode, MyApp, NextStep, StaffAccess, StaffMe } from '@credteller/api-client';
 
 export const EMAIL = 'sarah@example.com';
 export const PASSWORD = 'horse battery 99';
@@ -116,7 +116,12 @@ export async function hasSession(page: Page): Promise<void> {
     ]);
 }
 
+/** Nothing to say about a main admin's own app. */
+export const APP: MyApp = { codes_left: 8, codes_seen: true, main_admins: 2 };
+
 export async function signInAs(page: Page, me: StaffMe): Promise<void> {
   await hasSession(page);
   await page.route('**/api/v1/staff/me', (route) => route.fulfill({ json: me }));
+  await page.route('**/api/v1/staff/me/app', (route) => route.fulfill({ json: APP }));
+  await page.route('**/api/v1/staff/me/app/codes/seen', (route) => route.fulfill({ status: 204 }));
 }

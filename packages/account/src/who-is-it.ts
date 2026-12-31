@@ -18,6 +18,8 @@ export function useWhoIsIt<T extends { id: string }>(ask: (signal: AbortSignal) 
     loadedFor ??= answer.data.id;
     if (loadedFor !== answer.data.id) {
       // They signed in with this browser, in another tab.
+      // Blank first: a page with something to lose asks before it goes, and whoever stays then sees nothing of the other.
+      document.documentElement.hidden = true;
       window.location.reload();
       return new Promise<never>(() => undefined);
     }

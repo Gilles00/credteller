@@ -21,6 +21,7 @@ import {
 } from '@credteller/ui';
 
 import { useMe, type Me } from './me.ts';
+import { MyAppNotice } from './my-app-notice.tsx';
 import { PAGES, canOpen, menusFor, type PageId } from './pages.ts';
 
 type Heading = Partial<Pick<FrameProps, 'title' | 'back' | 'heading' | 'detail' | 'tools' | 'action'>>;
@@ -82,6 +83,9 @@ function Failed({ code, onRetry }: { code: Parameters<typeof wordsFor>[0]; onRet
   );
 }
 
+// Where a main admin begins, and where they look after the staff.
+const WITH_NOTICE: readonly PageId[] = ['overview', 'users'];
+
 interface MenusProps extends Heading {
   me: Me;
   page: PageId;
@@ -123,6 +127,7 @@ function Menus({ me, page, title, children, ...props }: MenusProps): ReactNode {
       back={back}
     >
       {trouble ? <TroubleBanner trouble={trouble} /> : null}
+      {me.is_main_admin && WITH_NOTICE.includes(page) ? <MyAppNotice me={me} /> : null}
       {children}
     </Frame>
   );
