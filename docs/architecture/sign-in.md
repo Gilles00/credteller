@@ -123,6 +123,19 @@ For the owner only, who is asked again first. The owner has no role in the table
   a copy, the ready-made role is there again. Its name is never free for another role.
 - Whoever gives, copies or takes away a role holds the row of the lender first. Otherwise someone could get a role at the moment that it goes.
 
+## Staff
+
+For a main admin only, who is asked again first. A lender's owner has none of these functions, and staff have no row in a lender's tables, so they never count in a plan.
+
+- Every change begins with `private.hold_staff`: one at a time for all of CredTeller. The second one doesn't wait, and hears that someone else is busy (`busy`). Two main
+  admins who turn each other off each hold on to their own session, so waiting would be waiting in a circle. **Whatever else lets staff end the sessions of other staff has to
+  begin with it too.**
+- Nobody changes their own row, and who asks is still a main admin once they have that lock. So one always stays.
+- `private.invite_staff`, `private.invite_staff_again` and `private.cancel_staff_invitation` are as for a lender's users. When an invitation came back, the main admin who sent it gets an email.
+- `private.change_staff_role`, `private.turn_off_staff` and `private.turn_on_staff` need a reason, for the record. The person gets an email that doesn't say why. The first two sign them out
+  everywhere: a trigger on `role_id` does it, whoever changes the role. Who is turned on has the role, the password and the app of before.
+- `app.staff_role.ready_made` says which of the seven ready-made roles it is, also when it has another name.
+
 ## The second step
 
 | Who | First | Second |
