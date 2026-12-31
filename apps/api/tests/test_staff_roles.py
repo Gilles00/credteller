@@ -175,13 +175,27 @@ def test_a_change_needs_a_reason_and_a_new_role_has_none(finance: str) -> None:
     assert says(sarah().send("staff/roles", {**HELPER, **REASON})) == WRONG
 
 
-def test_the_emails_count_for_the_main_admin(finance: str, monkeypatch: pytest.MonkeyPatch, admin_db: Admin) -> None:
-    monkeypatch.setattr(roles_api, "EMAILS", Limit("staff_emails", per_address=600, per_user=1, seconds=86400))
+@pytest.mark.parametrize(("most", "second"), [(1, 429), (3, 429), (4, 200)])
+def test_each_email_counts_for_the_main_admin(
+    finance: str, monkeypatch: pytest.MonkeyPatch, admin_db: Admin, most: int, second: int
+) -> None:
+    """Two people have the role. One change always goes, also when it sends more emails than there may be in a day."""
+    admin_db.execute(
+        "insert into app.staff_user (role_id, status, name, email)"
+        " values (%s, 'active', 'Ruth Nabirye', 'ruth@example.com')",
+        (finance,),
+    )
+    monkeypatch.setattr(roles_api, "EMAILS", Limit("staff_emails", per_address=600, per_user=most, seconds=86400))
     body = {"name": "Finance", "access": {}, "rights": [], **REASON}
     assert sarah().send(f"staff/roles/{finance}", body).status_code == 200
     admin_db.execute("update private.message set created_at = now() - interval '61 minutes'")
-    assert sarah().send(f"staff/roles/{finance}", {**body, "name": "Money"}).status_code == 429
-    assert "Finance" in roles(), "and nothing changed"
+    assert sarah().send(f"staff/roles/{finance}", {**body, "name": "Money"}).status_code == second
+    assert ("Finance" in roles()) is (second == 429), "refused is not changed"
+
+
+def test_there_are_at_most_fifty_of_their_own(admin_db: Admin) -> None:
+    admin_db.execute("insert into app.staff_role (name) select 'Role ' || n from generate_series(1, 50) n")
+    assert says(sarah().send("staff/roles", HELPER)) == (409, "TOO_MANY_ROLES")
 
 
 def test_while_another_main_admin_is_busy_nothing_changes(helper: str, admin_db: Admin) -> None:
