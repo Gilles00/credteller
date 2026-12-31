@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import Any
 from uuid import UUID
 
@@ -21,7 +22,6 @@ from credteller.accounts.sign_in import REFUSED, read
 from credteller.accounts.staff import (
     CHANGE_STAFF,
     COMMON,
-    EMAILS,
     STAFF,
     ReasonSerializer,
     StaffRoleSerializer,
@@ -32,10 +32,9 @@ from credteller.core.access import Level, Only, Right, StaffFeature, by_method
 from credteller.core.db import execute
 from credteller.core.errors import ApiError
 from credteller.core.fields import NOT_ONE, OnlyTheseFields, ShortList
-from credteller.core.limits import count_with_the_work
 from credteller.core.views import NOT_JSON, Access, ApiView
 
-_SAVE = "select state, id, told from private.save_staff_role(%s, %s, %s::jsonb, %s::text[], %s)"
+_SAVE = "select state, id from private.save_staff_role(%s, %s, %s::jsonb, %s::text[], %s, %s)"
 _TAKE_AWAY = "select private.take_staff_role_away(%s, %s)"
 
 TAKEN = OpenApiResponse(description="Another role has the name, someone has the role, or it was changed a moment ago")
@@ -69,23 +68,24 @@ class NewStaffRoleSerializer(OnlyTheseFields):
     )
 
     def validate_name(self, name: str) -> str:
+        # Nobody can change the one of a main admin, so whoever sends its name wants another role that looks like it.
+        if re.sub("[^a-z]", "", unicodedata.normalize("NFKC", name).casefold()) == "mainadmin":
+            raise serializers.ValidationError("The name of another role.")
         return re.sub(r"\s+", " ", name)
 
 
 class SaveStaffRoleSerializer(NewStaffRoleSerializer, ReasonSerializer):
-    pass
+    version = serializers.CharField(max_length=64)
 
 
-def _save(view: ApiView, role: UUID | None, given: dict[str, Any]) -> UUID:
+def _save(role: UUID | None, given: dict[str, Any]) -> UUID:
     rights = [str(right) for right in given["rights"]]
-    values = (role, given["name"], json.dumps(given["access"]), rights, given.get("reason"))
-    [(state, saved, told)] = execute(_SAVE, values)
+    values = (role, given["name"], json.dumps(given["access"]), rights, given.get("reason"), given.get("version"))
+    [(state, saved)] = execute(_SAVE, values)
     match state:
         case "saved":
-            # Each of these is an email. A role that more people have than one main admin can write to in a day can
-            # still be changed, once.
-            for _ in range(min(told, EMAILS.per_user or told)):
-                count_with_the_work(EMAILS, view.person.caller)
+            # The emails don't count for the main admin: taking a right away has to work at any moment. The database
+            # sends each person at most one in an hour, and the codes to sign in have room of their own.
             return UUID(str(saved))
         case "name_taken":
             raise ApiError("ROLE_NAME_IN_USE")
@@ -93,7 +93,7 @@ def _save(view: ApiView, role: UUID | None, given: dict[str, Any]) -> UUID:
             raise ApiError("TOO_MANY_ROLES")
         case "needs_flags":
             raise ApiError("VALIDATION_FAILED", fields={"rights": ["Needs change on flags."]})
-        case _:
+        case _:  # Also `changed_since`: someone else changed it after the page was opened.
             raise ApiError("CONFLICT")
 
 
@@ -114,7 +114,7 @@ class StaffRolesView(ApiView):
         responses={201: SavedRoleSerializer, 422: REFUSED, **CHANGED},
     )
     def post(self, request: Request) -> Response:
-        return Response({"id": _save(self, None, read(NewStaffRoleSerializer, request))}, status=201)
+        return Response({"id": _save(None, read(NewStaffRoleSerializer, request))}, status=201)
 
 
 class SaveStaffRoleView(ApiView):
@@ -130,7 +130,7 @@ class SaveStaffRoleView(ApiView):
         responses={200: SavedRoleSerializer, 422: REFUSED, **CHANGED},
     )
     def post(self, request: Request, id: UUID) -> Response:
-        return Response({"id": _save(self, id, read(SaveStaffRoleSerializer, request))})
+        return Response({"id": _save(id, read(SaveStaffRoleSerializer, request))})
 
 
 class TakeStaffRoleAwayView(ApiView):

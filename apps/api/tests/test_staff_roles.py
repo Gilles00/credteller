@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from credteller.accounts import staff_roles as roles_api
+from credteller.accounts import staff as staff_api
 from credteller.core.access import StaffFeature
 from credteller.core.limits import Limit
 from tests.test_messages import Company
@@ -33,6 +33,12 @@ def roles() -> dict[str, Any]:
     return {role["name"]: role for role in answer.json()["roles"]}
 
 
+def now(role: str) -> dict[str, str]:
+    """What a change of this role needs, from a page that was opened a moment ago."""
+    [version] = [str(one["version"]) for one in roles().values() if one["id"] == role]
+    return {**REASON, "version": version}
+
+
 @pytest.fixture
 def finance(admin_db: Admin) -> str:
     """The role of Peace."""
@@ -49,7 +55,7 @@ def helper() -> str:
 def everything(role: str) -> tuple[tuple[str, dict[str, Any]], ...]:
     return (
         ("staff/roles", HELPER),
-        (f"staff/roles/{role}", {**HELPER, **REASON}),
+        (f"staff/roles/{role}", {**HELPER, **now(role)}),
         (f"staff/roles/{role}/take-away", REASON),
     )
 
@@ -66,6 +72,8 @@ def test_a_main_admin_sees_the_roles(helper: str) -> None:
         "Viewer",
         "Regional support",
     ]
+    assert found["Main admin"]["version"] is None
+    assert found["Regional support"].pop("version")
     assert found["Regional support"] == {
         "id": helper,
         "name": "Regional support",
@@ -109,7 +117,7 @@ def test_a_role_is_made_once_given_and_goes_when_nobody_has_it(admin_db: Admin) 
 
 
 def test_a_change_works_at_once_and_who_has_the_role_hears_it(finance: str, post: Company) -> None:
-    changed = {"name": "Finance", "access": {"payments": "see"}, "rights": ["see_full_nin"], **REASON}
+    changed = {"name": "Finance", "access": {"payments": "see"}, "rights": ["see_full_nin"], **now(finance)}
     answer = sarah().send(f"staff/roles/{finance}", changed)
     assert (answer.status_code, answer.json()) == (200, {"id": finance})
     me = SignedIn("Peace Akello").get("/v1/staff/me").json()
@@ -124,7 +132,7 @@ def test_a_change_works_at_once_and_who_has_the_role_hears_it(finance: str, post
 
 def test_the_role_of_a_main_admin_stays_as_it_is(admin_db: Admin) -> None:
     role = ids(admin_db, "staff_role", "Main admin")
-    assert says(sarah().send(f"staff/roles/{role}", {**HELPER, **REASON})) == CONFLICT
+    assert says(sarah().send(f"staff/roles/{role}", {**HELPER, **now(role)})) == CONFLICT
     assert says(sarah().send(f"staff/roles/{role}/take-away", REASON)) == CONFLICT
     assert sarah().get("/v1/staff/me").json()["is_main_admin"] is True
 
@@ -141,6 +149,13 @@ def test_a_ready_made_role_stays(admin_db: Admin) -> None:
         ("name", "Hel\nper"),
         ("name", "Main admin\u200c"),
         ("name", "x" * 101),
+        ("name", "MAIN ADMIN!"),
+        ("name", "\U0001d5e0ain admin"),  # a bold M, which an email shows as any other
+        ("name", "Main admin\u2800"),
+        ("name", "Main admin\U0001d159"),
+        ("name", "Main\U000e0100 admin"),
+        ("name", "M\u0430in admin"),  # a Cyrillic a
+        ("name", "Supp\u03bfrt"),  # a Greek o
         ("access", []),
         ("access", {"users": "change"}),
         ("access", {"flags": "all"}),
@@ -175,22 +190,30 @@ def test_a_change_needs_a_reason_and_a_new_role_has_none(finance: str) -> None:
     assert says(sarah().send("staff/roles", {**HELPER, **REASON})) == WRONG
 
 
-@pytest.mark.parametrize(("most", "second"), [(1, 429), (3, 429), (4, 200)])
-def test_each_email_counts_for_the_main_admin(
-    finance: str, monkeypatch: pytest.MonkeyPatch, admin_db: Admin, most: int, second: int
+def test_a_right_can_be_taken_away_also_when_no_email_is_left(
+    finance: str, monkeypatch: pytest.MonkeyPatch, admin_db: Admin
 ) -> None:
-    """Two people have the role. One change always goes, also when it sends more emails than there may be in a day."""
-    admin_db.execute(
-        "insert into app.staff_user (role_id, status, name, email)"
-        " values (%s, 'active', 'Ruth Nabirye', 'ruth@example.com')",
-        (finance,),
-    )
-    monkeypatch.setattr(roles_api, "EMAILS", Limit("staff_emails", per_address=600, per_user=most, seconds=86400))
-    body = {"name": "Finance", "access": {}, "rights": [], **REASON}
-    assert sarah().send(f"staff/roles/{finance}", body).status_code == 200
-    admin_db.execute("update private.message set created_at = now() - interval '61 minutes'")
-    assert sarah().send(f"staff/roles/{finance}", {**body, "name": "Money"}).status_code == second
-    assert ("Finance" in roles()) is (second == 429), "refused is not changed"
+    monkeypatch.setattr(staff_api, "EMAILS", Limit("staff_emails", per_address=600, per_user=1, seconds=86400))
+    support = ids(admin_db, "staff_role", "Support")
+    invited = {"name": "Isaac Opio", "email": "isaac@example.com", "role": support}
+    assert sarah().send("staff/users", invited).status_code == 201
+    assert sarah().send("staff/users", {**invited, "email": "ruth@example.com"}).status_code == 429
+    body = {"name": "Finance", "access": {}, "rights": []}
+    assert sarah().send(f"staff/roles/{finance}", {**body, **now(finance)}).status_code == 200
+    assert SignedIn("Peace Akello").get("/v1/staff/me").json()["access"]["payments"] == "no"
+
+
+def test_what_someone_else_changed_is_not_undone_by_an_old_page(finance: str, post: Company) -> None:
+    opened = now(finance)
+    body = {"name": "Finance officer", "access": {"payments": "see"}, "rights": []}
+    key = uuid4()
+    assert sarah().send(f"staff/roles/{finance}", {**body, **opened}, key=key).status_code == 200
+    old = {**body, "access": {"payments": "change"}, "rights": ["see_full_nin"], **opened}
+    assert says(sarah().send(f"staff/roles/{finance}", old)) == CONFLICT
+    found = roles()["Finance officer"]
+    assert (found["access"]["payments"], found["rights"]) == ("see", [])
+    again = sarah().send(f"staff/roles/{finance}", {**body, **opened}, key=key)
+    assert again.status_code == 200, "the same request once more, after its answer got lost"
 
 
 def test_there_are_at_most_fifty_of_their_own(admin_db: Admin) -> None:
@@ -199,7 +222,7 @@ def test_there_are_at_most_fifty_of_their_own(admin_db: Admin) -> None:
 
 
 def test_while_another_main_admin_is_busy_nothing_changes(helper: str, admin_db: Admin) -> None:
-    changes = (("", {**HELPER, **REASON, "name": "Helper"}), ("/take-away", REASON))
+    changes = (("", {**HELPER, **now(helper), "name": "Helper"}), ("/take-away", REASON))
     with admin_db.transaction():
         admin_db.execute("select pg_advisory_xact_lock(hashtextextended('staff', 0))")
         assert says(sarah().send("staff/roles", {**HELPER, "name": "One more"})) == CONFLICT

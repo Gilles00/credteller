@@ -20,7 +20,9 @@ from credteller.messages.codes import code_of, token_of
 
 LONGEST_NAME = 40
 _SIGNS = frozenset("'\u2019-.,&()")
-UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0]")
+UNSEEN = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U0001d159\U000e0100-\U000e01ef]"
+)
 _PHONE_NUMBER = re.compile(r"\d(?:[^\w]*\d){4,}")
 _PILE_OF_MARKS = re.compile(r"([\u0300-\u036f]{2})[\u0300-\u036f]+")
 _STOP = re.compile(r"\.(?=\S)")
