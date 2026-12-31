@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 
+from credteller.accounts import staff as staff_api
 from tests.test_messages import Company, work
 from tests.test_sign_in import Browser, _no_leaks, _no_messages, post
 from tests.test_users import Admin, SignedIn, _no_notices, ids, says
@@ -140,6 +141,9 @@ def test_nobody_else_does_anything_here(
             assert says(browser.send(path, body)) == refusal, (who, path)
     for path, body in everything:
         assert says(sarah().send(path, body, **{"Sec-Fetch-Site": "cross-site"})) == NOT_ALLOWED, path
+    for origin in ("http://localhost:3000", "http://localhost:3001"):
+        for path, body in everything:
+            assert says(sarah().send(path, body, Origin=origin)) == NOT_ALLOWED, (origin, path)
     assert Browser().get("/v1/staff/users").status_code == 401
     assert admin_db.execute("select count(*) from audit.entry").fetchone() == before
 
@@ -200,6 +204,19 @@ def test_one_person_gets_five_in_a_day(isaac: str, new: dict[str, object]) -> No
     assert [sarah().send(again, {"email": ISAAC}).status_code for _ in range(5)] == [204] * 4 + [429]
     assert sarah().send(f"{again}/cancel").status_code == 204
     assert sarah().send("staff/users", new).status_code == 429, "also when they are added anew"
+
+
+def test_one_inbox_is_one_person(new: dict[str, object]) -> None:
+    many = [sarah().send("staff/users", {**new, "email": f"isaac+{n}@example.com"}).status_code for n in range(6)]
+    assert many == [201] * 5 + [429]
+
+
+def test_one_main_admin_sends_only_so_many(new: dict[str, object], peace: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(staff_api, "EMAILS", staff_api.Limit("staff_emails", per_address=600, per_user=2, seconds=60))
+    many = [sarah().send("staff/users", {**new, "email": f"{n}@example.com"}).status_code for n in range(3)]
+    assert many == [201, 201, 429]
+    assert sarah().send(f"staff/users/{peace}/turn-off", {"reason": "x"}).status_code == 204, "this always works"
+    assert sarah().send(f"staff/users/{peace}/turn-on", {"reason": "x"}).status_code == 429
 
 
 def test_who_is_invited_joins_and_the_old_link_does_not_work(isaac: str, post: Company, admin_db: Admin) -> None:
@@ -291,6 +308,20 @@ def test_access_off_and_on(peace: str, post: Company) -> None:
     assert says(SignedIn("Peace Akello").get("/v1/staff/me")) == NOT_SIGNED_IN, "and signs in anew"
 
 
+def test_every_change_of_a_day_reaches_them(
+    peace: str, viewer: dict[str, object], post: Company, admin_db: Admin
+) -> None:
+    here = f"staff/users/{peace}"
+    support = {**viewer, "role": ids(admin_db, "staff_role", "Support")}
+    for role in (viewer, support, viewer):
+        assert sarah().send(f"{here}/role", role).status_code == 204
+    for path, expected in (("turn-off", 204), ("turn-on", 204), ("turn-off", 204), ("turn-on", 429)):
+        assert sarah().send(f"{here}/{path}", {"reason": "x"}).status_code == expected
+    assert sarah().send(f"{here}/role", support).status_code == 429
+    assert last_email(post)[1] == "Your access to CredTeller is off"
+    assert [to for to, _ in post.got] == ["peace@example.com"] * 6
+
+
 def test_nobody_changes_themselves(viewer: dict[str, object], admin_db: Admin) -> None:
     here = f"staff/users/{ids(admin_db, 'staff_user', 'Sarah Nambi')}"
     assert says(sarah().send(f"{here}/role", viewer)) == CONFLICT
@@ -298,7 +329,7 @@ def test_nobody_changes_themselves(viewer: dict[str, object], admin_db: Admin) -
     assert sarah().get("/v1/staff/me").json()["is_main_admin"] is True
 
 
-@pytest.mark.parametrize("reason", [None, "", "   ", "x" * 501])
+@pytest.mark.parametrize("reason", [None, "", "   ", "x" * 501, "\u200b", "\u202egnorw", "..."])
 def test_nothing_without_a_reason(peace: str, viewer: dict[str, object], reason: object) -> None:
     for path, body in (("role", viewer), ("turn-off", {}), ("turn-on", {})):
         answer = sarah().send(f"staff/users/{peace}/{path}", {**body, "reason": reason})

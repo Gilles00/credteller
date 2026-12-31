@@ -644,7 +644,7 @@ paths:
       tags: [staff]
       summary: Give a member of staff another role
       description: >-
-        For a main admin only, who is asked again first: NOT_CONFIRMED. They are signed out everywhere at once, and get an email that does not say why. Who is off stays off, and gets none.
+        For a main admin only, who is asked again first: NOT_CONFIRMED. They are signed out everywhere at once, and get an email that does not say why. Who is off stays off, and gets none. This and turning on together count: 4 for one person in a day.
       security: [{ session: [] }]
       parameters:
         - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
@@ -720,7 +720,7 @@ paths:
       tags: [staff]
       summary: Turn the access of a member of staff on again
       description: >-
-        For a main admin only, who is asked again first: NOT_CONFIRMED. They have the role of before, sign in anew, and get an email.
+        For a main admin only, who is asked again first: NOT_CONFIRMED. They have the role that they have now, sign in anew, and get an email. Another role and this one together count: 4 for one person in a day.
       security: [{ session: [] }]
       parameters:
         - { name: id, in: path, required: true, description: The one of this member of staff, schema: { type: string, format: uuid } }
