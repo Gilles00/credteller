@@ -385,8 +385,8 @@ export type WhatWasDone = {
   readonly lines: readonly {
     readonly id: string;
     readonly at: string;
-    /** The name of who did it */
-    readonly who: string;
+    /** The name of who did it. Null: this person can't know it */
+    readonly who: string | null;
     readonly action: LenderAction;
     readonly about: LineAbout;
     readonly old: LineValues;
@@ -406,8 +406,8 @@ export type StaffAuditLog = {
   readonly lines: readonly {
     readonly id: string;
     readonly at: string;
-    /** The name of who did it */
-    readonly who: string;
+    /** The name of who did it. Null: this person can't know it */
+    readonly who: string | null;
     readonly action: StaffAction;
     readonly about: LineAbout;
     readonly old: LineValues;

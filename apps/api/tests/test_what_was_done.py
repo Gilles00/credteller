@@ -266,6 +266,55 @@ def test_a_viewer_reads_the_log_and_opens_nobody(admin_db: Admin) -> None:
     assert line["about"] == {"name": "Peace Akello", "opens": None}
 
 
+def test_only_a_main_admin_reads_where_a_link_went(admin_db: Admin) -> None:
+    peace = ids(admin_db, "staff_user", "Peace Akello")
+    for action, old, new in (
+        ("staff_invited", None, '{"name": "Peace Akello", "email": "peace@example.com", "role": "Viewer"}'),
+        ("staff_invited_again", '{"email": "peace@example.com"}', '{"email": "akello@example.com"}'),
+    ):
+        admin_db.execute(
+            "insert into audit.entry (staff_user_id, action, about_id, old, new)"
+            " select id, %s, %s, %s::jsonb, %s::jsonb from app.staff_user where name = 'Sarah Nambi'",
+            (action, peace, old, new),
+        )
+    again, invited = sorted(asked(SignedIn("Sarah Nambi"), LOG)["lines"], key=lambda line: len(line["new"]))
+    assert (again["old"], again["new"]) == ({"email": "peace@example.com"}, {"email": "akello@example.com"})
+    assert invited["new"] == {"name": "Peace Akello", "role": "Viewer"}
+    admin_db.execute(
+        "update app.staff_user set role_id = (select id from app.staff_role where name = 'Viewer') where id = %s",
+        (peace,),
+    )
+    admin_db.execute(SIGNED_IN, (token_hash(token_of("Peace Akello")), None, "Peace Akello"))
+    viewer = SignedIn("Peace Akello").get(LOG)
+    assert len(viewer.json()["lines"]) == 2
+    assert b"@" not in viewer.content
+
+
+def test_a_line_by_staff_has_no_name_for_a_lender_and_breaks_nothing(admin_db: Admin) -> None:
+    staff = ids(admin_db, "staff_user", "Sarah Nambi")
+    put(admin_db, "by the owner")
+    admin_db.execute(
+        "insert into audit.entry (company_id, staff_user_id, action, about_id, reason)"
+        " values (%s, %s, 'sample_at_branch', %s, 'by staff')",
+        (KATO, staff, KATO),
+    )
+    found = asked(SignedIn())
+    assert {(line["who"], line["reason"]) for line in found["lines"]} == {
+        ("Brian Kato", "by the owner"),
+        (None, "by staff"),
+    }
+
+
+def test_the_mark_of_the_other_kind_of_people_is_unknown(admin_db: Admin) -> None:
+    lender = put(admin_db, "of a lender")
+    sarah = ids(admin_db, "staff_user", "Sarah Nambi")
+    [(staff,)] = admin_db.execute(
+        _LINE, (None, None, None, None, "Sarah Nambi", "staff_joined", sarah, None)
+    ).fetchall()
+    assert says(SignedIn("Sarah Nambi").get(LOG, {"after": lender})) == NOT_FOUND
+    assert says(SignedIn().get(HERE, {"after": str(staff)})) == NOT_FOUND
+
+
 def test_the_internet_address_is_not_sent(admin_db: Admin) -> None:
     put(admin_db, "x")
     [line] = asked(SignedIn())["lines"]

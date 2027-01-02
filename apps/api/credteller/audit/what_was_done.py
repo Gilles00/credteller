@@ -80,6 +80,7 @@ STAFF_KINDS: Mapping[str, frozenset[StaffLines]] = {
     "staff_role_taken_away": _STAFF_USERS,
 }
 # The only lines where the page shows an email: which address the new link went to. The others have a name.
+# Only for who is in charge, because nobody else opens the page with the emails.
 _WITH_EMAIL = frozenset({"user_invited_again", "staff_invited_again"})
 
 # Lines of one moment have an order too, by their id. So a page goes on exactly where the one before it stopped.
@@ -112,7 +113,7 @@ class AboutSerializer(serializers.Serializer[object]):
 class LineSerializer(serializers.Serializer[object]):
     id = serializers.UUIDField()
     at = serializers.DateTimeField()
-    who = serializers.CharField()
+    who = serializers.CharField(allow_null=True)
     about = AboutSerializer()
     old = serializers.DictField()
     new = serializers.DictField()
@@ -182,23 +183,24 @@ def _page(given: Mapping[str, Any], kinds: Mapping[str, frozenset[Any]]) -> tupl
     return lines, lines[-1][0] if len(found) > many else None
 
 
-def _values(text: str | None, action: str) -> dict[str, object]:
+def _values(text: str | None, *, with_email: bool) -> dict[str, object]:
     values: dict[str, object] = json.loads(text) if text else {}
-    if action not in _WITH_EMAIL:
+    if not with_email:
         values.pop("email", None)
     return values
 
 
-def _shown(lines: Iterable[Line], names: Names) -> list[Mapping[str, object]]:
+def _shown(lines: Iterable[Line], names: Names, *, in_charge: bool) -> list[Mapping[str, object]]:
     shown: list[Mapping[str, object]] = []
     for number, at, who, action, about, old_text, new_text, reason in lines:
-        old, new = _values(old_text, action), _values(new_text, action)
+        with_email = in_charge and action in _WITH_EMAIL
+        old, new = (_values(text, with_email=with_email) for text in (old_text, new_text))
         name, can_open = names.get(about, (None, False))
         shown.append(
             {
                 "id": number,
                 "at": at,
-                "who": names[who][0],
+                "who": names.get(who, (None, False))[0],
                 "action": action,
                 # What the line itself says comes first: it may have another name today, or be gone.
                 "about": {"name": old.get("name", new.get("name", name)), "opens": about if can_open else None},
@@ -226,7 +228,7 @@ class WhatWasDoneView(ApiView):
     def get(self, request: Request) -> Response:
         lines, following = _page(_asked(AskWhatWasDoneSerializer, request), LENDER_KINDS)
         names = {number: (name, can_open) for number, name, can_open in execute(_NAMES, ([line[0] for line in lines],))}
-        return Response({"lines": _shown(lines, names), "next": following})
+        return Response({"lines": _shown(lines, names, in_charge=self.person.in_charge), "next": following})
 
 
 class AuditLogView(ApiView):
@@ -244,7 +246,7 @@ class AuditLogView(ApiView):
         return Response(
             {
                 "people": [{"id": number, "name": name} for number, name, is_person, _ in everyone if is_person],
-                "lines": _shown(lines, names),
+                "lines": _shown(lines, names, in_charge=self.person.in_charge),
                 "next": following,
             }
         )

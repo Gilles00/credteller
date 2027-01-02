@@ -2480,7 +2480,7 @@ components:
             properties:
               id: { type: string, format: uuid }
               at: { type: string, format: date-time }
-              who: { type: string, description: The name of who did it }
+              who: { type: [string, 'null'], description: 'The name of who did it. Null: this person can''t know it' }
               action: { $ref: '#/components/schemas/LenderAction' }
               about: { $ref: '#/components/schemas/LineAbout' }
               old: { $ref: '#/components/schemas/LineValues' }
@@ -2508,7 +2508,7 @@ components:
             properties:
               id: { type: string, format: uuid }
               at: { type: string, format: date-time }
-              who: { type: string, description: The name of who did it }
+              who: { type: [string, 'null'], description: 'The name of who did it. Null: this person can''t know it' }
               action: { $ref: '#/components/schemas/StaffAction' }
               about: { $ref: '#/components/schemas/LineAbout' }
               old: { $ref: '#/components/schemas/LineValues' }
