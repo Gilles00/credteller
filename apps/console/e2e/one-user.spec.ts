@@ -47,6 +47,7 @@ test('a main admin sees what someone can do, and their details', async ({ page }
   await expect(page.getByText('Password and a code')).toBeVisible();
   await expect(page.getByText('Joined', { exact: true })).toBeVisible();
   await expect(page.getByText('something_new')).toHaveCount(0);
+  await expect(page.getByText('Changed something')).toBeVisible();
   if (!isPhone(page)) {
     await expect(page.getByText('Verification officer · added Mon 3 Nov 2025 by Sarah Nambi')).toBeVisible();
   }

@@ -1,5 +1,6 @@
 // The words for each kind of line in the record of a lender. A new kind in the contract doesn't compile without them.
-import type { LenderAccess, LenderAction, LineValues, WhatWasDone } from '@credteller/api-client';
+import type { LenderAction, LineValues, WhatWasDone } from '@credteller/api-client';
+import { change, levels, renamed, textIn } from '@credteller/core/lines';
 
 import type { Me } from '../../me.ts';
 import { PAGES } from '../../pages.ts';
@@ -7,8 +8,6 @@ import { ROLES } from '../users-and-roles.tsx';
 import { FEATURES, everyBranchInside, levelOf } from '../users/user-words.ts';
 
 export type Line = WhatWasDone['lines'][number];
-type Value = LineValues[string] | undefined;
-
 const WHAT: Readonly<Record<LenderAction, string>> = {
   user_invited: 'Added a user',
   user_invited_again: 'Sent an invitation again',
@@ -40,8 +39,6 @@ export function pageOf({ action, about }: Line): string | undefined {
   return `${action.startsWith('role_') ? ROLES : PAGES.users.href}/${about.opens}`;
 }
 
-const text = (value: Value): string | undefined => (typeof value === 'string' ? value : undefined);
-
 /** "Mbarara, Ishaka", "both branches", or how many when there were too many to name. */
 function branchesIn({ branches, branch_count: count }: LineValues, me: Me): string | undefined {
   if (branches === 'all') return everyBranchInside(me);
@@ -49,36 +46,15 @@ function branchesIn({ branches, branch_count: count }: LineValues, me: Me): stri
   return typeof count === 'number' ? `${String(count)} branches` : undefined;
 }
 
-/** "role Cashier → Accountant", or only what it became. */
-function change(name: string, before: string | undefined, after: string | undefined): string[] {
-  if (before === after || after === undefined) return [];
-  return [before === undefined ? after : `${name} ${before} → ${after}`];
-}
-
-const isLevel = (value: Value): value is LenderAccess[keyof LenderAccess] =>
-  value === 'no' || value === 'see' || value === 'change';
-
-/** "Reports: no access → can see" */
-const levels = (old: LineValues, now: LineValues): string[] =>
-  FEATURES.flatMap(({ feature, name }) => {
-    const [before, after] = [old[feature], now[feature]];
-    if (!isLevel(before) || !isLevel(after) || before === after) return [];
-    const [was, is] = [before, after].map((level) => levelOf(feature, level).label.toLowerCase());
-    return [`${name}: ${was ?? ''} → ${is ?? ''}`];
-  });
-
 /** What stands after the name: what changed, and why. */
 export function detailsOf({ action, old, new: now, reason }: Line, me: Me): string[] {
-  const renamed = text(old.name) !== undefined && text(now.name) !== undefined && old.name !== now.name;
-  const device =
-    action === 'user_phone_signed_out' ? [text(old.device) ?? text(now.device) ?? 'a phone or computer'] : [];
   return [
-    ...(renamed ? [`now called ${text(now.name) ?? ''}`] : []),
-    ...change('role', text(old.role), text(now.role)),
+    ...renamed(old, now),
+    ...change('role', textIn(old, 'role'), textIn(now, 'role')),
     ...change('branch', branchesIn(old, me), branchesIn(now, me)),
-    ...change('email', text(old.email), text(now.email)),
-    ...(action === 'role_changed' ? levels(old, now) : []),
-    ...device,
+    ...change('email', textIn(old, 'email'), textIn(now, 'email')),
+    ...(action === 'role_changed' ? levels(FEATURES, old, now, (level, feature) => levelOf(feature, level).label) : []),
+    ...(action === 'user_phone_signed_out' ? [textIn(old, 'device') ?? 'a phone or computer'] : []),
     ...(reason === null ? [] : [reason]),
   ];
 }

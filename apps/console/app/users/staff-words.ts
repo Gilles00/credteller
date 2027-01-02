@@ -44,7 +44,7 @@ const WORDS: Readonly<Record<Feature, Words>> = {
 const ORDER = Object.keys(WORDS) as Feature[];
 export const FEATURES = ORDER.map((feature) => ({ feature, name: WORDS[feature].name }));
 
-const RIGHTS: Readonly<Record<StaffRight, string>> = {
+export const RIGHTS: Readonly<Record<StaffRight, string>> = {
   see_full_nin: 'see a full NIN',
   suspend_lender: 'suspend a lender',
   turn_network_off: 'turn the network off',
@@ -142,26 +142,6 @@ export function whatChanges(first: string, before: Role, after: Role): string {
 /** The rights that are given one by one, for the page of a user (31). Only those of the role: 31 draws none for a role without. */
 export const rightsOf = ({ rights }: Pick<StaffRole, 'rights'>): string[] =>
   ALL_RIGHTS.filter((right) => rights.includes(right)).map((right) => capital(RIGHTS[right]));
-
-// What someone did, by the name in the record. M1.7b brings the words for all of them, with who or what it was about.
-export const DID: Readonly<Record<string, string>> = {
-  staff_joined: 'Joined',
-  staff_new_password: 'Chose a new password',
-  staff_new_app: 'Set up an authenticator app',
-  staff_other_phone: 'Moved the app to another phone',
-  staff_new_codes: 'Made new codes for a lost phone',
-  staff_app_taken_away: 'Took an authenticator app away',
-  staff_may_choose_password: 'Was allowed to choose a new password',
-  staff_invited: 'Added a user',
-  staff_invited_again: 'Sent an invitation again',
-  staff_invitation_cancelled: 'Cancelled an invitation',
-  staff_role_changed: "Changed a user's role",
-  staff_role_made: 'Made a role',
-  staff_role_edited: 'Changed a role',
-  staff_role_taken_away: 'Took a role away',
-  staff_turned_off: "Turned off a user's access",
-  staff_turned_on: "Turned on a user's access",
-};
 
 /** The tag of a member of staff. */
 export function statusOf({ status, invitation }: Pick<StaffUser, 'status' | 'invitation'>): Status {

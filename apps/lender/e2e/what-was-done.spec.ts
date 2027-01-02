@@ -73,6 +73,7 @@ test('the owner reads who did what, and a line leads to the user or the role', a
     }),
     line('user_turned_off', { reason: 'Left the business' }),
     line('user_phone_signed_out', { old: { device: null } }),
+    line('user_phone_signed_out', { old: { device: 'Chrome on Android' } }),
     line('user_invited_again', {
       about: { name: null, opens: null },
       old: { email: 'alan@example.com' },
@@ -89,6 +90,7 @@ test('the owner reads who did what, and a line leads to the user or the role', a
     ['Changed a role', 'Collector · now called Field officer'],
     ["Turned off a user's access", 'Patience Atuhaire · Left the business'],
     ['Signed out a phone', 'Patience Atuhaire · a phone or computer'],
+    ['Signed out a phone', 'Patience Atuhaire · Chrome on Android'],
     ['Sent an invitation again', 'email alan@example.com → allan@example.com'],
   ] as const;
   await expect(rows(page)).toHaveCount(lines.length);
@@ -98,10 +100,10 @@ test('the owner reads who did what, and a line leads to the user or the role', a
     await expect(rows(page).nth(at)).toContainText('Brian Kato');
   }
   // Who did it themselves isn't named twice.
-  const joined = await rows(page).nth(6).innerText();
+  const joined = await rows(page).nth(7).innerText();
   expect(joined.split('Patience Atuhaire')).toHaveLength(2);
   await expect(button(page, 'Show more')).toHaveCount(0);
-  await expect(rows(page).nth(5).getByRole('link')).toHaveCount(0);
+  await expect(rows(page).nth(6).getByRole('link')).toHaveCount(0);
   await expect(rows(page).nth(1).getByRole('link')).toHaveAttribute('href', `/settings/roles/${ROLE.opens}`);
   await expect(rows(page).nth(0).getByRole('link')).toHaveAttribute('href', `/settings/users/${PATIENCE.opens}`);
   if (isPhone(page)) await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/settings');
