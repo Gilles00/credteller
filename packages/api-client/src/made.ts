@@ -324,6 +324,100 @@ export type LenderAccess = {
   readonly billing: Level;
 };
 
+export const LenderActionValues = [
+  'user_invited',
+  'user_invited_again',
+  'user_invitation_cancelled',
+  'user_joined',
+  'user_new_password',
+  'user_changed',
+  'user_turned_off',
+  'user_turned_on',
+  'user_phone_signed_out',
+  'role_made',
+  'role_changed',
+  'role_taken_away',
+] as const;
+/** Each kind of line about a lender. A client has words for one that it doesn't know */
+export type LenderAction = (typeof LenderActionValues)[number];
+
+export const LenderLinesValues = ['cancelled_or_changed', 'users'] as const;
+/** The chips of What was done */
+export type LenderLines = (typeof LenderLinesValues)[number];
+
+export const StaffActionValues = [
+  'staff_invited',
+  'staff_invited_again',
+  'staff_invitation_cancelled',
+  'staff_joined',
+  'staff_new_password',
+  'staff_may_choose_password',
+  'staff_new_app',
+  'staff_app_taken_away',
+  'staff_other_phone',
+  'staff_new_codes',
+  'staff_role_changed',
+  'staff_turned_off',
+  'staff_turned_on',
+  'staff_role_made',
+  'staff_role_edited',
+  'staff_role_taken_away',
+] as const;
+/** Each kind of line about CredTeller's staff. A client has words for one that it doesn't know */
+export type StaffAction = (typeof StaffActionValues)[number];
+
+export const StaffLinesValues = ['users'] as const;
+/** The chips of the audit log */
+export type StaffLines = (typeof StaffLinesValues)[number];
+
+/** Whom or what a line is about */
+export type LineAbout = {
+  /** As it was called then, when the line says so. Null: it has no name any more */
+  readonly name: string | null;
+  /** The id of its page. Null: there is none, or not for this person */
+  readonly opens: string | null;
+};
+
+/** The fields that changed, by their names in the record, such as role. An email is only there when an invitation was sent again */
+export type LineValues = Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
+
+export type WhatWasDone = {
+  readonly lines: readonly {
+    readonly id: string;
+    readonly at: string;
+    /** The name of who did it */
+    readonly who: string;
+    readonly action: LenderAction;
+    readonly about: LineAbout;
+    readonly old: LineValues;
+    readonly new: LineValues;
+    readonly reason: string | null;
+  }[];
+  /** The mark for the next page. Null: this is the last one */
+  readonly next: string | null;
+};
+
+export type StaffAuditLog = {
+  /** Everyone of the staff, for the search */
+  readonly people: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
+  readonly lines: readonly {
+    readonly id: string;
+    readonly at: string;
+    /** The name of who did it */
+    readonly who: string;
+    readonly action: StaffAction;
+    readonly about: LineAbout;
+    readonly old: LineValues;
+    readonly new: LineValues;
+    readonly reason: string | null;
+  }[];
+  /** The mark for the next page. Null: this is the last one */
+  readonly next: string | null;
+};
+
 export type StaffMe = {
   /** Of this member of staff. When it is another one than before, an app loads anew and keeps nothing */
   readonly id: string;
@@ -689,6 +783,20 @@ export interface Calls {
     readonly key: string;
     readonly answer: undefined;
   };
+  /** What was done in the business, the newest first */
+  readonly whatWasDone: {
+    readonly query?: {
+      /** The mark for the next page: `next` of the page before. New lines come in above it, so none is missing or there twice */
+      readonly after?: string;
+      /** How many lines at most */
+      readonly lines?: number;
+      /** One chip of the page. Without it, everything */
+      readonly only?: LenderLines;
+      /** Only what was done at this branch. Nothing for one that isn't theirs */
+      readonly branch?: string;
+    };
+    readonly answer: WhatWasDone;
+  };
   /** Who of CredTeller's staff is signed in, and what they may do */
   readonly staffMe: {
     readonly answer: StaffMe;
@@ -829,6 +937,20 @@ export interface Calls {
     readonly key: string;
     readonly answer: undefined;
   };
+  /** What CredTeller's staff did, the newest first */
+  readonly staffAuditLog: {
+    readonly query?: {
+      /** The mark for the next page: `next` of the page before. New lines come in above it, so none is missing or there twice */
+      readonly after?: string;
+      /** How many lines at most */
+      readonly lines?: number;
+      /** One chip of the page. Without it, everything */
+      readonly only?: StaffLines;
+      /** Only what these people did, or what was about them: each is one of `people`. What someone types in the search stays in their browser */
+      readonly person?: readonly string[];
+    };
+    readonly answer: StaffAuditLog;
+  };
   /** Staff sign out on this computer */
   readonly staffSignOut: {
     readonly answer: undefined;
@@ -966,6 +1088,7 @@ export const ADDRESSES = {
   signOutPhone: ['POST', '/users/{id}/phones/{phone}/sign-out'],
   inviteAgain: ['POST', '/users/{id}/invitation'],
   cancelInvitation: ['POST', '/users/{id}/invitation/cancel'],
+  whatWasDone: ['GET', '/what-was-done'],
   staffMe: ['GET', '/staff/me'],
   myApp: ['GET', '/staff/me/app'],
   otherPhone: ['POST', '/staff/me/app/other-phone'],
@@ -984,6 +1107,7 @@ export const ADDRESSES = {
   makeStaffRole: ['POST', '/staff/roles'],
   saveStaffRole: ['POST', '/staff/roles/{id}'],
   takeStaffRoleAway: ['POST', '/staff/roles/{id}/take-away'],
+  staffAuditLog: ['GET', '/staff/audit-log'],
   staffSignOut: ['POST', '/staff/sign-out'],
   signIn: ['POST', '/sign-in'],
   signInCode: ['POST', '/sign-in/code'],

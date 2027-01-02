@@ -541,6 +541,46 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /what-was-done:
+    get:
+      operationId: whatWasDone
+      tags: [users]
+      summary: What was done in the business, the newest first
+      description: >-
+        For the owner, who sees everything, and for who can approve loans: they see what was done at the branches where they work.
+        A line never changes, and is never taken away.
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/AfterLine' }
+        - { $ref: '#/components/parameters/HowManyLines' }
+        - name: only
+          in: query
+          description: One chip of the page. Without it, everything
+          schema: { $ref: '#/components/schemas/LenderLines' }
+        - name: branch
+          in: query
+          description: Only what was done at this branch. Nothing for one that isn't theirs
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WhatWasDone' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404':
+          description: NOT_FOUND. `after` is no line that this person can see
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Something in the address is wrong or unknown
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /staff/me:
     get:
       operationId: staffMe
@@ -1094,6 +1134,47 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422':
           description: The reason is missing or wrong
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /staff/audit-log:
+    get:
+      operationId: staffAuditLog
+      tags: [staff]
+      summary: What CredTeller's staff did, the newest first
+      description: >-
+        For who can see the audit log. A line never changes, and is never taken away.
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/AfterLine' }
+        - { $ref: '#/components/parameters/HowManyLines' }
+        - name: only
+          in: query
+          description: One chip of the page. Without it, everything
+          schema: { $ref: '#/components/schemas/StaffLines' }
+        - name: person
+          in: query
+          description: >-
+            Only what these people did, or what was about them: each is one of `people`. What someone types in the search stays in their
+            browser
+          schema: { type: array, minItems: 1, maxItems: 30, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAuditLog' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404':
+          description: NOT_FOUND. `after` is no line that this person can see
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Something in the address is wrong or unknown
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1839,6 +1920,17 @@ components:
         answer and changes nothing the second time. Without a UUID: BAD_REQUEST. The key of another request: CONFLICT.
         After an error nothing was kept, and the same key can be used again.
       schema: { type: string, format: uuid }
+    AfterLine:
+      name: after
+      in: query
+      description: >-
+        The mark for the next page: `next` of the page before. New lines come in above it, so none is missing or there twice
+      schema: { type: string, format: uuid }
+    HowManyLines:
+      name: lines
+      in: query
+      description: How many lines at most
+      schema: { type: integer, minimum: 1, maximum: 500, default: 50 }
   responses:
     NotSignedIn:
       description: Nobody is signed in, or not any more
@@ -2318,6 +2410,111 @@ components:
         reports: { $ref: '#/components/schemas/Level' }
         loan_settings: { $ref: '#/components/schemas/Level' }
         billing: { $ref: '#/components/schemas/Level' }
+    LenderAction:
+      type: string
+      description: Each kind of line about a lender. A client has words for one that it doesn't know
+      enum:
+        - user_invited
+        - user_invited_again
+        - user_invitation_cancelled
+        - user_joined
+        - user_new_password
+        - user_changed
+        - user_turned_off
+        - user_turned_on
+        - user_phone_signed_out
+        - role_made
+        - role_changed
+        - role_taken_away
+    LenderLines:
+      type: string
+      description: The chips of What was done
+      enum: [cancelled_or_changed, users]
+    StaffAction:
+      type: string
+      description: Each kind of line about CredTeller's staff. A client has words for one that it doesn't know
+      enum:
+        - staff_invited
+        - staff_invited_again
+        - staff_invitation_cancelled
+        - staff_joined
+        - staff_new_password
+        - staff_may_choose_password
+        - staff_new_app
+        - staff_app_taken_away
+        - staff_other_phone
+        - staff_new_codes
+        - staff_role_changed
+        - staff_turned_off
+        - staff_turned_on
+        - staff_role_made
+        - staff_role_edited
+        - staff_role_taken_away
+    StaffLines:
+      type: string
+      description: The chips of the audit log
+      enum: [users]
+    LineAbout:
+      type: object
+      description: Whom or what a line is about
+      required: [name, opens]
+      properties:
+        name: { type: [string, 'null'], description: 'As it was called then, when the line says so. Null: it has no name any more' }
+        opens: { type: [string, 'null'], format: uuid, description: 'The id of its page. Null: there is none, or not for this person' }
+    LineValues:
+      type: object
+      description: >-
+        The fields that changed, by their names in the record, such as role. An email is only there when an invitation was sent again
+      additionalProperties:
+        type: [string, integer, boolean, array, 'null']
+        items: { type: string }
+    WhatWasDone:
+      type: object
+      required: [lines, next]
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, at, who, action, about, old, new, reason]
+            properties:
+              id: { type: string, format: uuid }
+              at: { type: string, format: date-time }
+              who: { type: string, description: The name of who did it }
+              action: { $ref: '#/components/schemas/LenderAction' }
+              about: { $ref: '#/components/schemas/LineAbout' }
+              old: { $ref: '#/components/schemas/LineValues' }
+              new: { $ref: '#/components/schemas/LineValues' }
+              reason: { type: [string, 'null'] }
+        next: { type: [string, 'null'], format: uuid, description: 'The mark for the next page. Null: this is the last one' }
+    StaffAuditLog:
+      type: object
+      required: [lines, next, people]
+      properties:
+        people:
+          type: array
+          description: Everyone of the staff, for the search
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, at, who, action, about, old, new, reason]
+            properties:
+              id: { type: string, format: uuid }
+              at: { type: string, format: date-time }
+              who: { type: string, description: The name of who did it }
+              action: { $ref: '#/components/schemas/StaffAction' }
+              about: { $ref: '#/components/schemas/LineAbout' }
+              old: { $ref: '#/components/schemas/LineValues' }
+              new: { $ref: '#/components/schemas/LineValues' }
+              reason: { type: [string, 'null'] }
+        next: { type: [string, 'null'], format: uuid, description: 'The mark for the next page. Null: this is the last one' }
     StaffMe:
       type: object
       required: [id, name, role, is_main_admin, main_admin, access, rights]

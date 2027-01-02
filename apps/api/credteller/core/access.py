@@ -67,6 +67,8 @@ class Right(StrEnum):
 class Only(StrEnum):
     SIGNED_IN = "signed_in"  # Everyone who is signed in, whatever their role.
     IN_CHARGE = "in_charge"  # The owner of the lender, or a main admin.
+    # The owner, or a branch manager: who can approve loans. The same as private.sees_branch_record in the database.
+    SEES_RECORD = "sees_record"
 
 
 # There is nothing to change in these, not even for who is in charge. Apart, because both kinds have a "network", and
@@ -122,6 +124,8 @@ class Person:
                 return True
             case Only.IN_CHARGE:
                 return self.in_charge
+            case Only.SEES_RECORD:
+                return self.in_charge or self.levels.get(Feature.APPROVE) is Level.CHANGE
             case Right():
                 return need in self.rights
             case Needs(feature, level):
