@@ -57,6 +57,8 @@ export function SearchField({
         role="searchbox"
         aria-label={label}
         placeholder={label}
+        // A browser on a shared computer keeps no list of whom someone looked for.
+        autoComplete="off"
         className="ct-body-large h-12 w-full rounded-full bg-surface-subtle px-11 text-text-primary placeholder:text-text-secondary disabled:cursor-not-allowed disabled:text-text-disabled [&::-webkit-search-cancel-button]:appearance-none"
         value={text}
         onChange={(event) => {

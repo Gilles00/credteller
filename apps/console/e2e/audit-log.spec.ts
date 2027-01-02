@@ -81,6 +81,7 @@ test('a main admin reads who did what, and a line leads to the user or the role'
     line('staff_invited', { new: { name: PEACE.name, role: 'Finance officer' } }),
     line('staff_new_app', { who: PEACE.name }),
     line('staff_app_taken_away', { about: { name: PEACE.name, opens: null }, reason: 'Lost the phone' }),
+    line('staff_role_made', { about: ROLE, new: { name: 'Support', flags: 'see', rights: ['see_full_nin'] } }),
   ];
   await log(page, () => ({ lines, next: null }));
   await page.goto(HERE);
@@ -93,6 +94,7 @@ test('a main admin reads who did what, and a line leads to the user or the role'
     ['Added a user', 'Peace Akello · Finance officer'],
     ['Set up an authenticator app', isPhone(page) ? 'by Peace Akello' : 'Peace Akello'],
     ['Took an authenticator app away', 'Peace Akello · Lost the phone'],
+    ['Made a role', 'Support · can see a full NIN'],
   ] as const;
   await expect(rows(page)).toHaveCount(said.length);
   for (const [at, [what, details]] of said.entries()) {
@@ -194,6 +196,49 @@ test('the file has every page of what was chosen, and a formula in it is text', 
     ['users', null],
     ['users', first.id],
   ]);
+});
+
+test('the file has only whom the search found, and a second tap makes no second one', async ({ page }) => {
+  const asked = await log(page, () => ({ lines: [line('staff_joined')], next: null }));
+  await page.goto(HERE);
+  await search(page).fill('akello');
+  await expect.poll(() => asked.length).toBe(2);
+  let goOn = (): void => undefined;
+  const held = new Promise<void>((done) => (goOn = done));
+  await page.route(/audit-log\?.*lines=500/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const download = page.waitForEvent('download');
+  await exporting(page).click();
+  await expect(exporting(page)).toHaveAttribute('aria-busy', 'true');
+  await exporting(page).click();
+  goOn();
+  await download;
+  const files = asked.filter((query) => query.includes('lines=500')).map((query) => new URLSearchParams(query));
+  expect(files.map((query) => query.getAll('person'))).toEqual([[PEACE.id]]);
+});
+
+test('who was signed out meanwhile goes to sign in, and the list goes from the screen', async ({ page }) => {
+  await log(page, () => ({ lines: [line('staff_joined')], next: null }));
+  await page.goto(HERE);
+  await expect(rows(page)).toHaveCount(1);
+  await page.route(/audit-log\?.*lines=500/, (route) => route.fulfill(problem(401, 'NOT_SIGNED_IN')));
+  await exporting(page).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await expect(rows(page)).toHaveCount(0);
+});
+
+test('an empty log and an empty search say so, and a list that did not load can be tried again', async ({ page }) => {
+  await log(page, () => ({ lines: [], next: null }));
+  await page.route('**/api/v1/staff/audit-log*', (route) => route.fulfill(problem(403, 'NOT_ALLOWED')), { times: 1 });
+  await page.goto(HERE);
+  await button(page, 'Try again').click();
+  await expect(page.getByRole('heading', { name: 'Nothing yet' })).toBeVisible();
+  await fits(page);
+  await search(page).fill('akello');
+  await expect(page.getByRole('heading', { name: 'Nothing found' })).toBeVisible();
+  await expect(search(page)).toHaveAttribute('autocomplete', 'off');
 });
 
 test('half a file is never saved', async ({ page }) => {

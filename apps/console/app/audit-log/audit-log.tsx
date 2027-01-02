@@ -3,7 +3,7 @@
 import { Clock, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { ShowMore, api, useReadPages, useRead } from '@credteller/account';
+import { ShowMore, api, goToSignIn, useRead, useReadPages } from '@credteller/account';
 import type { Failure, StaffAuditLog, StaffLines } from '@credteller/api-client';
 import { forAFile, dayAndTime } from '@credteller/core/when';
 import { wordsFor } from '@credteller/core/words';
@@ -166,9 +166,15 @@ function LineList({ asked }: { asked: Asked }): ReactNode {
         rows={read.pages.flatMap(({ lines }) => lines)}
         rowKey={({ id }) => id}
         empty={
-          <EmptyList icon={Clock} title="Nothing yet" className="pt-8">
-            Each thing that staff do in this console shows here, with who did it and when.
-          </EmptyList>
+          asked.person ? (
+            <EmptyList icon={Search} title="Nothing found" className="pt-8">
+              Nothing was done by or to who has this name.
+            </EmptyList>
+          ) : (
+            <EmptyList icon={Clock} title="Nothing yet" className="pt-8">
+              Each thing that staff do in this console shows here, with who did it and when.
+            </EmptyList>
+          )
         }
         phoneRow={(line) => ({
           title: whatOf(line.action),
@@ -222,6 +228,10 @@ function Export({ typed, only, onFailure }: SearchProps & { onFailure: (failure?
     setBusy(true);
     onFailure(undefined);
     const answer = await readAll(what);
+    if (!answer.ok && answer.code === 'NOT_SIGNED_IN') {
+      goToSignIn(); // Nothing of the list stays on the screen.
+      return;
+    }
     setBusy(false);
     if (answer.ok) save(`audit-log-${forAFile(new Date().toISOString()).slice(0, 10)}.csv`, fileOf(answer.data));
     else onFailure(answer);

@@ -65,6 +65,12 @@ function rights(old: LineValues, now: LineValues): string[] {
   });
 }
 
+/** "can see a full NIN", for a role that is new. */
+const rightsIn = ({ rights: all }: LineValues): string[] =>
+  (Object.keys(RIGHTS) as StaffRight[]).flatMap((right) =>
+    Array.isArray(all) && all.includes(right) ? [`can ${RIGHTS[right]}`] : [],
+  );
+
 /** What stands after the name: what changed, and why. */
 export function detailsOf({ action, old, new: now, reason }: Line): string[] {
   return [
@@ -74,6 +80,7 @@ export function detailsOf({ action, old, new: now, reason }: Line): string[] {
     ...(action === 'staff_role_edited'
       ? [...levels(FEATURES, old, now, (level) => levelOf(level).label), ...rights(old, now)]
       : []),
+    ...(action === 'staff_role_made' ? rightsIn(now) : []),
     ...(reason === null ? [] : [reason]),
   ];
 }

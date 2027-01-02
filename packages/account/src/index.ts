@@ -5,7 +5,7 @@ export { AlwaysAnew } from './always-anew.tsx';
 export { api } from './api.ts';
 export { useChosenPassword, type ChosenPassword } from './chosen-password.tsx';
 export { useConfirm, type Confirm, type ConfirmCalls } from './confirm.tsx';
-export { DataProvider, useForget, useRead, useReadPages, type Read, type ReadPages } from './data.tsx';
+export { DataProvider, goToSignIn, useForget, useRead, useReadPages, type Read, type ReadPages } from './data.tsx';
 export { ForgotPassword } from './forgot-password.tsx';
 export { invitedStatus, whatHappened, type Invitation, type Status } from './invitation.ts';
 export type { Kind } from './kind.ts';

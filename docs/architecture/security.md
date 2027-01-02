@@ -24,7 +24,7 @@ attacks on systems like this come from people who have an account, so the rules 
 | **Paying once, getting twice** | Each payment, check, repayment and SMS has one id and is counted once, with the row locked | M4 to M9 |
 | **A dangerous file** | Type by content, size, a clean copy, random names, private buckets, links that end | M2 |
 | **A body that breaks the code behind it**: nested without end, half characters, another encoding, a very long list | One reader for all JSON refuses the first two and reads only UTF-8 (`credteller/core/parsers.py`). A list is a `ShortList`, which counts before it looks (`credteller/core/fields.py`), and an endpoint for something small says how small (`most_bytes`) | Now, a rule for review |
-| **A formula in a spreadsheet** | Written as text in what we make, never run in what we read | M10, M13 |
+| **A formula in a spreadsheet** | Written as text in what we make (`packages/core/src/csv.ts`), never run in what we read | Now; the other files M10, M13 |
 | **The server opening an address someone gave it** (SSRF) | The API never opens an address that a user typed. Map links are only shown | Now, a rule for review |
 | **A secret in the code** | Gitleaks reads every commit; GitHub refuses a push with a known kind of key; only names of settings are in the repository; development needs no secret at all | Now |
 | **Reading the public code to find a weak place** | Nothing depends on the code being unknown. The specification, CodeQL's results and every secret are not public. Strangers can't push, merge or start a check | Now |
