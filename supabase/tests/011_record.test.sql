@@ -78,7 +78,7 @@ select set_config('ct.visitor', a, true), pg_temp.other(pg_temp.writes('null')) 
 select results_eq($$select ip from audit.entry where company_id = pg_temp.id('02') order by ip$$,
   array['203.0.113.9', '2001:db8:1:2::/64']::inet[], 'the internet address of the request is in it');
 select set_config('ct.visitor', '', true);
-select is(pg_temp.owner('select count(ip) from audit.entry'), '0', 'and another lender doesn''t see it');
+select is(pg_temp.owner(format('select count(*) from audit.entry where company_id = %L', pg_temp.id('02'))), '0', 'and another lender doesn''t see that line');
 
 -- What can't get in.
 select is(pg_temp.owner(pg_temp.writes(format('%L', bad))), 'NOT_A_NAMED_FIELD', format('not %s', bad))

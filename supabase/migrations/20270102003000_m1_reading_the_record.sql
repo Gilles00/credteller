@@ -16,16 +16,38 @@ create policy branch_manager on audit.entry for select to ct_lender
   using (company_id = (select private.company_id()) and (select private.sees_branch_record())
     and branch_id in (select private.my_branches()));
 
--- The names of the users and roles in a lender's lines, and whether this person can open their page. Who is gone has none.
-create function private.names_in_record(p_ids uuid[]) returns table (id uuid, name text, can_open boolean)
+-- So a command can't give them a branch by mistake.
+create function private.check_branch_of_line() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if (select k.about in ('user', 'role') from audit.kind k where k.action = new.action) then
+    raise exception using errcode = '22023', message = 'NOT_ABOUT_A_BRANCH';
+  end if;
+  return new;
+end;
+$$;
+create trigger branch_of_line before insert on audit.entry
+  for each row when (new.branch_id is not null) execute function private.check_branch_of_line();
+
+-- Everything but the internet address: no page shows it, so nobody can ask for it.
+revoke select on audit.entry from ct_lender, ct_staff;
+grant select (id, at, company_id, branch_id, user_id, staff_user_id, action, about_id, old, new, reason) on audit.entry to ct_lender, ct_staff;
+
+-- The names of the users and roles in these lines, and whether this person can open their page. Only from lines that they can
+-- read, as the two rules above say. Who is gone has no name.
+create function private.names_in_record(p_lines uuid[]) returns table (id uuid, name text, can_open boolean)
 language sql stable security definer set search_path = ''
 as $$
-  with reader as (select private.company_id() as company, private.is_owner() as owner
-    where private.is_owner() or private.sees_branch_record())
+  with reader as (select private.company_id() as company, private.is_owner() as owner, private.sees_branch_record() as manager),
+  named as (
+    select distinct w.id from reader r join audit.entry e on e.company_id = r.company
+      cross join lateral (values (e.user_id), (e.about_id)) w (id)
+    where e.id = any (p_lines) and (r.owner or (r.manager and e.branch_id in (select private.my_branches()))))
   select u.id, u.name, r.owner and not u.is_owner and u.status <> 'invited'
-  from reader r join app.user u on u.company_id = r.company where u.id = any (p_ids)
+  from reader r join app.user u on u.company_id = r.company join named n on n.id = u.id
   union all
-  select o.id, o.name, r.owner from reader r join app.role o on o.company_id = r.company where o.id = any (p_ids)
+  select o.id, o.name, r.owner from reader r join app.role o on o.company_id = r.company join named n on n.id = o.id
 $$;
 grant execute on function private.names_in_record(uuid[]) to ct_lender;
 

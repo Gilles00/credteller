@@ -90,8 +90,8 @@ change, also to whoever keeps the database.
   is for the command's own test.
 - A new password, joining (as staff or at a lender) and a new authenticator app write their own line, because nobody is signed in yet.
 - The owner reads the lines of their business. A branch manager, whose role approves loans, reads those with one of their own branches: a command gives
-  the branch of what it changes. A line without one, such as about a user or a role, is the owner's only. Staff with the right to it read those of the
-  staff.
+  the branch of what it changes. A line without one, such as about a user or a role, is the owner's only, and the database refuses a branch there. Staff with the right to it read those of the
+  staff. Nobody reads the internet address through the API: its roles have no right to that column.
 
 ## The register
 

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(35);
+select plan(48);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -89,22 +89,40 @@ language sql stable set search_path = '' as $$ select 'loans_and_network'::pg_ca
 select is(pg_temp.staff(w, pg_temp.lines()), sees, 'staff ' || w || ' see ' || sees)
 from (values ('e1', 'staff'), ('e3', 'staff'), ('e2', '-'), ('e4', '-')) s (w, sees);
 
+-- What can't be read, and what can't be written.
+select matches(pg_temp.at_kato('0a', 'select count(ip) from audit.entry'), 'permission denied', 'no owner asks for the internet address');
+select matches(pg_temp.staff('e1', 'select count(ip) from audit.entry'), 'permission denied', 'nor a main admin');
+select is(pg_temp.at_kato('0a', format('select private.write_down(%L, %L, null, null, null, %L)', k, pg_temp.id('1c'), pg_temp.id('b1'))), 'NOT_ABOUT_A_BRANCH',
+  'a line without a branch stays without: ' || k) from unnest(array['user_turned_off', 'role_made']) k;
+
 -- The names.
+insert into audit.entry (company_id, user_id, action, about_id) select pg_temp.id('01'), pg_temp.id('0a'), 'user_invited', pg_temp.id(i) from unnest(array['1a', '1d', '99']) i;
+insert into audit.entry (company_id, user_id, action, about_id) values (pg_temp.id('01'), pg_temp.id('0a'), 'role_made', pg_temp.id('c1')),
+  (pg_temp.id('02'), pg_temp.id('0d'), 'role_made', pg_temp.id('c2'));
 create function pg_temp.names() returns text language sql as $$
   select format('select coalesce(string_agg(name || case when can_open then ''+'' else '''' end, '','' order by name), ''-'') from private.names_in_record(%L)',
-    array(select pg_temp.id(i) from unnest(array['0a', '0d', '1a', '1c', '1d', 'c1', 'c2', 'e1', '99']) i)) $$;
+    (select array_agg(id) from audit.entry)) $$;
 select is(pg_temp.at_kato('0a', pg_temp.names()), 'Brian Kato,Field officer+,Grace Ainebyona+,Patience Atuhaire+,Ruth Kemigisha',
-  'the owner gets the names of their business, and opens all but who is invited and themselves');
-select is(pg_temp.at_kato('1a', pg_temp.names()), 'Brian Kato,Field officer,Grace Ainebyona,Patience Atuhaire,Ruth Kemigisha',
-  'a branch manager the same names, and opens none');
+  'the owner gets the names in the lines of their business, and opens all but who is invited and themselves');
+select is(pg_temp.at_kato('1a', pg_temp.names()), 'Patience Atuhaire', 'a branch manager only who is in a line of their branch, and opens nobody');
+select is(pg_temp.at_kato('1b', pg_temp.names()), 'Brian Kato,Patience Atuhaire', 'and who works at all branches those of all');
 select is(pg_temp.ntinda(pg_temp.names()), 'Collector+,Ritah Nankya', 'another lender only their own');
 select is(pg_temp.at_kato(w, pg_temp.names()), '-', 'nobody else: ' || w) from unnest(array['1c', '1d', '0d', 'e1']) w;
+select is(pg_temp.as_person('ct_lender', pg_temp.id(c), pg_temp.id(w), pg_temp.names()), '-', 'nor ' || coalesce(w, 'nobody') || ' at ' || coalesce(c, 'no lender'))
+from (values ('01', null), ('02', '1a'), ('02', '0a'), (null, '1a')) t (c, w);
+update app.user set status = 'off' where id = pg_temp.id('1a');
+select is(pg_temp.at_kato('1a', pg_temp.names()), '-', 'nor a manager whose access is off');
+update app.user set status = 'paused' where id = pg_temp.id('1a');
+select is(pg_temp.at_kato('1a', pg_temp.names()), '-', 'nor one who is paused');
+update app.user set status = 'active' where id = pg_temp.id('1a');
 create function pg_temp.staff_names() returns text language sql as $$
   select $q$select coalesce(string_agg(name || case when can_open then '+' else '' end, ',' order by name), '-') from private.staff_names_in_record() where is_person$q$ $$;
 select is(pg_temp.staff('e1', pg_temp.staff_names()), 'isaac,joel+,peace+,sarah+', 'a main admin gets everyone of the staff');
 select is(pg_temp.staff('e3', pg_temp.staff_names()), 'isaac,joel,peace,sarah', 'a viewer too, and opens nobody');
 select is(pg_temp.staff(w, pg_temp.staff_names()), '-', 'nobody else: ' || w) from unnest(array['e2', 'e4', '0a']) w;
 select is(pg_temp.staff('e3', 'select count(*) from private.staff_names_in_record() where not is_person and not can_open'), '7', 'with the roles');
+select is(pg_temp.staff('e1', 'select count(*) from private.staff_names_in_record() where not is_person and can_open'), '7', 'which a main admin opens');
+select is(pg_temp.as_person('ct_staff', null, null, pg_temp.staff_names()), '-', 'and nobody who is signed out');
 select is_empty(
   $$select r || ' ' || f from unnest(array['ct_public', 'ct_borrower', 'ct_worker', 'credteller_api', 'ct_staff', 'ct_lender']) r,
       unnest(array['private.names_in_record(uuid[])', 'private.sees_branch_record()', 'private.staff_names_in_record()']) f
