@@ -119,9 +119,12 @@ def test_an_invitation_keeps_the_name_of_who_is_gone(admin_db: Admin) -> None:
     assert brian.send(f"users/{moses}/invitation/cancel").status_code == 204
     cancelled, again, invited = asked(brian)["lines"]
     assert cancelled["about"] == invited["about"] == {"name": "Moses Tugume", "opens": None}
-    assert again["about"] == {"name": None, "opens": None}
-    # Where the link went is all that is left of that one. The others don't send an email that no page shows.
-    assert (again["old"], again["new"]) == ({"email": "moses@example.com"}, {"email": "tugume@example.com"})
+    assert again["about"] == {"name": "Moses Tugume", "opens": None}
+    # Where the link went. The others don't send an email that no page shows.
+    assert (again["old"], again["new"]) == (
+        {"email": "moses@example.com"},
+        {"name": "Moses Tugume", "email": "tugume@example.com"},
+    )
     assert cancelled["old"] == {"name": "Moses Tugume"}
     assert invited["new"] == {"name": "Moses Tugume", "role": "Cashier", "branches": ["Ishaka"]}
 
@@ -277,8 +280,11 @@ def test_only_a_main_admin_reads_where_a_link_went(admin_db: Admin) -> None:
             " select id, %s, %s, %s::jsonb, %s::jsonb from app.staff_user where name = 'Sarah Nambi'",
             (action, peace, old, new),
         )
-    again, invited = sorted(asked(SignedIn("Sarah Nambi"), LOG)["lines"], key=lambda line: len(line["new"]))
-    assert (again["old"], again["new"]) == ({"email": "peace@example.com"}, {"email": "akello@example.com"})
+    invited, again = sorted(asked(SignedIn("Sarah Nambi"), LOG)["lines"], key=lambda line: line["action"])
+    assert (again["old"], again["new"]) == (
+        {"email": "peace@example.com"},
+        {"name": "Peace Akello", "email": "akello@example.com"},
+    )
     assert invited["new"] == {"name": "Peace Akello", "role": "Viewer"}
     admin_db.execute(
         "update app.staff_user set role_id = (select id from app.staff_role where name = 'Viewer') where id = %s",
