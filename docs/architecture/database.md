@@ -89,7 +89,9 @@ change, also to whoever keeps the database.
   something and the transaction wrote no line, the database undoes all of it at the end. It asks for one line, not for the right one: that
   is for the command's own test.
 - A new password, joining (as staff or at a lender) and a new authenticator app write their own line, because nobody is signed in yet.
-- The owner reads the lines of their business, and staff with the right to it those of the staff.
+- The owner reads the lines of their business. A branch manager, whose role approves loans, reads those with one of their own branches: a command gives
+  the branch of what it changes. A line without one, such as about a user or a role, is the owner's only. Staff with the right to it read those of the
+  staff.
 
 ## The register
 
