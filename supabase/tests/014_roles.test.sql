@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(106);
+select plan(108);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -106,7 +106,7 @@ select is(pg_temp.can('allen', 'borrowers'), 'see', 'and at another lender nothi
 select is((select role_id from app.user where id = pg_temp.id('0f')), pg_temp.ready('Cashier'), 'where they have the ready-made one');
 select is((select role_id from app.user where id = pg_temp.id('0e')), pg_temp.own('Cashier'), 'who is off gets the copy too');
 select results_eq($$select about_id, old, new from audit.entry where action = 'role_changed'$$,
-  $$values (pg_temp.own('Cashier'), '{"borrowers": "see"}'::jsonb, '{"borrowers": "change"}'::jsonb)$$, 'only what changed is written down');
+  $$values (pg_temp.own('Cashier'), '{"borrowers": "see"}'::jsonb, '{"name": "Cashier", "borrowers": "change"}'::jsonb)$$, 'only what changed is written down, with the name that the role has');
 select is(pg_temp.kato(pg_temp.roles()), 'Branch manager 1 0 ready, Loan officer 0 0 ready, Cashier 1 1 own from Cashier, Accountant 0 0 ready, Field officer 0 0 own',
   'the copy is in its place');
 select is(pg_temp.ntinda(pg_temp.roles()), 'Branch manager 0 0 ready, Loan officer 0 0 ready, Cashier 1 0 ready, Accountant 0 0 ready', 'and another lender sees nothing of it');
@@ -117,7 +117,7 @@ select is(pg_temp.can('allen', 'billing') || ' ' || pg_temp.can('norah', 'billin
 
 -- Another name.
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Cashier'), 'Teller', '{"collections": "change", "borrowers": "change", "loans": "see"}')), 'saved', 'the copy gets another name');
-select results_eq($$select old, new from audit.entry where new ? 'name' and action = 'role_changed'$$, $$values ('{"name": "Cashier"}'::jsonb, '{"name": "Teller"}'::jsonb)$$, 'which is written down');
+select results_eq($$select old, new from audit.entry where old ? 'name' and action = 'role_changed'$$, $$values ('{"name": "Cashier"}'::jsonb, '{"name": "Teller"}'::jsonb)$$, 'which is written down');
 select is(pg_temp.kato(pg_temp.saving(null, 'Cashier', '{}')), 'name_taken', 'the old one stays taken');
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Field officer'), 'teller', '{}')), 'name_taken', 'two never have the same');
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Teller'), 'cashier', '{"collections": "change", "borrowers": "change", "loans": "see"}')), 'saved', 'only the copy can have it back');
@@ -158,6 +158,12 @@ insert into app.role (company_id, kind, name) select pg_temp.id('01'), 'loans_an
 select is(pg_temp.kato(pg_temp.saving(null, 'The last', '{}')), 'saved', 'a lender has at most fifty of their own');
 select is(pg_temp.kato(pg_temp.saving(null, 'Too many', '{}')), 'too_many', 'and not one more');
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('The last'), 'Another name', '{}')), 'saved', 'but can still change them');
+
+-- A NIN in the name of a role, by accident.
+select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Another name'), 'Clerk CF12345678ABCD', '{}')) || ' '
+  || pg_temp.kato(pg_temp.saving(pg_temp.own('Clerk CF12345678ABCD'), 'Clerk CF12345678ABCD', '{"borrowers": "see"}')), 'saved saved', 'a role has any name');
+select is((select string_agg(new ->> 'name', ', ') from audit.entry where about_id = pg_temp.own('Clerk CF12345678ABCD') and action = 'role_changed' and new ? 'borrowers'),
+  'Clerk (NIN)', 'but its lines never keep a NIN');
 
 select * from finish();
 rollback;
