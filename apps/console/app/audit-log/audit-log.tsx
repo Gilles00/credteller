@@ -142,7 +142,15 @@ function LineList({ asked }: { asked: Asked }): ReactNode {
   }
   const columns: Column<Line>[] = [
     { key: 'when', header: 'When', cell: ({ at }) => <span className="whitespace-nowrap">{dayAndTime(at)}</span> },
-    { key: 'who', header: 'Admin', cell: (line) => <Who line={line} /> },
+    {
+      key: 'who',
+      header: 'Admin',
+      cell: (line) => (
+        <span className="block min-w-32">
+          <Who line={line} />
+        </span>
+      ),
+    },
     {
       key: 'what',
       header: 'Action',
