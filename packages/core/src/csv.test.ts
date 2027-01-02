@@ -10,11 +10,11 @@ it.each([
   ['+256772000905', `"'+256772000905"`],
   ['-5', `"'-5"`],
   ['@SUM(A1)', `"'@SUM(A1)"`],
-  [' =1+1', `"' =1+1"`],
+  [' =1+1', `" '=1+1"`],
   ['\t=1+1', `"'\t'=1+1"`],
   ['\r\n=1+1', `"'\r\n'=1+1"`],
   ['\tx', `"'\tx"`],
-  ['\u200B=1+1', `"'\u200B=1+1"`],
+  ['\u200B=1+1', `"\u200B'=1+1"`],
   ['＝1+1', `"'＝1+1"`],
 ])('a cell that begins like a formula is text: %j', (text, written) => {
   expect(one(text)).toBe(written);
@@ -75,6 +75,12 @@ it('no text of four signs becomes a formula, whatever the separator is', () => {
           found.push(JSON.stringify([text, separator]));
   }
   expect(found).toEqual([]);
+});
+
+it.each(['\t', ';', ' ', '"'])('a very long text of %j takes no time', (sign) => {
+  const began = performance.now();
+  one(sign.repeat(200_000));
+  expect(performance.now() - began).toBeLessThan(2000);
 });
 
 it('has a row for each line, and says that it is UTF-8', () => {
