@@ -45,6 +45,13 @@ def test_a_level_opens_what_it_says(level: str, sees: bool, changes: bool) -> No
     assert someone.may(Only.SIGNED_IN)
 
 
+@pytest.mark.parametrize(("level", "sees"), [("no", False), ("see", False), ("change", True)])
+def test_who_approves_loans_sees_the_record_of_their_branches(level: str, sees: bool) -> None:
+    assert person(levels_now(Feature, {"approve": level}, in_charge=False)).may(Only.SEES_RECORD) is sees
+    assert not person(levels_now({Feature.CHECKS}, {"approve": level}, in_charge=False)).may(Only.SEES_RECORD)
+    assert person({}, in_charge=True).may(Only.SEES_RECORD)
+
+
 def test_a_right_is_given_by_itself() -> None:
     assert person({}, Right.SEE_FULL_NIN).may(Right.SEE_FULL_NIN)
     assert not person({}, Right.SEE_FULL_NIN).may(Right.SUSPEND_LENDER)
