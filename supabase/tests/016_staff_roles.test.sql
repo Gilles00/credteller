@@ -103,7 +103,7 @@ select is(pg_temp.lines() || ' ' || (select count(*) from private.message), '1 0
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Support'), 'Support', pg_temp.support() || '{"flags": "change"}', '{suspend_lender}')), 'saved 1', 'more for a ready-made role');
 select is(pg_temp.can('ruth'), 'change {suspend_lender}', 'who has it can do more on the next request, with the same session');
 select results_eq($$select old, new, reason from audit.entry where action = 'staff_role_edited'$$,
-  $$values ('{"flags": "no", "rights": []}'::jsonb, '{"flags": "change", "rights": ["suspend_lender"]}'::jsonb, 'More work.')$$, 'only what changed is written down, and why');
+  $$values ('{"flags": "no", "rights": []}'::jsonb, '{"name": "Support", "flags": "change", "rights": ["suspend_lender"]}'::jsonb, 'More work.')$$, 'only what changed is written down, with the name that the role has, and why');
 select results_eq('select kind, sent_to, names from private.message',
   $$values ('staff_role_edited', 'ruth@example.com', '{"person": "Ruth Nabirye", "role": "Support"}'::jsonb)$$, 'only who is active gets an email, without the reason');
 select is((select ready_made from app.staff_role where name = 'Support'), 'support', 'it is still the ready-made one');

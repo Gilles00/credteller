@@ -85,6 +85,7 @@ change, also to whoever keeps the database.
 - **Only named fields.** A migration that brings a command adds its kind to `audit.kind`, with the fields that may be in a line. Any other
   field is refused, and the usual names of a password, a code, a token or a NIN are refused for a kind. A full NIN that someone typed in a text is taken out: a net for
   accidents, not a promise, so an endpoint never sends a text there that is meant to hold one.
+- A line about a changed role also has the role's name, which the database puts in: once the role is taken away, nobody could tell which one it was.
 - **No change without a line.** Every table in `app` has the trigger `must_be_written_down`: when one of the API's roles changed
   something and the transaction wrote no line, the database undoes all of it at the end. It asks for one line, not for the right one: that
   is for the command's own test.
