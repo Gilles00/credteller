@@ -152,7 +152,7 @@ select is(pg_temp.user('moses.t'), (select id from old), 'it is the same person'
 select is(pg_temp.delivery('moses.t'), 'waiting', 'whose new email is on its way');
 select is(pg_temp.places(), '6 6 3 2', 'and who has the same place');
 select results_eq($$select old, new from audit.entry where action = 'user_invited_again'$$,
-  $$values ('{"email": "moses@example.com"}'::jsonb, '{"email": "moses.t@example.com"}'::jsonb)$$, 'with both addresses in the record');
+  $$values ('{"email": "moses@example.com"}'::jsonb, jsonb_build_object('name', (select name from app.user where email = 'moses.t@example.com'), 'email', 'moses.t@example.com'))$$, 'with the name and both addresses in the record');
 create temp table second as select pg_temp.link('moses.t') as link;
 select is(pg_temp.kato(pg_temp.again('moses.t', 'moses.t@example.com')), 'sent', 'or sends it to the same one');
 select is(pg_temp.opens((select link from second)), 'nothing', 'which stops the link before too');

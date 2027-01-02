@@ -114,7 +114,7 @@ select is(pg_temp.gloria(pg_temp.again(pg_temp.isaac(), 'isaac.opio@example.com'
 select is(pg_temp.as_person('ct_public', null, null, 'select private.join_staff(id, ''argon2$argon2id$new'') from link'), 'false', 'the old link stops');
 select is((select state || ' ' || reason from private.message where sent_to = 'isaac@example.com'), 'not_sent replaced', 'and so does its email');
 select results_eq($$select staff_user_id, old, new from audit.entry where action = 'staff_invited_again'$$,
-  $$values (pg_temp.id('a2'), '{"email": "isaac@example.com"}'::jsonb, '{"email": "isaac.opio@example.com"}'::jsonb)$$, 'with both addresses in the record');
+  $$values (pg_temp.id('a2'), '{"email": "isaac@example.com"}'::jsonb, jsonb_build_object('name', 'Isaac Opio', 'email', 'isaac.opio@example.com'))$$, 'with the name and both addresses in the record');
 select is(pg_temp.gloria(pg_temp.again(pg_temp.id('a4'), 'james@example.com')), 'not_invited', 'who joined gets none');
 
 -- One that is on its way for a second time, and then cancelled.
