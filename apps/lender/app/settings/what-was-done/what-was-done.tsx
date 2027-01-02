@@ -72,7 +72,7 @@ function LineList({ me, only }: { me: Me; only: Only }): ReactNode {
       header: 'When',
       cell: ({ at }) => <span className="ct-body-default-medium whitespace-nowrap">{dayAndTime(at)}</span>,
     },
-    { key: 'who', header: 'Who', cell: ({ who }) => who ?? NOT_KNOWN },
+    { key: 'who', header: 'Who', cell: (line) => <Who line={line} /> },
     { key: 'what', header: 'What', cell: ({ action }) => whatOf(action) },
     { key: 'details', header: 'Details', cell: (line) => <Details line={line} me={me} /> },
   ];
@@ -92,7 +92,7 @@ function LineList({ me, only }: { me: Me; only: Only }): ReactNode {
         }
         phoneRow={(line) => ({
           title: whatOf(line.action),
-          detail: [dayAndTime(line.at), line.who ?? NOT_KNOWN, aboutOf(line), ...detailsOf(line, me)]
+          detail: [dayAndTime(line.at), `by ${line.who ?? 'someone not known'}`, aboutOf(line), ...detailsOf(line, me)]
             .filter(Boolean)
             .join(' · '),
           href: pageOf(line),
@@ -100,6 +100,18 @@ function LineList({ me, only }: { me: Me; only: Only }): ReactNode {
       />
       <ShowMore {...read} />
     </>
+  );
+}
+
+/** What someone did themselves has no name in Details, so theirs leads to the user. */
+function Who({ line }: { line: Line }): ReactNode {
+  const page = aboutOf(line) === undefined ? pageOf(line) : undefined;
+  return page ? (
+    <Link href={page} className={LINK}>
+      {line.who}
+    </Link>
+  ) : (
+    (line.who ?? NOT_KNOWN)
   );
 }
 

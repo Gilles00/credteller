@@ -1,7 +1,7 @@
 // What was done in the business (Settings and reports 18): the words of each line, where it leads, the chips and the pages.
 import { expect, test, type Page } from '@playwright/test';
 
-import { LenderActionValues, type WhatWasDone } from '@credteller/api-client';
+import type { LenderAction, WhatWasDone } from '@credteller/api-client';
 
 import { CASHIER, NOTHING, OWNER, axe, button, hasSession, isPhone, problem, signInAs } from './made-up-answers.ts';
 
@@ -79,6 +79,9 @@ test('the owner reads who did what, and a line leads to the user or the role', a
       new: { email: 'allan@example.com' },
     }),
     line('user_joined', { who: 'Patience Atuhaire' }),
+    line('user_invited', { new: { name: 'Patience Atuhaire', role: 'Cashier', branches: ['Mbarara'] } }),
+    line('user_changed', { old: { branches: ['Mbarara'] }, new: { branch_count: 27 } }),
+    line('user_phone_signed_out', { old: { device: 'Chrome on Android' } }),
   ];
   await pages(page, () => ({ lines, next: null }));
   await page.goto(HERE);
@@ -90,18 +93,24 @@ test('the owner reads who did what, and a line leads to the user or the role', a
     ["Turned off a user's access", 'Patience Atuhaire · Left the business'],
     ['Signed out a phone', 'Patience Atuhaire · a phone or computer'],
     ['Sent an invitation again', 'email alan@example.com → allan@example.com'],
+    ['Joined', ''],
+    ['Added a user', 'Patience Atuhaire · Cashier · Mbarara'],
+    ['Changed a user', 'Patience Atuhaire · branch Mbarara → 27 branches'],
+    ['Signed out a phone', 'Patience Atuhaire · Chrome on Android'],
   ] as const;
   await expect(rows(page)).toHaveCount(lines.length);
   for (const [at, [what, details]] of said.entries()) {
     await expect(rows(page).nth(at)).toContainText(what);
     await expect(rows(page).nth(at)).toContainText(details);
-    await expect(rows(page).nth(at)).toContainText('Brian Kato');
+    if (what !== 'Joined')
+      await expect(rows(page).nth(at)).toContainText(isPhone(page) ? 'by Brian Kato' : 'Brian Kato');
   }
   // Who did it themselves isn't named twice.
   const joined = await rows(page).nth(6).innerText();
   expect(joined.split('Patience Atuhaire')).toHaveLength(2);
   await expect(button(page, 'Show more')).toHaveCount(0);
   await expect(rows(page).nth(5).getByRole('link')).toHaveCount(0);
+  await expect(rows(page).nth(6).getByRole('link')).toHaveAttribute('href', `/settings/users/${PATIENCE.opens}`);
   await expect(rows(page).nth(1).getByRole('link')).toHaveAttribute('href', `/settings/roles/${ROLE.opens}`);
   await expect(rows(page).nth(0).getByRole('link')).toHaveAttribute('href', `/settings/users/${PATIENCE.opens}`);
   if (isPhone(page)) await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/settings');
@@ -110,13 +119,24 @@ test('the owner reads who did what, and a line leads to the user or the role', a
 });
 
 test('every kind has words of its own, and one that is new has some too', async ({ page }) => {
-  await pages(page, () => ({
-    lines: [...LenderActionValues.map((action) => line(action)), line('loan_changed')],
-    next: null,
-  }));
+  const WORDS: Record<LenderAction, string> = {
+    user_invited: 'Added a user',
+    user_invited_again: 'Sent an invitation again',
+    user_invitation_cancelled: 'Cancelled an invitation',
+    user_joined: 'Joined',
+    user_new_password: 'Chose a new password',
+    user_changed: 'Changed a user',
+    user_turned_off: "Turned off a user's access",
+    user_turned_on: "Turned on a user's access",
+    user_phone_signed_out: 'Signed out a phone',
+    role_made: 'Made a role',
+    role_changed: 'Changed a role',
+    role_taken_away: 'Took a role away',
+  };
+  const lines = [...Object.keys(WORDS).map((action) => line(action)), line('loan_changed')];
+  await pages(page, () => ({ lines, next: null }));
   await page.goto(HERE);
-  await expect(rows(page)).toHaveCount(LenderActionValues.length + 1);
-  await expect(shown(page, 'Changed something')).toHaveCount(1);
+  await expect(rows(page)).toContainText([...Object.values(WORDS), 'Changed something']);
   await expect(page.getByText(/_/)).toHaveCount(0);
 });
 
@@ -186,6 +206,6 @@ test('a list that did not load can be tried again, and who is signed out goes to
   await expect(rows(page)).toHaveCount(1);
   await hasSession(page);
   await page.route('**/api/v1/what-was-done*', (route) => route.fulfill(problem(401, 'NOT_SIGNED_IN')));
-  await page.getByRole('radio', { name: 'Users' }).check();
+  await page.getByRole('radio', { name: 'Users' }).click(); // Not check(): the page is gone before it is checked.
   await expect(page).toHaveURL(/\/sign-in/);
 });

@@ -70,8 +70,7 @@ const levels = (old: LineValues, now: LineValues): string[] =>
 /** What stands after the name: what changed, and why. */
 export function detailsOf({ action, old, new: now, reason }: Line, me: Me): string[] {
   const renamed = text(old.name) !== undefined && text(now.name) !== undefined && old.name !== now.name;
-  const device =
-    action === 'user_phone_signed_out' ? [text(old.device) ?? text(now.device) ?? 'a phone or computer'] : [];
+  const device = action === 'user_phone_signed_out' ? [text(old.device) ?? 'a phone or computer'] : [];
   return [
     ...(renamed ? [`now called ${text(now.name) ?? ''}`] : []),
     ...change('role', text(old.role), text(now.role)),
