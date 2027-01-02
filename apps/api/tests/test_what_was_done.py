@@ -35,9 +35,12 @@ NOON = "2026-12-18T12:00:00Z"
 
 
 def put(admin_db: Admin, reason: str, *, branch: str | None = None, company: UUID = KATO, at: str | None = None) -> str:
-    """A line of a lender, by its owner."""
+    """A line of a lender, by its owner. Of a kind made here, because no real one has a branch yet."""
+    admin_db.execute(
+        "insert into audit.kind (action, about) values ('sample_at_branch', 'company') on conflict do nothing"
+    )
     who = "Brian Kato" if company == KATO else "Ritah Nankya"
-    values = (at, company, branch, who, None, "user_turned_off", company, reason)
+    values = (at, company, branch, who, None, "sample_at_branch", company, reason)
     [(number,)] = admin_db.execute(_LINE, values).fetchall()
     return str(number)
 
@@ -257,6 +260,8 @@ def test_a_viewer_reads_the_log_and_opens_nobody(admin_db: Admin) -> None:
         (peace,),
     )
     admin_db.execute(_LINE, (None, None, None, None, "Sarah Nambi", "staff_turned_on", peace, "Back."))
+    # Another role signed them out.
+    admin_db.execute(SIGNED_IN, (token_hash(token_of("Peace Akello")), None, "Peace Akello"))
     [line] = asked(SignedIn("Peace Akello"), LOG)["lines"]
     assert line["about"] == {"name": "Peace Akello", "opens": None}
 

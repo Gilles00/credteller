@@ -225,8 +225,7 @@ class WhatWasDoneView(ApiView):
     )
     def get(self, request: Request) -> Response:
         lines, following = _page(_asked(AskWhatWasDoneSerializer, request), LENDER_KINDS)
-        wanted = list({person for line in lines for person in (line[2], line[4])})
-        names = {number: (name, can_open) for number, name, can_open in execute(_NAMES, (wanted,))}
+        names = {number: (name, can_open) for number, name, can_open in execute(_NAMES, ([line[0] for line in lines],))}
         return Response({"lines": _shown(lines, names), "next": following})
 
 
