@@ -34,7 +34,10 @@ const MOSES: OneUser = {
     { id: '6f1e1c1e-0000-4000-8000-000000000041', device: 'Chrome on Android', last_used_at: '2026-12-19T13:40:00Z' },
     { id: '6f1e1c1e-0000-4000-8000-000000000042', device: null, last_used_at: '2026-12-18T06:00:00Z' },
   ],
-  latest: [{ action: 'user_joined', at: '2026-11-16T09:00:00Z' }],
+  latest: [
+    { action: 'user_phone_signed_out', at: '2026-12-01T09:00:00Z' },
+    { action: 'user_joined', at: '2026-11-16T09:00:00Z' },
+  ],
 };
 const HERE = `/settings/users/${MOSES.id}`;
 const ONE = `users/${MOSES.id}`;
@@ -84,6 +87,7 @@ test('the owner opens a user from the list, and sees what they can do', async ({
   else {
     await expect(shown(page, 'Loan officer at Mbarara · added Mon 16 Nov 2026 by Brian Kato')).toBeVisible();
     await expect(shown(page, 'Joined')).toBeVisible();
+    await expect(shown(page, 'Signed out a phone')).toBeVisible();
   }
   await fits(page);
 });

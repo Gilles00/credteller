@@ -5,6 +5,7 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   type Query,
@@ -141,4 +142,51 @@ export function useRead<T>(
     },
   });
   return { data, error, refetch: () => void refetch() };
+}
+
+export interface ReadPages<T> {
+  /** Those that were read until now. */
+  pages: readonly T[] | undefined;
+  error: Refused | null;
+  /** Begins again, with what is new on top. */
+  refetch: () => void;
+  /** Reads the next one. Not there when this is everything. */
+  more: (() => void) | undefined;
+  readsMore: boolean;
+}
+
+/**
+ * Reads a long list, one page after another: each answer has the mark of the next one. It isn't kept, and isn't read anew when
+ * someone comes back to the window: that would read every page again.
+ */
+export function useReadPages<T extends { readonly next: string | null }>(
+  key: QueryKey,
+  ask: (after: string | undefined, signal: AbortSignal) => Promise<Answer<T>>,
+): ReadPages<T> {
+  const { data, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery<
+    T,
+    Refused,
+    { pages: T[] },
+    QueryKey,
+    string | undefined
+  >({
+    queryKey: key,
+    gcTime: 0,
+    staleTime: Infinity,
+    initialPageParam: undefined,
+    getNextPageParam: ({ next }) => next ?? undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const began = Date.now();
+      const answer = await ask(pageParam, signal);
+      if (!answer.ok) throw new Refused(answer, Date.now() - began);
+      return answer.data;
+    },
+  });
+  return {
+    pages: data?.pages,
+    error,
+    refetch: () => void refetch(),
+    more: hasNextPage ? () => void fetchNextPage() : undefined,
+    readsMore: isFetchingNextPage,
+  };
 }

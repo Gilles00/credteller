@@ -5,6 +5,7 @@ import {
   ChartColumn,
   ClipboardList,
   HandCoins,
+  History,
   House,
   MessageSquareWarning,
   RefreshCw,
@@ -70,9 +71,16 @@ const LIST = {
     href: '/settings',
     label: 'Settings',
     icon: Settings,
-    openedBy: ['network', 'loan_settings', 'billing'], // An owner, who manages the users, has all three.
+    openedBy: ['network', 'loan_settings', 'billing', 'record'], // An owner, who manages the users, has all of them.
   },
   users: { href: '/settings/users', label: 'Users and roles', icon: UserCog, openedBy: ['users'], under: 'settings' },
+  whatWasDone: {
+    href: '/settings/what-was-done',
+    label: 'What was done',
+    icon: History,
+    openedBy: ['record'],
+    under: 'settings',
+  },
   // The two ways to make room for more users. M7 and M2.7 build them.
   plans: { href: '/settings/plans', label: 'Plans', icon: Wallet, openedBy: ['users'], under: 'settings' },
   branches: { href: '/settings/branches', label: 'Branches', icon: Building2, openedBy: ['users'], under: 'settings' },
@@ -147,6 +155,7 @@ export function menusFor(me: Me): Menus {
 export function wayBack(me: Me, id: PageId): string | undefined {
   if (id === 'check' || id === 'register' || id === 'notifications') return firstPage(me).href;
   if (id === 'plans' || id === 'branches') return PAGES.users.href;
+  if (id === 'whatWasDone') return PAGES.settings.href;
   return id === 'borrowers' || menusFor(me).bar.includes(id) ? undefined : PAGES.more.href;
 }
 
