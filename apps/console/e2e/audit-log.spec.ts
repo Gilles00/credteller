@@ -212,7 +212,7 @@ test('the file has only whom the search found, and a second tap makes no second 
   const download = page.waitForEvent('download');
   await exporting(page).click();
   await expect(exporting(page)).toHaveAttribute('aria-busy', 'true');
-  await exporting(page).click();
+  await exporting(page).click({ force: true }); // As a person can, also on a busy button.
   goOn();
   await download;
   const files = asked.filter((query) => query.includes('lines=500')).map((query) => new URLSearchParams(query));
