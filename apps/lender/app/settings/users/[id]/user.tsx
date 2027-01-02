@@ -14,6 +14,7 @@ import { Button, Card, DidNotLoad, Facts, Icon, Loading, Tag, useMessage } from 
 import { LenderFrame } from '../../../lender-frame.tsx';
 import { useMe, type Me } from '../../../me.ts';
 import { PAGES } from '../../../pages.ts';
+import { whatOf } from '../../what-was-done/line-words.ts';
 import { FEATURES, branchesInside, branchesOf, levelOf, statusOf } from '../user-words.ts';
 import { ChangeRole } from './change-role.tsx';
 import { SignOutPhone, TurnOff, TurnOn } from './turn-off.tsx';
@@ -175,19 +176,10 @@ function ForTheOwner({ id }: { id: string }): ReactNode {
 
 const nameOf = ({ device }: Phone): string => device ?? 'A phone or computer';
 
-// What someone did, by the name in the record. M1.7b brings the words for all of them.
-const DID: Readonly<Record<string, string>> = {
-  user_joined: 'Joined',
-  user_new_password: 'Chose a new password',
-};
-
 function About({ user, me, onSignOut }: { user: OneUser; me: Me; onSignOut: (phone: Phone) => void }): ReactNode {
   const first = firstName(user.name);
   const { tone, label } = statusOf({ status: user.status, invitation: null });
-  const did = user.latest.flatMap(({ action, at }) => {
-    const what = Object.hasOwn(DID, action) ? DID[action] : undefined;
-    return what ? [{ what, at }] : [];
-  });
+  const did = user.latest.map(({ action, at }) => ({ what: whatOf(action), at }));
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">
       <div className="contents lg:order-2 lg:flex lg:flex-col lg:gap-6">
