@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(95);
+select plan(97);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -153,6 +153,12 @@ insert into app.staff_role (name) select 'Role ' || n from generate_series(1, 49
 select is(pg_temp.sarah(pg_temp.saving(null, 'The fiftieth')), 'saved 0', 'fifty of their own, next to the ready-made ones');
 select is(pg_temp.sarah(pg_temp.saving(null, 'One more')), 'too_many 0', 'fifty is enough');
 select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Role 1'), 'Role one')), 'saved 0', 'the ones that are there can change');
+
+-- A NIN in the name of a role, by accident.
+select is(pg_temp.sarah(pg_temp.saving(pg_temp.role('Role one'), 'Help CF12345678ABCD')) || ' '
+  || pg_temp.sarah(pg_temp.saving(pg_temp.role('Help CF12345678ABCD'), 'Help CF12345678ABCD', '{"flags": "see"}')), 'saved 0 saved 0', 'a role has any name');
+select is((select string_agg(new ->> 'name', ', ') from audit.entry where about_id = pg_temp.role('Help CF12345678ABCD') and action = 'staff_role_edited' and new ? 'flags'),
+  'Help (NIN)', 'but its lines never keep a NIN');
 
 select * from finish();
 rollback;

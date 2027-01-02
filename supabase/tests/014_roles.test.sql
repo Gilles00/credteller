@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(106);
+select plan(108);
 
 grant ct_public, ct_lender, ct_borrower, ct_staff, ct_worker, credteller_api to postgres with set true;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('6f1e1c1e-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -158,6 +158,12 @@ insert into app.role (company_id, kind, name) select pg_temp.id('01'), 'loans_an
 select is(pg_temp.kato(pg_temp.saving(null, 'The last', '{}')), 'saved', 'a lender has at most fifty of their own');
 select is(pg_temp.kato(pg_temp.saving(null, 'Too many', '{}')), 'too_many', 'and not one more');
 select is(pg_temp.kato(pg_temp.saving(pg_temp.own('The last'), 'Another name', '{}')), 'saved', 'but can still change them');
+
+-- A NIN in the name of a role, by accident.
+select is(pg_temp.kato(pg_temp.saving(pg_temp.own('Another name'), 'Clerk CF12345678ABCD', '{}')) || ' '
+  || pg_temp.kato(pg_temp.saving(pg_temp.own('Clerk CF12345678ABCD'), 'Clerk CF12345678ABCD', '{"borrowers": "see"}')), 'saved saved', 'a role has any name');
+select is((select string_agg(new ->> 'name', ', ') from audit.entry where about_id = pg_temp.own('Clerk CF12345678ABCD') and action = 'role_changed' and new ? 'borrowers'),
+  'Clerk (NIN)', 'but its lines never keep a NIN');
 
 select * from finish();
 rollback;

@@ -13,7 +13,8 @@ begin
     select s.id, s.name from app.staff_role s where new.action = 'staff_role_edited') r
   where r.id = new.about_id;
   if v_name is not null then
-    new.new := pg_catalog.jsonb_build_object('name', v_name) || coalesce(new.new, '{}');
+    -- The line was cleaned before it came here, and this name wasn't.
+    new.new := pg_catalog.jsonb_build_object('name', private.without_nin(v_name)) || coalesce(new.new, '{}');
   end if;
   return new;
 end;
