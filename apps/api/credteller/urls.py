@@ -48,6 +48,7 @@ from credteller.accounts.users import (
     UserView,
 )
 from credteller.accounts.views import MeView, SignOutView, StaffMeView, StaffSignOutView
+from credteller.audit.what_was_done import AuditLogView, WhatWasDoneView
 from credteller.core.app_problems import AppProblemView
 from credteller.core.errors import outside_a_view
 from credteller.core.health import HealthView, WorkFailedView, WorkLateView
@@ -92,6 +93,7 @@ urlpatterns = [
     path("v1/users/<uuid:id>/phones/<uuid:phone>/sign-out", SignOutPhoneView.as_view(), name="sign-out-phone"),
     path("v1/users/<uuid:id>/invitation", InviteAgainView.as_view(), name="invite-again"),
     path("v1/users/<uuid:id>/invitation/cancel", CancelInvitationView.as_view(), name="cancel-invitation"),
+    path("v1/what-was-done", WhatWasDoneView.as_view(), name="what-was-done"),
     path("v1/invitation", InvitationView.as_view(), name="invitation"),
     path("v1/invitation/code", InvitationCodeView.as_view(), name="invitation-code"),
     path("v1/staff/me", StaffMeView.as_view(), name="staff-me"),
@@ -114,6 +116,7 @@ urlpatterns = [
     path("v1/staff/roles", StaffRolesView.as_view(), name="staff-roles"),
     path("v1/staff/roles/<uuid:id>", SaveStaffRoleView.as_view(), name="save-staff-role"),
     path("v1/staff/roles/<uuid:id>/take-away", TakeStaffRoleAwayView.as_view(), name="take-staff-role-away"),
+    path("v1/staff/audit-log", AuditLogView.as_view(), name="staff-audit-log"),
     path("v1/staff/sign-out", StaffSignOutView.as_view(), name="staff-sign-out"),
     # Outside v1, which is all that the apps pass on: only the clock calls this.
     path("internal/jobs/<slug:queue>", JobsView.as_view(), name="jobs"),
