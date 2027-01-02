@@ -87,6 +87,7 @@ test('the owner opens a user from the list, and sees what they can do', async ({
   else {
     await expect(shown(page, 'Loan officer at Mbarara · added Mon 16 Nov 2026 by Brian Kato')).toBeVisible();
     await expect(shown(page, 'Joined')).toBeVisible();
+    await expect(shown(page, 'Signed out a phone')).toBeVisible();
   }
   await fits(page);
 });

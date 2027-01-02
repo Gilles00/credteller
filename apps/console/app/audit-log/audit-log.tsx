@@ -142,7 +142,7 @@ function LineList({ asked }: { asked: Asked }): ReactNode {
   }
   const columns: Column<Line>[] = [
     { key: 'when', header: 'When', cell: ({ at }) => <span className="whitespace-nowrap">{dayAndTime(at)}</span> },
-    { key: 'who', header: 'Admin', cell: ({ who }) => who ?? NOT_KNOWN },
+    { key: 'who', header: 'Admin', cell: (line) => <Who line={line} /> },
     {
       key: 'what',
       header: 'Action',
@@ -164,7 +164,7 @@ function LineList({ asked }: { asked: Asked }): ReactNode {
         }
         phoneRow={(line) => ({
           title: whatOf(line.action),
-          detail: [dayAndTime(line.at), line.who ?? NOT_KNOWN, aboutOf(line), ...detailsOf(line)]
+          detail: [dayAndTime(line.at), `by ${line.who ?? 'someone not known'}`, aboutOf(line), ...detailsOf(line)]
             .filter(Boolean)
             .join(' · '),
           href: pageOf(line),
@@ -172,6 +172,18 @@ function LineList({ asked }: { asked: Asked }): ReactNode {
       />
       <ShowMore {...read} />
     </>
+  );
+}
+
+/** What someone did themselves has no name in Details, so theirs leads to the user. */
+function Who({ line }: { line: Line }): ReactNode {
+  const page = aboutOf(line) === undefined ? pageOf(line) : undefined;
+  return page ? (
+    <Link href={page} className={LINK}>
+      {line.who}
+    </Link>
+  ) : (
+    (line.who ?? NOT_KNOWN)
   );
 }
 
