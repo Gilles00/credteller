@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { day, dayAndTime } from './when.ts';
+import { day, dayAndTime, forAFile } from './when.ts';
 
 const NOW = new Date('2026-12-21T07:00:00Z');
 
@@ -24,5 +24,12 @@ describe('dayAndTime', () => {
   it('goes by the day in Kampala, which begins three hours before that of London', () => {
     expect(dayAndTime('2026-12-20T21:00:00Z', NOW)).toBe('Today, 00:00');
     expect(dayAndTime('2026-12-20T20:59:00Z', NOW)).toBe('Sun 20 Dec, 23:59');
+  });
+});
+
+describe('forAFile', () => {
+  it('can be sorted, and goes by the clock in Kampala', () => {
+    expect(forAFile('2026-12-19T13:40:05.123456Z')).toBe('2026-12-19 16:40:05');
+    expect(forAFile('2026-12-31T21:00:00Z')).toBe('2027-01-01 00:00:00');
   });
 });

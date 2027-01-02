@@ -11,9 +11,10 @@ import { Button, Card, DidNotLoad, Facts, Loading, Tag, useMessage } from '@cred
 
 import { ConsoleFrame } from '../../console-frame.tsx';
 import { useMe } from '../../me.ts';
+import { whatOf } from '../../audit-log/line-words.ts';
 import { PAGES } from '../../pages.ts';
 import { useStaffConfirm } from '../confirm.ts';
-import { DID, FEATURES, levelOf, rightsOf, statusOf } from '../staff-words.ts';
+import { FEATURES, levelOf, rightsOf, statusOf } from '../staff-words.ts';
 import { ChangeRole, TakeAppAway, TurnOff, TurnOn } from './changes.tsx';
 import { MyApp } from './my-app.tsx';
 
@@ -160,10 +161,7 @@ function About({ user, role, changed, app }: AboutProps): ReactNode {
   }, [changed]);
   const first = firstName(user.name);
   const { tone, label } = statusOf({ status: user.status, invitation: null });
-  const did = user.latest.flatMap(({ action, at }) => {
-    const what = Object.hasOwn(DID, action) ? DID[action] : undefined;
-    return what ? [{ what, at }] : [];
-  });
+  const did = user.latest.map(({ action, at }) => ({ what: whatOf(action), at }));
   const rights = rightsOf(role);
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">

@@ -2,6 +2,15 @@
 const part = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', ...options });
 const TIME = part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const FOR_A_FILE = part({
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
 const PARTS = part({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 function dayOf(moment: Date): { day: string; year: string } {
@@ -25,4 +34,11 @@ export function dayAndTime(moment: string, now = new Date()): string {
   const time = TIME.format(when);
   if (sameYear && then.day === today.day) return `Today, ${time}`;
   return `${then.day}${sameYear ? '' : ` ${then.year}`}, ${time}`;
+}
+
+/** "2026-12-19 16:40:05", which a spreadsheet can sort. By the clock in Kampala, as on the pages. */
+export function forAFile(moment: string): string {
+  const found = Object.fromEntries(FOR_A_FILE.formatToParts(new Date(moment)).map(({ type, value }) => [type, value]));
+  const { year = '', month = '', day: date = '', hour = '', minute = '', second = '' } = found;
+  return `${year}-${month}-${date} ${hour}:${minute}:${second}`;
 }

@@ -77,7 +77,7 @@ test('someone who is both has a sidebar with two groups', async ({ page }) => {
 test('a page under More has an arrow back to it', async ({ page }) => {
   test.skip(!isPhone(page), 'More is for a phone');
   await signInAs(page, ADMIN);
-  await page.goto('/audit-log');
+  await page.goto('/settings');
   await expect(page.getByText('This page is being built.')).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back' }).click();

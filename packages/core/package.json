@@ -6,7 +6,9 @@
   "exports": {
     "./access": "./src/access.ts",
     "./security": "./src/security.ts",
+    "./csv": "./src/csv.ts",
     "./env": "./src/env.ts",
+    "./lines": "./src/lines.ts",
     "./next": "./src/next.ts",
     "./own-address": "./src/own-address.ts",
     "./password": "./src/password.ts",
