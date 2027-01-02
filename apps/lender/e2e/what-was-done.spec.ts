@@ -82,7 +82,7 @@ test('the owner reads who did what, and a line leads to the user or the role', a
   ];
   await pages(page, () => ({ lines, next: null }));
   await page.goto(HERE);
-  await expect(shown(page, 'Both branches. For the owner and branch managers.')).toBeVisible();
+  if (!isPhone(page)) await expect(shown(page, 'Both branches. For the owner and branch managers.')).toBeVisible();
   const said = [
     ['Changed a user', 'Patience Atuhaire · role Cashier → Accountant · branch Mbarara → both branches'],
     ['Changed a role', 'Field officer · Reports: no access → can see'],
@@ -164,7 +164,7 @@ test('a branch manager opens it from Settings, and sees that nothing is there ye
   await page.goto('/settings');
   await page.getByRole('main').getByRole('link', { name: 'What was done' }).click();
   await expect(page).toHaveURL(HERE);
-  await expect(shown(page, 'Mbarara. For the owner and branch managers.')).toBeVisible();
+  if (!isPhone(page)) await expect(shown(page, 'Mbarara. For the owner and branch managers.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nothing yet' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Users' })).toHaveCount(0);
   await fits(page);

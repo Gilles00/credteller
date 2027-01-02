@@ -29,6 +29,9 @@ export function WhatWasDonePage(): ReactNode {
   );
 }
 
+// Who did it isn't for this person to know. No line has that today.
+const NOT_KNOWN = 'Not known';
+
 type Only = 'everything' | LenderLines;
 const CHIPS: readonly { value: Only; label: string }[] = [
   { value: 'everything', label: 'Everything' },
@@ -69,7 +72,7 @@ function LineList({ me, only }: { me: Me; only: Only }): ReactNode {
       header: 'When',
       cell: ({ at }) => <span className="ct-body-default-medium whitespace-nowrap">{dayAndTime(at)}</span>,
     },
-    { key: 'who', header: 'Who', cell: ({ who }) => who },
+    { key: 'who', header: 'Who', cell: ({ who }) => who ?? NOT_KNOWN },
     { key: 'what', header: 'What', cell: ({ action }) => whatOf(action) },
     { key: 'details', header: 'Details', cell: (line) => <Details line={line} me={me} /> },
   ];
@@ -89,7 +92,9 @@ function LineList({ me, only }: { me: Me; only: Only }): ReactNode {
         }
         phoneRow={(line) => ({
           title: whatOf(line.action),
-          detail: [dayAndTime(line.at), line.who, aboutOf(line), ...detailsOf(line, me)].filter(Boolean).join(' · '),
+          detail: [dayAndTime(line.at), line.who ?? NOT_KNOWN, aboutOf(line), ...detailsOf(line, me)]
+            .filter(Boolean)
+            .join(' · '),
           href: pageOf(line),
         })}
       />
